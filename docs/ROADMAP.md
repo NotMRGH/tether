@@ -1,15 +1,15 @@
 # Roadmap
 
 Near-term plans, roughly in order. Nothing here is a promise; a
-[feature request](https://github.com/amirwmr/tether/issues/new?template=feature_request.yml) is the place to suggest or argue priorities, and issues labelled `help wanted` are open for anyone.
+[feature request](https://github.com/NotMRGH/tether/issues/new?template=feature_request.yml) is the place to suggest or argue priorities, and issues labelled `help wanted` are open for anyone.
 
 ## Verify on more devices
 
 Tether is tested on one pair (a Samsung Galaxy A54 and an iPhone). Most other rows of the
-[compatibility table](https://github.com/amirwmr/tether#compatibility) are expectations from the APIs used.
+[compatibility table](https://github.com/NotMRGH/tether#compatibility) are expectations from the APIs used.
 
 - Reports from other Android phones, especially non-Samsung ones on Android 13+, and Android 10–12
-  ([device report](https://github.com/amirwmr/tether/issues/new?template=device_report.yml)).
+  ([device report](https://github.com/NotMRGH/tether/issues/new?template=device_report.yml)).
 - Confirm the per-vendor muting of the phone's own earpiece on Qualcomm and MediaTek phones, and which phones keep the
   injected uplink with the optional microphone mute (the in-call check and the self-test report it, #2).
 - Collect which phones take the redirect audio mode on a real call (the self-test's `mic:call_redirect` row, #2) and

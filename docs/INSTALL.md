@@ -28,7 +28,7 @@ the SIMs must be Android.
 
 ## 2. Download
 
-All files are on the [latest release](https://github.com/amirwmr/tether/releases/latest):
+All files are on the [latest release](https://github.com/NotMRGH/tether/releases/latest):
 
 | File | Install it on |
 | --- | --- |
@@ -37,10 +37,11 @@ All files are on the [latest release](https://github.com/amirwmr/tether/releases
 | `Tether-Client-<version>.apk` | **A second Android phone** in your hand, instead of an iPhone. |
 | `SHA256SUMS` | Checksums, if you want to verify the downloads ([RELEASING.md](RELEASING.md)) |
 
-From 1.2.0 the APKs are signed with the project's release key (certificate SHA-256
-`16f456947ccc85880d9fe3cd24775b884d2f21d0f39c4f10d3b3d6e64901057f`; check with
-`apksigner verify --print-certs`). The 1.1.0 APKs and APKs named `…-debug-signed.apk` were signed with a temporary
-key: to move from one of those to 1.2.0, uninstall the old app first (your pairing is then made again).
+The fork's Android APKs are signed with its release key (certificate SHA-256
+`0146d00fcaf1521ab7b106cc25df5abb87a4c02cf92daae660abf0926e9e0445`; check with
+`apksigner verify --print-certs`). Install the first fork release manually to switch the updater to this repository.
+Android requires the same signing key for an in-place update. Switching from a build signed with a different key
+requires uninstalling it and pairing again.
 
 ## 3. Install the Android app (the phone with the SIMs)
 
@@ -96,7 +97,7 @@ implies, whichever tool you use:
 The source for SideStore and AltStore (add it once, then install and update from inside the app):
 
 ```
-https://github.com/amirwmr/tether/releases/latest/download/altstore.json
+https://github.com/NotMRGH/tether/releases/latest/download/altstore.json
 ```
 
 ### Option A: SideStore (refreshes on the iPhone itself; computer needed once)

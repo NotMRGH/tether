@@ -9,7 +9,7 @@ val tetherVersion = providers.gradleProperty("tetherVersion").orNull
     ?: "1.2.0-SNAPSHOT"
 
 dependencies {
-    implementation("com.github.amirwmr.tether:tether-core:$tetherVersion")
+    implementation("com.github.NotMRGH.tether:tether-core:$tetherVersion")
 }
 
 kotlin { jvmToolchain(17) }

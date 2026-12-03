@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please check the [FAQ](https://amirwmr.github.io/tether/FAQ.html) and the [install guide](https://amirwmr.github.io/tether/INSTALL.html) first.
-        لطفاً اول [پرسش‌های رایج](https://amirwmr.github.io/tether/fa/faq.html) و [راهنمای فارسی](https://amirwmr.github.io/tether/fa/) را ببینید.
+        Please check the [FAQ](https://github.com/NotMRGH/tether/blob/main/docs/FAQ.md) and the [install guide](https://github.com/NotMRGH/tether/blob/main/docs/INSTALL.md) first.
+        لطفاً اول [پرسش‌های رایج](https://github.com/NotMRGH/tether/blob/main/docs/fa/faq.md) و [راهنمای فارسی](https://github.com/NotMRGH/tether/blob/main/docs/fa/README.md) را ببینید.
   - type: textarea
     id: question
     attributes:

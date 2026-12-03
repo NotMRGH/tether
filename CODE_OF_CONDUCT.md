@@ -61,7 +61,7 @@ representative at an online or offline event.
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement privately: use
 GitHub's **Report content** option on the comment, issue or pull request, or
-contact the maintainer, [@amirwmr](https://github.com/amirwmr), through GitHub
+contact the maintainer, [@NotMRGH](https://github.com/NotMRGH), through GitHub
 (for example a private security advisory on this repository if nothing else
 fits). All complaints will be reviewed and investigated promptly and fairly.
 

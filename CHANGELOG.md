@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+## 1.3.4 — 2026-12-04
+
+- The Android phone app has a redesigned keypad, contacts and recent calls interface.
 - The Android phone app has an **Uplink method** choice in Settings on Android 13 and later. It lets you
   try `telephony_tx` or another method on the next call directly from the phone. The self-test can still
   recommend a method for Automatic mode.
+- Both Android apps check for updates from the `NotMRGH/tether` GitHub releases.
 
 ## 1.3.3 — 2026-12-01
 
@@ -655,14 +659,14 @@
 
 ### Developer platform
 
-- Swift SDK: TetherCore can be added to any package with `.package(url: "https://github.com/amirwmr/tether",
+- Swift SDK: TetherCore can be added to any package with `.package(url: "https://github.com/NotMRGH/tether",
   from: "1.1.0")` (root `Package.swift`). Everything except the Bluetooth client builds and passes its tests on
   Linux (swift-crypto in place of CryptoKit, a portable lock, a regular-expression fallback where NSDataDetector does
   not exist); the package builds for iOS, macOS, tvOS, watchOS and visionOS. DocC documentation with four articles,
   public initialisers for every message body, `TetherPrivateKey`, `SyncBody.codecs` / `client`, and two examples:
   `examples/swift/Loopback` (a whole session in memory, macOS and Linux) and `examples/swift/MacCentral` (a Mac
   Bluetooth client). See docs/SDK-swift.md. The iPhone app's behaviour is unchanged.
-- Kotlin/JVM library `com.github.amirwmr.tether:tether-core` (JitPack or `publishToMavenLocal`): the protocol
+- Kotlin/JVM library `com.github.NotMRGH.tether:tether-core` (JitPack or `publishToMavenLocal`): the protocol
   core now builds as a plain JVM 17 library for desktops, servers and Android, with Dokka API docs, a command-line
   example (`examples/kotlin-jvm`) and docs/SDK-kotlin.md; MediaCodec Opus moved to `android/core-android`.
 - Extensions: developers can add features on top of the link without forking the apps (protocol §7,

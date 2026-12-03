@@ -24,6 +24,7 @@ import app.tether.link.LinkLog
 import app.tether.adb.ConnectOrder
 import app.tether.adb.Adb
 import app.tether.TetherApp
+import app.tether.update.Release
 import app.tether.update.Updater
 
 /**
@@ -415,7 +416,7 @@ abstract class Screen : Activity() {
 
     companion object {
         private const val ROW = "row"
-        const val REPO = "https://github.com/amirwmr/tether"
+        const val REPO = "https://github.com/${Release.REPO}"
         const val NEW_ISSUE = "$REPO/issues/new/choose"
         const val SETUP_GUIDE = "$REPO/blob/main/docs/INSTALL.md"
     }

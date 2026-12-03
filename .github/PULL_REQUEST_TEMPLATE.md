@@ -8,10 +8,10 @@
 
 ## Checklist
 
-See [CONTRIBUTING.md › Pull requests: what gets merged](https://github.com/amirwmr/tether/blob/main/CONTRIBUTING.md#pull-requests-what-gets-merged): CI must pass and a maintainer must approve before merging.
+See [CONTRIBUTING.md › Pull requests: what gets merged](https://github.com/NotMRGH/tether/blob/main/CONTRIBUTING.md#pull-requests-what-gets-merged): CI must pass and a maintainer must approve before merging.
 
 - [ ] One topic; no renaming of the project or apps, no ids or branding changed
-- [ ] Inside the [design rules](https://github.com/amirwmr/tether/blob/main/CONTRIBUTING.md#design-rules) (dark theme, teal accent, no new colours); screenshots in English and Persian for UI changes
+- [ ] Inside the [design rules](https://github.com/NotMRGH/tether/blob/main/CONTRIBUTING.md#design-rules) (dark theme, teal accent, no new colours); screenshots in English and Persian for UI changes
 - [ ] Installed apps keep working: no wire break, pairing and saved data survive the update
 - [ ] No CI or workflow change (or this pull request is only that, with the reason)
 
@@ -21,6 +21,6 @@ See [CONTRIBUTING.md › Pull requests: what gets merged](https://github.com/ami
 - [ ] User-facing text in English **and** Persian
 - [ ] No personal data: phone numbers, names, device ids, team ids, keys, tokens or logs from real phones (`tools/check-private.sh`)
 - [ ] `CHANGELOG.md` (Unreleased) updated for user-visible changes
-- [ ] Docs updated where behaviour changed, incl. the Persian guide, the SDK docs and the examples where they are affected ([CONTRIBUTING.md › Done means everything is updated](https://github.com/amirwmr/tether/blob/main/CONTRIBUTING.md#done-means-everything-is-updated))
+- [ ] Docs updated where behaviour changed, incl. the Persian guide, the SDK docs and the examples where they are affected ([CONTRIBUTING.md › Done means everything is updated](https://github.com/NotMRGH/tether/blob/main/CONTRIBUTING.md#done-means-everything-is-updated))
 - [ ] The iPhone app and the Android client both have the change, or the description says why not
 - [ ] No Apple ID, team id, profile, keystore, password or token in the change

@@ -6,7 +6,7 @@ title: Tether documentation
 
 Tether puts an Android phone's calls, text messages, contacts and call history on an iPhone, iPad or a second
 Android phone, over an end-to-end encrypted Bluetooth link with no server and no account.
-[Source on GitHub](https://github.com/amirwmr/tether).
+[Source on GitHub](https://github.com/NotMRGH/tether).
 
 **[راهنمای فارسی](fa/README.md)** · [پرسش‌های رایج](fa/faq.md)
 
@@ -27,7 +27,7 @@ Android phone, over an end-to-end encrypted Bluetooth link with no server and no
 - [Swift SDK](SDK-swift.md) and its [API reference](swift/documentation/tethercore/)
 - [Kotlin SDK](SDK-kotlin.md) and its [API reference](kotlin/)
 - [Extending the protocol](EXTENDING.md)
-- [Protocol](https://github.com/amirwmr/tether/blob/main/protocol/PROTOCOL.md)
+- [Protocol](https://github.com/NotMRGH/tether/blob/main/protocol/PROTOCOL.md)
 - [Architecture](ARCHITECTURE.md)
 
 ## Work on it
@@ -35,6 +35,6 @@ Android phone, over an end-to-end encrypted Bluetooth link with no server and no
 - [Testing](TESTING.md)
 - [Releasing](RELEASING.md)
 - [Roadmap](ROADMAP.md)
-- [Contributing](https://github.com/amirwmr/tether/blob/main/CONTRIBUTING.md) ·
-  [Security](https://github.com/amirwmr/tether/blob/main/SECURITY.md) ·
-  [Changelog](https://github.com/amirwmr/tether/blob/main/CHANGELOG.md)
+- [Contributing](https://github.com/NotMRGH/tether/blob/main/CONTRIBUTING.md) ·
+  [Security](https://github.com/NotMRGH/tether/blob/main/SECURITY.md) ·
+  [Changelog](https://github.com/NotMRGH/tether/blob/main/CHANGELOG.md)

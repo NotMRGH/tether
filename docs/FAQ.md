@@ -8,7 +8,7 @@ title: FAQ
 
 ### How do I download it?
 
-From the [latest release](https://github.com/amirwmr/tether/releases/latest): `Tether-A54-….apk` for the Android
+From the [latest release](https://github.com/NotMRGH/tether/releases/latest): `Tether-A54-….apk` for the Android
 phone with the SIMs, `Tether-…-unsigned.ipa` for the iPhone, `Tether-Client-….apk` for a second Android phone.
 Which one you need: [Install guide, section 2](INSTALL.md#2-download).
 
@@ -16,7 +16,7 @@ Which one you need: [Install guide, section 2](INSTALL.md#2-download).
 
 No Mac is needed. Sideload the IPA with your own Apple ID using SideStore (a computer once, then refreshes on the
 iPhone), AltStore (Mac or Windows) or Sideloadly (Mac or Windows); TrollStore on the iOS versions it supports. Add
-the source `https://github.com/amirwmr/tether/releases/latest/download/altstore.json` in SideStore or AltStore to get
+the source `https://github.com/NotMRGH/tether/releases/latest/download/altstore.json` in SideStore or AltStore to get
 updates. Step by step: [Install the iPhone app](INSTALL.md#4-install-the-iphone-app).
 
 ### Why does the iPhone app stop opening after a week?
@@ -67,7 +67,7 @@ Partly, within what iOS allows any app:
 
 No server and no account. The phones talk only over Bluetooth, end to end encrypted (P-256 key agreement, AES-GCM),
 with keys exchanged by the pairing QR code. Your Apple ID is used only by your own sideloading tool, never by
-Tether. See [SECURITY.md](https://github.com/amirwmr/tether/blob/main/SECURITY.md).
+Tether. See [SECURITY.md](https://github.com/NotMRGH/tether/blob/main/SECURITY.md).
 
 ### Why does the Android app need Wireless debugging?
 
@@ -124,7 +124,7 @@ Send a problem report from each app right after the problem (for audio, right af
 phone, Tether › **Help** › **Send a problem report** › Share; on the iPhone and in Tether Client, **Link › Send a
 problem report**. Each is one `.txt` file with the logs, the setup and, on the Android phone, call-audio diagnostics.
 Attach the files to an issue at
-[github.com/amirwmr/tether/issues](https://github.com/amirwmr/tether/issues/new/choose). Phone numbers, names,
+[github.com/NotMRGH/tether/issues](https://github.com/NotMRGH/tether/issues/new/choose). Phone numbers, names,
 message text, e-mail, addresses and keys are removed; check the file before posting
 ([what is in it](TROUBLESHOOTING.md#what-to-include-in-a-report)). Older versions: Tether › Help and diagnostics › **Link log**
 › **Share** and, on the iPhone, Link › **Link log** › the share button.

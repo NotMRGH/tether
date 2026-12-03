@@ -1,7 +1,8 @@
 # Releasing
 
-Every release is built by GitHub Actions from a version tag, so anyone can check that the files attached to a release
-were built from that tag. One version number drives everything:
+Each release is tied to a version tag. GitHub Actions can build releases for both platforms from that tag.
+Android-only releases can also be built locally and published with both signed APKs and `SHA256SUMS`.
+One version number drives everything:
 
 | Where | What follows `VERSION` |
 | --- | --- |
@@ -72,7 +73,7 @@ match), runs the Android unit tests, builds the Swift package, and attaches to t
 | `Tether-A54-<version>.apk` | the app for the Android phone with the SIMs |
 | `Tether-Client-<version>.apk` | the Android client (a second Android phone) |
 | `Tether-<version>-unsigned.ipa` | the iPhone / iPad app, Release build, **not signed**: for sideloading tools that re-sign it with your own Apple ID |
-| `altstore.json` | AltStore / SideStore source for the IPA, made and checked by `tools/altstore-source.py` from the IPA's own Info.plist. Its stable address is `https://github.com/amirwmr/tether/releases/latest/download/altstore.json` (GitHub's "latest" points at the newest non-prerelease, so prereleases never reach users of the source) |
+| `altstore.json` | AltStore / SideStore source for the IPA, made and checked by `tools/altstore-source.py` from the IPA's own Info.plist. Its stable address is `https://github.com/NotMRGH/tether/releases/latest/download/altstore.json` (GitHub's "latest" points at the newest non-prerelease, so prereleases never reach users of the source) |
 | `SHA256SUMS` | checksums of the files above |
 
 The release notes are that version's CHANGELOG section plus install instructions. On every push to `main`, CI also keeps
@@ -82,10 +83,9 @@ debug-signed APKs of both apps as a workflow artifact (`tether-apks-debug-signed
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing          # macOS: shasum -a 256 -c SHA256SUMS --ignore-missing
-gh attestation verify Tether-A54-1.2.0.apk --repo amirwmr/tether
+gh attestation verify Tether-A54-1.2.0.apk --repo NotMRGH/tether
 ```
 
-The attestation proves that the file was built by this repository's Release workflow from the tagged commit. To check
-the Android signing key of an APK: `apksigner verify --print-certs Tether-A54-1.2.0.apk`. Release APKs from 1.2.0 on
-are signed with the project's release key, certificate SHA-256
-`16f456947ccc85880d9fe3cd24775b884d2f21d0f39c4f10d3b3d6e64901057f`.
+For files built by the Release workflow, the attestation verifies their build provenance. To check the signing key of
+a fork APK, run `apksigner verify --print-certs Tether-A54-1.3.4.apk`. The fork's release key has certificate SHA-256
+`0146d00fcaf1521ab7b106cc25df5abb87a4c02cf92daae660abf0926e9e0445`.

@@ -7,7 +7,7 @@ those two devices can read or inject anything on the link, and no third party is
 
 - **No server, no account, no internet.** The phones talk directly over Bluetooth.
 - **Updates** (the two Android apps, Help › Check for updates) are the only internet the apps use themselves, and only
-  when the user asks or turned on the daily check: they read `api.github.com/repos/amirwmr/tether/releases/latest`
+  when the user asks or turned on the daily check: they read `api.github.com/repos/NotMRGH/tether/releases/latest`
   and download the release's own APK and `SHA256SUMS` from GitHub. The APK is installed only if its SHA-256 matches
   `SHA256SUMS`, it is this app with a higher version, and it is signed with the same key as the installed app; then
   Android's installer asks the user. A build signed with any other key is never offered.
@@ -50,7 +50,7 @@ those two devices can read or inject anything on the link, and no third party is
 
 Please report security problems privately, not in a public issue: use GitHub's private vulnerability reporting
 (**Security › Report a vulnerability** on this repository, or
-[this link](https://github.com/amirwmr/tether/security/advisories/new)). Include the version, the devices and steps
+[this link](https://github.com/NotMRGH/tether/security/advisories/new)). Include the version, the devices and steps
 to reproduce, and leave out real phone numbers, keys and tokens. You will get an answer within a week; fixes are
 released as soon as they are ready, with a GitHub security advisory and credit if you want it.
 

@@ -12,7 +12,7 @@ dir: rtl
 
 ### از کجا دانلود کنم؟
 
-از [آخرین نسخه (Latest release)](https://github.com/amirwmr/tether/releases/latest): فایل `Tether-A54-….apk` برای
+از [آخرین نسخه (Latest release)](https://github.com/NotMRGH/tether/releases/latest): فایل `Tether-A54-….apk` برای
 گوشی اندرویدی سیم‌کارت‌دار، `Tether-…-unsigned.ipa` برای آیفون، و `Tether-Client-….apk` برای یک گوشی اندرویدی دوم.
 توضیح بیشتر: [راهنما، بخش ۲](README.md#download).
 
@@ -21,7 +21,7 @@ dir: rtl
 **مک لازم نیست.** IPA را با Apple ID خودتان و یکی از این ابزارها نصب کنید: SideStore (یک بار کامپیوتر، بعد Refresh
 روی خود آیفون)، AltStore (مک یا ویندوز) یا Sideloadly (مک یا ویندوز)؛ و TrollStore فقط روی نسخه‌هایی از iOS که
 پشتیبانی می‌کند. برای به‌روزرسانی، این آدرس را در SideStore یا AltStore به‌عنوان Source اضافه کنید:
-`https://github.com/amirwmr/tether/releases/latest/download/altstore.json`. مرحله به مرحله:
+`https://github.com/NotMRGH/tether/releases/latest/download/altstore.json`. مرحله به مرحله:
 [نصب برنامهٔ آیفون](README.md#install-iphone).
 
 ### چرا برنامهٔ آیفون بعد از یک هفته باز نمی‌شود؟
@@ -139,7 +139,7 @@ A73 و A52s) نمی‌شود earpiece را کاملاً بی‌صدا کرد؛ �
 Tether › **«راهنما»** (Help) › **«ارسال گزارش مشکل»** (Send a problem report) › اشتراک‌گذاری؛ روی آیفون و در
 Tether Client، **Link › «ارسال گزارش مشکل»**. هر کدام یک فایل `.txt` است با لاگ‌ها، وضعیت راه‌اندازی و روی گوشی
 اندرویدی، اطلاعات عیب‌یابی صدای تماس. فایل‌ها را در یک Issue در
-[github.com/amirwmr/tether/issues](https://github.com/amirwmr/tether/issues/new/choose) پیوست کنید. شماره‌ها، نام‌ها،
+[github.com/NotMRGH/tether/issues](https://github.com/NotMRGH/tether/issues/new/choose) پیوست کنید. شماره‌ها، نام‌ها،
 متن پیام‌ها، ایمیل، نشانی‌ها و کلیدها حذف می‌شوند؛ با این حال قبل از فرستادن یک نگاه بیندازید
 ([چه چیزهایی در آن است](../TROUBLESHOOTING.md#what-to-include-in-a-report)). در نسخه‌های قدیمی‌تر: Tether › «راهنما و عیب‌یابی»
 › **«گزارش اتصال»** (Link log) › اشتراک‌گذاری، و روی آیفون Link › «گزارش اتصال» › دکمهٔ اشتراک.

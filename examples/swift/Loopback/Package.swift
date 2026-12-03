@@ -1,7 +1,7 @@
 // swift-tools-version:5.9
 // The Tether SDK's "hello world": a complete encrypted session between a phone and a client, in memory.
 //   swift run            (macOS or Linux, from this directory)
-// In your own package use `.package(url: "https://github.com/amirwmr/tether", from: "1.1.0")` instead of the path.
+// In your own package use `.package(url: "https://github.com/NotMRGH/tether", from: "1.1.0")` instead of the path.
 import PackageDescription
 
 let package = Package(

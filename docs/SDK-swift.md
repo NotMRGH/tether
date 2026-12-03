@@ -19,14 +19,14 @@ In `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/amirwmr/tether", from: "1.2.0"),
+    .package(url: "https://github.com/NotMRGH/tether", from: "1.2.0"),
 ],
 targets: [
     .target(name: "MyClient", dependencies: [.product(name: "TetherCore", package: "tether")]),
 ]
 ```
 
-In Xcode: File › Add Package Dependencies…, enter `https://github.com/amirwmr/tether`, add the `TetherCore` library.
+In Xcode: File › Add Package Dependencies…, enter `https://github.com/NotMRGH/tether`, add the `TetherCore` library.
 
 The repository root holds the SDK's `Package.swift`. It builds the sources in `ios/TetherCore/Sources`, the same files
 the iPhone app uses through its own local package (`ios/TetherCore/Package.swift`), so the app and the SDK never

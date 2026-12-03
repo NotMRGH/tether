@@ -13,7 +13,7 @@ dependencyResolutionManagement {
         mavenLocal()
         centralMirror?.let { maven(it) }
         mavenCentral()
-        maven("https://jitpack.io") // for a released version: com.github.amirwmr.tether:tether-core:<tag>
+        maven("https://jitpack.io") // for a released version: com.github.NotMRGH.tether:tether-core:<tag>
     }
 }
 rootProject.name = "tether-hello-jvm"

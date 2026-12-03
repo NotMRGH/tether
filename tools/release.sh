@@ -9,8 +9,6 @@
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-AUTHOR_NAME="Amir Mohammad Rezaei"
-AUTHOR_EMAIL="73078630+amirwmr@users.noreply.github.com"
 
 version_code() {   # same rule as android/app/build.gradle.kts
   local v=$1 base pre n
@@ -65,11 +63,13 @@ if (( dry )); then
   print "would run: tools/test-all.sh --quick"
   print "would write VERSION = $ver, ios/project.yml and project.pbxproj MARKETING_VERSION \"$marketing\", CURRENT_PROJECT_VERSION \"$code\""
   print "would write CHANGELOG.md headings:"; print -r -- "$changelog" | grep '^## ' | head -4 | sed 's/^/    /'
-  print "would commit \"Release $ver\" as $AUTHOR_NAME and tag v$ver (annotated)"
+  print "would commit \"Release $ver\" with the configured Git identity and tag v$ver (annotated)"
   print "release notes would be:"; print -r -- "$unreleased" | head -5 | sed 's/^/    /'; print "    …"
   exit 0
 fi
 
+git var GIT_AUTHOR_IDENT >/dev/null || die "configure the Git author identity"
+git var GIT_COMMITTER_IDENT >/dev/null || die "configure the Git committer identity"
 tools/test-all.sh --quick || die "tests failed; nothing changed"
 print $ver > VERSION
 M=$marketing C=$code perl -pi -e 's/^    MARKETING_VERSION: .*/    MARKETING_VERSION: "$ENV{M}"/;
@@ -79,9 +79,8 @@ M=$marketing C=$code perl -pi -e 's/(\bMARKETING_VERSION = )[^;]*;/$1$ENV{M};/; 
   ios/Tether.xcodeproj/project.pbxproj
 print -r -- "$changelog" > CHANGELOG.md
 git add VERSION ios/project.yml ios/Tether.xcodeproj/project.pbxproj CHANGELOG.md
-export GIT_COMMITTER_NAME=$AUTHOR_NAME GIT_COMMITTER_EMAIL=$AUTHOR_EMAIL
-git -c user.name="$AUTHOR_NAME" -c user.email="$AUTHOR_EMAIL" commit -q -m "Release $ver"
-git -c user.name="$AUTHOR_NAME" -c user.email="$AUTHOR_EMAIL" tag -a "v$ver" -m "Tether $ver"
+git commit -q -m "Release $ver"
+git tag -a "v$ver" -m "Tether $ver"
 print "Release $ver committed and tagged v$ver. To publish (the workflow builds and creates the GitHub Release):"
 print "    git push origin main"
 print "    git push origin v$ver"

@@ -1,5 +1,5 @@
 // Hello, Tether: a complete encrypted session in memory between a minimal "phone" and a client, using only the
-// public API of com.github.amirwmr.tether:tether-core. Run: ./gradlew run
+// public API of com.github.NotMRGH.tether:tether-core. Run: ./gradlew run
 import app.tether.audio.OpusCodec
 import app.tether.core.AudioFrame
 import app.tether.core.CentralHandshake

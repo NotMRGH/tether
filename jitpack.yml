@@ -1,4 +1,4 @@
-# JitPack builds only the JVM library (no Android SDK needed): com.github.amirwmr.tether:tether-core:<tag>
+# JitPack builds only the JVM library (no Android SDK needed): com.github.NotMRGH.tether:tether-core:<tag>
 jdk:
   - openjdk17
 install:

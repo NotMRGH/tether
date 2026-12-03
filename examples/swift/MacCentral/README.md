@@ -43,5 +43,5 @@ Notes:
 In your own package, depend on the SDK by URL instead of the relative path in this example's `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/amirwmr/tether", from: "1.2.0")
+.package(url: "https://github.com/NotMRGH/tether", from: "1.2.0")
 ```

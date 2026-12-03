@@ -9,7 +9,7 @@ The Android phone app (`android/app`) and the Android client (`android/client`) 
 
 ## Install
 
-Coordinates: `com.github.amirwmr.tether:tether-core:<version>`. The version is the repository's `VERSION` file
+Coordinates: `com.github.NotMRGH.tether:tether-core:<version>`. The version is the repository's `VERSION` file
 (a release tag on JitPack); builds without one are `<VERSION>-SNAPSHOT`.
 
 **JitPack** (released tags):
@@ -18,7 +18,7 @@ Coordinates: `com.github.amirwmr.tether:tether-core:<version>`. The version is t
 // settings.gradle.kts
 dependencyResolutionManagement { repositories { mavenCentral(); maven("https://jitpack.io") } }
 // build.gradle.kts
-dependencies { implementation("com.github.amirwmr.tether:tether-core:<tag>") }
+dependencies { implementation("com.github.NotMRGH.tether:tether-core:<tag>") }
 ```
 
 **Local build** (any commit, no Android SDK needed):
@@ -27,7 +27,7 @@ dependencies { implementation("com.github.amirwmr.tether:tether-core:<tag>") }
 cd android && ./gradlew -Ptether.libraryOnly=true :core:publishToMavenLocal
 ```
 
-then add `mavenLocal()` to your repositories and depend on `com.github.amirwmr.tether:tether-core:1.2.0-SNAPSHOT`
+then add `mavenLocal()` to your repositories and depend on `com.github.NotMRGH.tether:tether-core:1.2.0-SNAPSHOT`
 (or the version in `VERSION`). `-Ptether.libraryOnly=true` (or `TETHER_LIBRARY_ONLY=true`) configures only the library.
 
 Dependencies it brings: Concentus (pure-Java Opus, BSD) and `org.json:json`.
@@ -41,7 +41,7 @@ Dependencies it brings: Concentus (pure-Java Opus, BSD) and `org.json:json`.
 | Opus | `OpusCodec` (Concentus) | the same; `MediaCodecOpus` (platform MediaCodec) is in the Android module `android/core-android`, in this repository only |
 
 ```kotlin
-implementation("com.github.amirwmr.tether:tether-core:<tag>") { exclude(group = "org.json") } // Android
+implementation("com.github.NotMRGH.tether:tether-core:<tag>") { exclude(group = "org.json") } // Android
 ```
 
 ## API overview

@@ -2,7 +2,7 @@
 // A Mac Bluetooth client for a Tether phone: pair with the pairing code, then print the phone's status and the
 // latest text messages. macOS only (CoreBluetooth).
 //   swift build && .build/debug/MacCentral pair "tether1:…"
-// In your own package use `.package(url: "https://github.com/amirwmr/tether", from: "1.1.0")` instead of the path.
+// In your own package use `.package(url: "https://github.com/NotMRGH/tether", from: "1.1.0")` instead of the path.
 import PackageDescription
 
 let package = Package(

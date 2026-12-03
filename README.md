@@ -8,8 +8,8 @@
 Android phone, over an end-to-end encrypted Bluetooth link. No server, no account.</b></p>
 
 <p align="center">
-  <a href="https://github.com/amirwmr/tether/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/amirwmr/tether/ci.yml?branch=main&label=CI"></a>
-  <a href="https://github.com/amirwmr/tether/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/amirwmr/tether?include_prereleases&sort=semver"></a>
+  <a href="https://github.com/NotMRGH/tether/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/NotMRGH/tether/ci.yml?branch=main&label=CI"></a>
+  <a href="https://github.com/NotMRGH/tether/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/NotMRGH/tether?include_prereleases&sort=semver"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white">
   <img alt="iOS 16+" src="https://img.shields.io/badge/iOS-16%2B-000000?logo=apple&logoColor=white">
@@ -131,7 +131,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the wire format is [protoc
 
 **Step-by-step guide: [docs/INSTALL.md](docs/INSTALL.md)** · [راهنمای فارسی](docs/fa/README.md) · [FAQ](docs/FAQ.md)
 
-Get the files from the [latest release](https://github.com/amirwmr/tether/releases/latest):
+Get the files from the [latest release](https://github.com/NotMRGH/tether/releases/latest):
 
 | File | Install it on |
 | --- | --- |
@@ -140,7 +140,7 @@ Get the files from the [latest release](https://github.com/amirwmr/tether/releas
 | `Tether-Client-<version>.apk` | **A second Android phone** in your hand instead of an iPhone |
 
 **AltStore / SideStore source** (add it once, then install and update from the app):
-`https://github.com/amirwmr/tether/releases/latest/download/altstore.json`
+`https://github.com/NotMRGH/tether/releases/latest/download/altstore.json`
 
 The Android apps update themselves from GitHub Releases when you ask them to (Settings › **Check for updates**; there is
 no Google Play version): [Updating the Android apps](docs/INSTALL.md#updating-the-android-apps).
@@ -161,7 +161,7 @@ yourself? See [Quick start](#quick-start) and [docs/BUILD.md](docs/BUILD.md).
 ## Quick start
 
 ```bash
-git clone https://github.com/amirwmr/tether.git && cd tether
+git clone https://github.com/NotMRGH/tether.git && cd tether
 cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig   # set your team id and a unique bundle id
 cd android && ./gradlew :app:assembleRelease && adb install -r app/build/outputs/apk/release/app-release.apk && cd ..
 tools/reinstall-ios.sh                                            # builds, signs and installs on your iPhone
@@ -180,7 +180,8 @@ default phone app, pair Wireless debugging for call audio, and scan its QR code 
 | [Protocol](protocol/PROTOCOL.md) | The wire format, with test vectors and fixtures both implementations reproduce |
 | [Examples](examples/) | Small programs that use the SDKs |
 
-API reference (Swift DocC and Kotlin Dokka) is published with the [documentation site](https://amirwmr.github.io/tether/).
+The [Docs workflow](.github/workflows/docs.yml) publishes the Swift DocC and Kotlin Dokka API reference when
+[GitHub Pages](https://notmrgh.github.io/tether/) is enabled.
 
 ### Who uses Tether
 
@@ -261,15 +262,15 @@ messages. Tether does not record calls.
 ## Contributing
 
 Compatibility reports from phones other than the tested pair are the most useful help right now
-([device report](https://github.com/amirwmr/tether/issues/new?template=device_report.yml)). Code, docs and
+([device report](https://github.com/NotMRGH/tether/issues/new?template=device_report.yml)). Code, docs and
 translations are welcome too: start with [CONTRIBUTING.md](CONTRIBUTING.md) and issues labelled
-[good first issue](https://github.com/amirwmr/tether/labels/good%20first%20issue). Everyone taking part follows the
+[good first issue](https://github.com/NotMRGH/tether/labels/good%20first%20issue). Everyone taking part follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Community and support
 
-Questions go to [a question issue](https://github.com/amirwmr/tether/issues/new?template=question.yml) (after the [FAQ](docs/FAQ.md)), ideas and bugs to
-[Issues](https://github.com/amirwmr/tether/issues/new/choose); see [SUPPORT.md](SUPPORT.md) for what to include.
+Questions go to [a question issue](https://github.com/NotMRGH/tether/issues/new?template=question.yml) (after the [FAQ](docs/FAQ.md)), ideas and bugs to
+[Issues](https://github.com/NotMRGH/tether/issues/new/choose); see [SUPPORT.md](SUPPORT.md) for what to include.
 Security problems: privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
@@ -278,4 +279,4 @@ MIT, see [LICENSE](LICENSE). Third-party components and their licences: [NOTICE]
 
 ## Star history
 
-<a href="https://star-history.com/#amirwmr/tether&Date"><img src="https://api.star-history.com/svg?repos=amirwmr/tether&type=Date" alt="Star history chart" width="600"></a>
+<a href="https://star-history.com/#NotMRGH/tether&Date"><img src="https://api.star-history.com/svg?repos=NotMRGH/tether&type=Date" alt="Star history chart" width="600"></a>

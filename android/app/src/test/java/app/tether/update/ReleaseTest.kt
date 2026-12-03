@@ -9,7 +9,7 @@ import org.junit.Test
 
 /** The update rules: only the official repository, stable tags, this app's exact APK and SHA256SUMS (#19). */
 class ReleaseTest {
-    private val base = "https://github.com/amirwmr/tether/releases/download/v1.3.0"
+    private val base = "https://github.com/NotMRGH/tether/releases/download/v1.3.0"
 
     private fun asset(name: String, url: String = "$base/$name", size: Long = 12_000_000) =
         JSONObject().put("name", name).put("browser_download_url", url).put("size", size)
@@ -57,7 +57,7 @@ class ReleaseTest {
         for (apk in listOf(
             asset("Tether-A54-1.3.0-debug-signed.apk"),                                         // CI build without the release key
             asset("Tether-A54-1.3.0.apk", url = "https://example.com/Tether-A54-1.3.0.apk"),     // another host
-            asset("Tether-A54-1.3.0.apk", url = base.replace("amirwmr", "someone") + "/Tether-A54-1.3.0.apk"),   // a fork
+            asset("Tether-A54-1.3.0.apk", url = base.replace("NotMRGH", "someone") + "/Tether-A54-1.3.0.apk"),   // a fork
             asset("Tether-A54-1.3.0.apk", size = 0),
         )) {
             assertThrows(UpdateError::class.java) { Release.fromLatest(latest("v1.3.0", apk, sums), "Tether-A54", 0) }
