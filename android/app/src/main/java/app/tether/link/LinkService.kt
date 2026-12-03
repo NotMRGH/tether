@@ -211,7 +211,7 @@ class LinkService : Service() {
             c?.isUp == true -> getString(R.string.notif_link_connected)
             else -> getString(R.string.notif_link_waiting)
         }
-        val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val pi = PendingIntent.getActivity(this, 0, MainActivity.settingsIntent(this), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, TetherApp.CH_LINK)
             .setSmallIcon(R.drawable.ic_tether)
             .setContentTitle(getString(R.string.app_name))

@@ -1,4 +1,6 @@
 .DS_Store
+.idea/
+*.iml
 .build/
 .swiftpm/
 # The Swift SDK is a library: its dependency versions are resolved by the package that uses it.
@@ -12,8 +14,9 @@ android/.gradle/
 android/**/build/
 android/local.properties
 android/.kotlin/
-android/.idea/
+android/app/release/
 *.apk
+*.aab
 *.dex
 tools/out/
 ios/build/
@@ -25,7 +28,6 @@ ios/build-ui/
 ios/build-release/
 __pycache__/
 ios/build-sim-ent/
-ios/.idea/
 
 # Local configuration (copy the .example files; see docs/BUILD.md)
 ios/Config/Local.xcconfig

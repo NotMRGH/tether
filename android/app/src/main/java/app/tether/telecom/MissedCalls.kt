@@ -10,7 +10,7 @@ import android.telecom.TelecomManager
 import android.util.Log
 import app.tether.R
 import app.tether.TetherApp
-import app.tether.ui.DialerActivity
+import app.tether.ui.MainActivity
 
 /**
  * The missed-call notification on the Android phone itself. Telecom leaves it to the default phone app (it sends
@@ -36,8 +36,8 @@ object MissedCalls {
     fun show(ctx: Context, plan: Plan?, name: String?, callBack: PendingIntent?, clear: PendingIntent?) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         if (plan == null) { nm.cancel(NOTIF_ID); return }
-        val open = PendingIntent.getActivity(ctx, NOTIF_ID, Intent(ctx, DialerActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(ctx, NOTIF_ID, MainActivity.missedCallsIntent(ctx)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
         val title = if (plan.count == 1) ctx.getString(R.string.missed_one)
             else ctx.resources.getQuantityString(R.plurals.missed_many, plan.count, plan.count)
         val text = if (plan.count == 1) name ?: plan.num ?: ctx.getString(R.string.unknown_caller) else ctx.getString(R.string.missed_many_text)
@@ -53,8 +53,8 @@ object MissedCalls {
         // Telecom's own call-back intent dials at once; without one the dial pad opens with the number in it.
         if (plan.num != null) {
             val back = callBack.takeIf { plan.callBack } ?: PendingIntent.getActivity(ctx, NOTIF_ID + 1,
-                Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", plan.num, null), ctx, DialerActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", plan.num, null), ctx, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             b.addAction(Notification.Action.Builder(null, ctx.getString(R.string.missed_call_back), back).build())
         }
         runCatching { nm.notify(NOTIF_ID, b.build()) }.onFailure { Log.w(CallRegistry.TAG, "missed-call notification: ${it.message}") }

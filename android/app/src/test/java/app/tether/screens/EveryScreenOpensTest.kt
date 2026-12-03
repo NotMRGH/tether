@@ -2,10 +2,12 @@ package app.tether.screens
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.view.View
-import org.robolectric.RuntimeEnvironment
 import app.tether.R
+import app.tether.ui.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -13,6 +15,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -31,28 +34,39 @@ class EveryScreenOpensTest {
     @Test @Config(qualifiers = "tr") fun turkish() = openAll(rtl = false)
 
     @Test @Config(qualifiers = "fa") fun persianIsReallyPersian() =
-        assertNotEquals("Persian resources are used", "Keypad and recent calls", ctx.getString(R.string.main_phone))
+        assertNotEquals("Persian resources are used", "Open keypad", ctx.getString(R.string.phone_show_keypad))
 
     @Test @Config(qualifiers = "tr") fun turkishIsReallyTurkish() =
         assertNotEquals("Turkish resources are used", "Send a problem report", ctx.getString(R.string.report_title))
 
     @Test fun theManifestListIsRead() {
-        val names = activities().map { it.substringAfterLast('.') }
+        val names = activities().map { it.name.substringAfterLast('.') }
         assertTrue("$names", names.containsAll(listOf("MainActivity", "DialerActivity", "CallActivity")))
     }
 
-    private fun activities(): List<String> =
-        ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_ACTIVITIES).activities!!.map { it.name }
+    @Test fun theDialerAliasResolvesThePlatformDialAndCallLogIntents() {
+        val intents = listOf(Intent(Intent.ACTION_DIAL), Intent(Intent.ACTION_DIAL, Uri.parse("tel:+10000000001")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("tel:+10000000001")),
+            Intent(Intent.ACTION_VIEW).setType("vnd.android.cursor.dir/calls"))
+        for (intent in intents) {
+            val result = ctx.packageManager.resolveActivity(intent.setPackage(ctx.packageName), PackageManager.MATCH_DEFAULT_ONLY)
+            assertEquals(intent.toString(), MainActivity::class.java.name, result?.activityInfo?.targetActivity)
+        }
+    }
+
+    private fun activities(): List<ActivityInfo> =
+        ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_ACTIVITIES).activities!!.toList()
 
     /** Besides the bare start: the ways the app itself opens a screen (extras, links). */
     private val variants: Map<String, List<Intent.() -> Unit>> = mapOf(
-        "DialerActivity" to listOf({ data = android.net.Uri.parse("tel:+10000000001") }, { action = Intent.ACTION_VIEW; type = "vnd.android.cursor.dir/calls" }),
+        "MainActivity" to listOf({ data = Uri.parse("tel:+10000000001") }, { action = Intent.ACTION_VIEW; type = "vnd.android.cursor.dir/calls" }),
         "CallActivity" to listOf({ putExtra("keypad", true) }, { putExtra("auto", true) }, { putExtra("action", "answer").putExtra("cid", "none") }),
     )
 
     private fun openAll(rtl: Boolean) {
         val failures = ArrayList<String>()
-        for (name in activities()) for ((n, extra) in (listOf<Intent.() -> Unit>({}) + variants[name.substringAfterLast('.')].orEmpty()).withIndex()) {
+        val names = activities().map { it.targetActivity ?: it.name }.distinct()
+        for (name in names) for ((n, extra) in (listOf<Intent.() -> Unit>({}) + variants[name.substringAfterLast('.')].orEmpty()).withIndex()) {
             try {
                 @Suppress("UNCHECKED_CAST") val cls = Class.forName(name) as Class<out Activity>
                 // As Android does: a screen that finishes itself while it starts (nothing to show) is not resumed.

@@ -197,7 +197,42 @@
     </plurals>
     <string name="missed_many_text">برای دیدن تماس‌های اخیر بزنید</string>
     <string name="missed_call_back">تماس دوباره</string>
-    <string name="main_phone">صفحه‌کلید و تماس‌های اخیر</string>
+    <string name="phone_tab">تلفن</string>
+    <string name="phone_contacts">مخاطبین</string>
+    <string name="phone_favorites">علاقه‌مندی‌ها</string>
+    <string name="phone_all_calls">همه</string>
+    <string name="phone_missed_empty">تماس بی‌پاسخی نیست</string>
+    <string name="phone_show_keypad">باز کردن شماره‌گیر</string>
+    <string name="phone_hide_keypad">بستن شماره‌گیر</string>
+    <string name="phone_call_details">جزئیات تماس</string>
+    <string name="phone_history_access">دسترسی به سابقهٔ تماس</string>
+    <string name="phone_history_role">برای دیدن تماس‌های اخیر، تتر را به‌عنوان برنامهٔ پیش‌فرض تلفن انتخاب کنید.</string>
+    <string name="phone_history_permission">برای دیدن تماس‌های اخیر، دسترسی به سابقهٔ تماس را مجاز کنید.</string>
+    <string name="phone_contacts_access">دسترسی به مخاطبین</string>
+    <string name="phone_contacts_permission">برای دیدن مخاطبین و علاقه‌مندی‌ها دسترسی به مخاطبین را مجاز کنید.</string>
+    <string name="phone_search">جست‌وجوی مخاطبین</string>
+    <string name="phone_no_contacts">هنوز مخاطبی وجود ندارد</string>
+    <string name="phone_no_matches">مخاطبی پیدا نشد</string>
+    <string name="phone_no_favorites">هنوز مخاطب برگزیده‌ای وجود ندارد</string>
+    <string name="phone_browse_contacts">مشاهدهٔ مخاطبین</string>
+    <string name="phone_new_contact">افزودن مخاطب</string>
+    <string name="phone_my_card">کارت من</string>
+    <string name="phone_no_profile">نمایه یا شمارهٔ سیم‌کارت در دسترس نیست.</string>
+    <string name="phone_unknown_contact">مخاطب بدون نام</string>
+    <string name="phone_no_number">بدون شمارهٔ تلفن</string>
+    <string name="phone_add_favorite">افزودن به علاقه‌مندی‌ها</string>
+    <string name="phone_remove_favorite">حذف از علاقه‌مندی‌ها</string>
+    <string name="phone_edit_contact">ویرایش مخاطب</string>
+    <string name="phone_contact_app_unavailable">برنامهٔ مخاطبین برای این کار در دسترس نیست.</string>
+    <string name="phone_favorite_failed">به‌روزرسانی مخاطب ممکن نشد.</string>
+    <string name="phone_loading">در حال بارگیری</string>
+    <string name="phone_pause">مکث</string>
+    <string name="phone_wait">انتظار</string>
+    <string name="phone_voicemail">پست صوتی</string>
+    <plurals name="phone_contact_count">
+        <item quantity="one">%d مخاطب</item>
+        <item quantity="other">%d مخاطب</item>
+    </plurals>
     <string name="dialer_recents">تماس‌های اخیر</string>
     <string name="dialer_recents_empty">هنوز تماسی نیست</string>
     <string name="dial_on_sim">تماس · %1$s</string>
@@ -261,6 +296,10 @@
     <string name="ui_mic_muted_sub">اگر گزینهٔ اول روی این گوشی کار نکرد.</string>
     <string name="ui_mic_open">روشن بماند</string>
     <string name="ui_mic_open_sub">ممکن است صدا اکو شود.</string>
+    <string name="ui_uplink_method">روش ارسال صدا</string>
+    <string name="ui_uplink_auto">خودکار</string>
+    <string name="ui_uplink_auto_preferred">خودکار (با اولویت %1$s)</string>
+    <string name="ui_uplink_method_help">تتر در تماس بعدی اول این روش را امتحان می‌کند. اگر جواب ندهد، می‌تواند روش دیگری را امتحان کند.</string>
     <string name="ui_version">نسخهٔ %1$s</string>
     <string name="ui_updates_tap">برای بررسی به‌روزرسانی بزنید</string>
     <string name="ui_pair_iphone">جفت کردن آیفون</string>
@@ -320,5 +359,4 @@
     <string name="ui_paired_devices">دستگاه‌های جفت‌شده</string>
     <string name="ui_same_as_phone">مثل گوشی</string>
     <string name="ui_language">زبان</string>
-    <string name="ui_main_phone_sub">تماس از خود این گوشی، وقتی دستگاه دیگری نزدیک نیست</string>
 </resources>

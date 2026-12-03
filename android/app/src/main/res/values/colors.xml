@@ -10,5 +10,9 @@
     <color name="warn">#F0B03F</color>
     <color name="bad">#FF5F57</color>
     <color name="icon_bg">#0E1314</color>
+    <color name="phone_panel">#192324</color>
+    <color name="phone_line">#273537</color>
+    <color name="phone_selected">#1E3938</color>
+    <color name="phone_avatar">#223637</color>
     <bool name="light_bars">false</bool>
 </resources>

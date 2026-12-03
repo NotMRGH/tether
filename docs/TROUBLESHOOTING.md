@@ -107,6 +107,10 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
 - **The phone takes the injected voice but does not send it.** `is taken at about 14768 Hz instead of 16000 Hz` in the
   link log: the phone plays the iPhone's voice somewhere off the call's clock (seen on a Poco X3 Pro, issue #14).
   Nothing in Tether can prove where it goes from there: please send the Android phone's problem report (below).
+- **Try another uplink method.** On Android 13 and later, open **Tether › Settings › Uplink method**, select a method
+  such as `telephony_tx`, and start a new call. Tether tries the selected method first and falls back if it cannot use
+  it for the call. Check `call audio path:` for the method the call actually used. Choose **Automatic** to reset the
+  order and let the self-test recommend a method again.
 - **A way of keeping the phone's own microphone out of the call that the phone mishandles.** By default (**This phone's
   microphone in calls: Kept out of the call**, Android app › Settings, or the picker in the iPhone's Link
   tab) Tether tries, one after the other, what this phone model has not shown to fail: Android's redirect audio modes

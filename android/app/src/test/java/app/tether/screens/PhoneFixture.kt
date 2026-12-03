@@ -10,6 +10,7 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.CallLog
+import android.provider.ContactsContract
 import android.telecom.Call
 import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
@@ -68,32 +69,45 @@ object PhoneFixture {
 
     // ------------------------------------------------------------------ call log and contacts
 
-    data class LogRow(val id: Long, val num: String, val type: Int, val ago: Long, val account: String? = null)
+    data class LogRow(val id: Long, val num: String, val type: Int, val ago: Long, val account: String? = null,
+                      val presentation: Int = CallLog.Calls.PRESENTATION_ALLOWED)
+    data class AddressRow(val id: Long, val name: String, val numbers: List<String>, val starred: Boolean = false)
 
     val log = ArrayList<LogRow>()
     val names = HashMap<String, String>()
+    private val address = ArrayList<AddressRow>()
 
     /** The call log and the contacts' phone lookup, served by in-memory providers. */
-    fun providers(rows: List<LogRow> = emptyList(), contacts: Map<String, String> = emptyMap()) {
+    fun providers(rows: List<LogRow> = emptyList(), contacts: Map<String, String> = emptyMap(),
+                  addressBook: List<AddressRow> = emptyList()) {
         grant(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS)
         log.clear(); log += rows; names.clear(); names += contacts
+        address.clear(); address += addressBook
         Robolectric.setupContentProvider(FakeCallLog::class.java, CallLog.AUTHORITY)
         Robolectric.setupContentProvider(FakeContacts::class.java, android.provider.ContactsContract.AUTHORITY)
     }
 
     class FakeCallLog : ContentProvider() {
         override fun onCreate() = true
-        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor = rows(p)
-        override fun query(uri: Uri, p: Array<out String>?, args: android.os.Bundle?, c: android.os.CancellationSignal?): Cursor = rows(p)
-        private fun rows(p: Array<out String>?): Cursor {
+        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor = rows(p, s, a)
+        override fun query(uri: Uri, p: Array<out String>?, args: android.os.Bundle?, c: android.os.CancellationSignal?): Cursor =
+            rows(p, args?.getString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION),
+                args?.getStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS))
+
+        private fun rows(p: Array<out String>?, selection: String?, args: Array<out String>?): Cursor {
             val cols = p ?: arrayOf(CallLog.Calls._ID)
             val now = System.currentTimeMillis()
             return MatrixCursor(cols).apply {
-                for (r in log.sortedByDescending { it.id }) addRow(cols.map { c -> when (c) {
-                    CallLog.Calls._ID -> r.id; CallLog.Calls.NUMBER -> r.num; CallLog.Calls.CACHED_NAME -> null
-                    CallLog.Calls.DATE -> now - r.ago; CallLog.Calls.DURATION -> 30; CallLog.Calls.TYPE -> r.type
-                    CallLog.Calls.PHONE_ACCOUNT_ID -> r.account; else -> null
-                } })
+                for (r in log.sortedByDescending { it.id }) {
+                    if (selection == "${CallLog.Calls.TYPE} = ?" && args?.firstOrNull() != r.type.toString()) continue
+                    addRow(cols.map { c -> when (c) {
+                        CallLog.Calls._ID -> r.id; CallLog.Calls.NUMBER -> r.num; CallLog.Calls.CACHED_NAME -> null
+                        CallLog.Calls.DATE -> now - r.ago; CallLog.Calls.DURATION -> 30; CallLog.Calls.TYPE -> r.type
+                        CallLog.Calls.PHONE_ACCOUNT_ID -> r.account
+                        CallLog.Calls.NUMBER_PRESENTATION -> r.presentation
+                        else -> null
+                    } })
+                }
             }
         }
         override fun getType(uri: Uri): String? = null
@@ -105,13 +119,29 @@ object PhoneFixture {
     class FakeContacts : ContentProvider() {
         override fun onCreate() = true
         override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor {
+            val columns = p ?: arrayOf("display_name")
+            if (uri == ContactsContract.Contacts.CONTENT_URI) return MatrixCursor(columns).apply {
+                for (contact in address) addRow(arrayOf<Any?>(contact.id, contact.name, if (contact.starred) 1 else 0))
+            }
+            if (uri == ContactsContract.Data.CONTENT_URI) return MatrixCursor(columns).apply {
+                for (contact in address) for (number in contact.numbers) addRow(arrayOf<Any?>(
+                    contact.id, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE, contact.name, number,
+                    ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE, null, if (contact.starred) 1 else 0, null
+                ))
+            }
             val n = names[Uri.decode(uri.lastPathSegment ?: "")]
-            return MatrixCursor(p ?: arrayOf("display_name")).apply { if (n != null) addRow(arrayOf<Any?>(n)) }
+            return MatrixCursor(columns).apply { if (n != null) addRow(arrayOf<Any?>(n)) }
         }
         override fun getType(uri: Uri): String? = null
         override fun insert(uri: Uri, v: ContentValues?): Uri? = null
         override fun delete(uri: Uri, s: String?, a: Array<out String>?) = 0
-        override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<out String>?) = 0
+        override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<out String>?): Int {
+            if (uri != ContactsContract.Contacts.CONTENT_URI) return 0
+            val position = address.indexOfFirst { it.id.toString() == a?.firstOrNull() }
+            if (position < 0) return 0
+            address[position] = address[position].copy(starred = v?.getAsInteger(ContactsContract.Contacts.STARRED) == 1)
+            return 1
+        }
     }
 
     // ------------------------------------------------------------------ Telecom

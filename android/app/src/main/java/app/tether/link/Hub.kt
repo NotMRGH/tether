@@ -16,6 +16,7 @@ import app.tether.audio.HelperBridge
 import app.tether.audio.OpusCodec
 import app.tether.audio.Spacing
 import app.tether.audio.PcmuCodec
+import app.tether.audio.UplinkPreference
 import app.tether.audio.VoiceCodec
 import app.tether.core.AudioFrame
 import app.tether.core.CallInfo
@@ -67,6 +68,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     /** The client call audio goes to, else any connected client (UI / notification). */
     val conn: Connection? get() = audio.target ?: targets().firstOrNull()
     val helper = HelperBridge(app)
+    internal val uplinkPreference = UplinkPreference(app.prefs)
     /** "Share VPN" proxy on the tethering interfaces (see ShareProxy). */
     val share = ShareProxy(app).apply { sharing = app.prefs.getBoolean("share_vpn", false) }
     /** Carrier codes, "find my phone" and the ringer (iPhone Link tab › Phone). */
@@ -941,7 +943,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                     val chosen = r.optString("chosen").takeIf { it.isNotEmpty() }
                     // The redirect modes' answers (MicPath), remembered for this phone model like the in-call check's.
                     if (!audio.onlyTestLine()) MicPath.memoryOf(r.optJSONObject("redirect")).forEach { (mode, v) -> audio.rememberRedirect(mode, v, "self-test") }
-                    chosen?.let { app.prefs.edit().putString("inject", it).apply() }
+                    uplinkPreference.rememberSelfTest(chosen)
                     val rows = JSONArray().put(path)
                     r.optJSONArray("methods")?.let { a -> for (i in 0 until a.length()) rows.put(a.get(i)) }
                     // The tone reached the uplink without any local mute: does it with the phone's mic muted too? (Not where
@@ -1483,7 +1485,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 }
             }
             quietLocalEarpiece(true) // before the helper starts, so the saved level is the user's
-            startHelper(k.rate, app.prefs.getString("inject", "auto") ?: "auto")
+            startHelper(k.rate, uplinkPreference.preferred.wire)
             c.sendUrgent(startMessage(k))
             muteLocalMic(true)
             LinkService.running?.peripheral?.tune(c.transport.address, high = true)

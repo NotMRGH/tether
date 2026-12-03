@@ -37,6 +37,8 @@ abstract class Screen : Activity() {
     protected lateinit var app: TetherApp
     protected lateinit var content: LinearLayout
     protected lateinit var bottom: LinearLayout
+    protected lateinit var screenRoot: LinearLayout
+    protected lateinit var screenScroll: ScrollView
     protected val main = Handler(Looper.getMainLooper())
     protected val updater by lazy { Updater.get(this, "Tether-A54") }
     private val refresh: () -> Unit = { main.post { if (!isFinishing) render() } }
@@ -48,23 +50,27 @@ abstract class Screen : Activity() {
         app = application as TetherApp
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(16)) }
         bottom = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(8)) }
-        val scroll = ScrollView(this).apply { addView(content); isFillViewport = true }
-        val root = LinearLayout(this).apply {
+        screenScroll = ScrollView(this).apply { addView(content); isFillViewport = true }
+        screenRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(col(R.color.background))
-            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(screenScroll, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(this@Screen.bottom, LinearLayout.LayoutParams(-1, -2))
         }
         // Android 15 draws apps edge to edge: keep the content clear of the status and navigation bars.
-        root.setOnApplyWindowInsetsListener { v, insets ->
-            val (top, bot) = if (Build.VERSION.SDK_INT >= 30) {
+        screenRoot.setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
                 val b = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
-                b.top to b.bottom
-            } else @Suppress("DEPRECATION") (insets.systemWindowInsetTop to insets.systemWindowInsetBottom)
-            v.setPadding(0, top, 0, bot)
+                val ime = insets.getInsets(android.view.WindowInsets.Type.ime())
+                v.setPadding(b.left, b.top, b.right, maxOf(b.bottom, ime.bottom))
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
             insets
         }
-        setContentView(root)
+        setContentView(screenRoot)
     }
 
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Language.wrap(newBase))

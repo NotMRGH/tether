@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import app.tether.R
 import app.tether.TetherApp
 
@@ -20,7 +19,7 @@ object NoCallAudio {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         if (!on) { nm.cancel(NOTIF_ID); return }
         val text = ctx.getString(R.string.notif_no_call_audio_text)
-        val pi = PendingIntent.getActivity(ctx, NOTIF_ID, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val pi = PendingIntent.getActivity(ctx, NOTIF_ID, MainActivity.settingsIntent(ctx), PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(ctx, TetherApp.CH_SETUP)
             .setSmallIcon(R.drawable.ic_tether)
             .setColor(ctx.getColor(R.color.warn))

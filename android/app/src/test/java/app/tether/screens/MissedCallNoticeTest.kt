@@ -9,6 +9,7 @@ import app.tether.screens.PhoneFixture.ADA
 import app.tether.screens.PhoneFixture.app
 import app.tether.telecom.MissedCallReceiver
 import app.tether.telecom.MissedCalls
+import app.tether.ui.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -55,6 +56,9 @@ class MissedCallNoticeTest {
         assertEquals(s(R.string.missed_one), n.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("the contact's name", "Ada Test", n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
         assertEquals(Notification.CATEGORY_MISSED_CALL, n.category)
+        val open = shadowOf(n.contentIntent).savedIntent
+        assertEquals(MainActivity::class.java.name, open.component?.className)
+        assertEquals("vnd.android.cursor.dir/calls", open.type)
         assertEquals(listOf(s(R.string.missed_call_back)), n.actions.map { it.title.toString() })
         // Without Telecom's own call-back intent, Call back opens the dial pad with the number.
         val back = shadowOf(n.actions[0].actionIntent).savedIntent

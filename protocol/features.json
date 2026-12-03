@@ -293,8 +293,9 @@
   },
   "activities": {
     "app:app.tether.ui.MainActivity": [
-      {"file": "android/app/src/test/java/app/tether/screens/EveryScreenOpensTest.kt", "tests": ["english", "persian", "turkish"]},
-      {"file": "android/app/src/test/java/app/tether/screens/PhoneMainScreenTest.kt", "tests": ["setupStartsWithPermissionsAndRequestsThem", "homeShowsStatusThisPhoneAndOpensAllSubScreens"]}
+      {"file": "android/app/src/test/java/app/tether/screens/EveryScreenOpensTest.kt", "tests": ["english", "persian", "turkish", "theDialerAliasResolvesThePlatformDialAndCallLogIntents"]},
+      {"file": "android/app/src/test/java/app/tether/screens/PhoneMainScreenTest.kt", "tests": ["theAppOpensOnPhoneWithFourTabsAndDefersSetup", "setupRequestsPermissionsAfterGettingThePhoneRole", "settingsShowsStatusThisPhoneAndOpensAllSubScreens", "contactsSearchAndFavoritesUseTheDeviceAddressBook"]},
+      {"file": "android/app/src/test/java/app/tether/screens/DialerScreenTest.kt", "tests": ["keysTypeDeleteAndClear", "twoSimsHaveACallButtonEachOnItsOwnSim", "missedFilterCanFindACallBeyondTheUnfilteredLimit"]}
     ],
     "app:app.tether.ui.PairActivity": [
       {"file": "android/app/src/test/java/app/tether/screens/EveryScreenOpensTest.kt", "tests": ["english", "persian", "turkish"]},
@@ -302,15 +303,12 @@
     ],
     "app:app.tether.ui.SettingsActivity": [
       {"file": "android/app/src/test/java/app/tether/screens/EveryScreenOpensTest.kt", "tests": ["english", "persian", "turkish"]},
-      {"file": "android/app/src/test/java/app/tether/screens/PhoneMainScreenTest.kt", "tests": ["settingsHasMicCallScreenUpdatesAndLanguage"]}
+      {"file": "android/app/src/test/java/app/tether/screens/PhoneMainScreenTest.kt", "tests": ["settingsHasMicCallScreenUpdatesAndLanguage"]},
+      {"file": "android/app/src/test/java/app/tether/screens/UplinkSettingsTest.kt", "tests": ["choosesTelephonyTxAndKeepsItAfterASelfTest", "choosingAutomaticRestoresTheDefaultOrder"]}
     ],
     "app:app.tether.ui.HelpActivity": [
       {"file": "android/app/src/test/java/app/tether/screens/EveryScreenOpensTest.kt", "tests": ["english", "persian", "turkish"]},
       {"file": "android/app/src/test/java/app/tether/screens/PhoneMainScreenTest.kt", "tests": ["helpHasSelfTestHelperAdbLinkLogAndProblemReport"]}
-    ],
-    "app:app.tether.ui.DialerActivity": [
-      {"file": "android/app/src/test/java/app/tether/screens/EveryScreenOpensTest.kt", "tests": ["english", "persian", "turkish"]},
-      {"file": "android/app/src/test/java/app/tether/screens/DialerScreenTest.kt", "tests": ["keysTypeDeleteAndClear", "twoSimsHaveACallButtonEachOnItsOwnSim"]}
     ],
     "app:app.tether.ui.CallActivity": [
       {"file": "android/app/src/test/java/app/tether/screens/EveryScreenOpensTest.kt", "tests": ["english", "persian", "turkish"]},

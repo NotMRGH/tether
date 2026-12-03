@@ -11,6 +11,7 @@ import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.CommonDataKinds.StructuredName
+import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.RawContacts
 import android.util.Base64
@@ -66,6 +67,26 @@ class ContactsRepo(private val ctx: Context) {
             Contact(b.id, b.name, b.phones, b.emails, if (withPhotos) b.photo?.let(::thumbnail) else null, b.starred)
         }
     }
+
+    /** The local address book includes contacts with only a name, which the link's phone/email query can omit. */
+    fun addressBook(): List<Contact> {
+        val details = all(withPhotos = false).associateBy { it.id }
+        return cr.query(Contacts.CONTENT_URI, arrayOf(Contacts._ID, Contacts.DISPLAY_NAME_PRIMARY, Contacts.STARRED),
+            null, null, null)?.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    val name = c.getString(1).orEmpty()
+                    val starred = c.getInt(2) != 0
+                    add(details[id]?.copy(name = name, starred = starred)
+                        ?: Contact(id, name, emptyList(), emptyList(), null, starred))
+                }
+            }
+        } ?: details.values.toList()
+    }
+
+    fun profileName(): String? = cr.query(ContactsContract.Profile.CONTENT_URI,
+        arrayOf(Contacts.DISPLAY_NAME_PRIMARY), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
 
     private class Builder(val id: Long, val name: String, val starred: Boolean, val photo: String?) {
         val phones = ArrayList<PhoneEntry>()

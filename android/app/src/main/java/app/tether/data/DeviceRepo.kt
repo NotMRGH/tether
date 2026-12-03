@@ -27,28 +27,45 @@ import org.json.JSONObject
 class CallLogRepo(private val ctx: Context, private val subs: SimRepo) {
     private var observer: ContentObserver? = null
 
-    @SuppressLint("MissingPermission")
     fun since(since: Long, cap: Int = 1000): List<CallEntry> {
-        val out = ArrayList<CallEntry>()
-        val cols = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE,
-            CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.PHONE_ACCOUNT_ID)
         val (sel, args, order) = if (since <= 0) Triple(null, null, "${CallLog.Calls._ID} DESC")
         else Triple("${CallLog.Calls._ID} > ?", arrayOf(since.toString()), "${CallLog.Calls._ID} ASC")
+        val out = read(sel, args, order, cap)
+        return if (since <= 0) out.reversed() else out
+    }
+
+    /** Most recent calls first. Filter in the provider before limiting the result. */
+    fun recent(missedOnly: Boolean, cap: Int = 150): List<CallEntry> = read(
+        if (missedOnly) "${CallLog.Calls.TYPE} = ?" else null,
+        if (missedOnly) arrayOf(CallLog.Calls.MISSED_TYPE.toString()) else null,
+        "${CallLog.Calls.DATE} DESC, ${CallLog.Calls._ID} DESC", cap, hidePrivate = true
+    )
+
+    @SuppressLint("MissingPermission")
+    private fun read(selection: String?, args: Array<String>?, order: String, cap: Int, hidePrivate: Boolean = false): List<CallEntry> {
+        val out = ArrayList<CallEntry>()
+        val base = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE,
+            CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.PHONE_ACCOUNT_ID)
+        val cols = if (hidePrivate) base + CallLog.Calls.NUMBER_PRESENTATION else base
         try {
             val qa = android.os.Bundle().apply {
-                sel?.let { putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, it) }
+                selection?.let { putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, it) }
                 args?.let { putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, it) }
                 putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, order)
                 putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, cap)
             }
             ctx.contentResolver.query(CallLog.Calls.CONTENT_URI, cols, qa, null)?.use { c ->
-                while (out.size < cap && c.moveToNext()) out.add(CallEntry(c.getLong(0), c.getString(1) ?: "", c.getString(2), c.getLong(3),
-                    c.getInt(4), c.getInt(5), subs.subForAccountId(c.getString(6))))
+                while (out.size < cap && c.moveToNext()) {
+                    val shown = !hidePrivate || c.isNull(7) || c.getInt(7) == CallLog.Calls.PRESENTATION_ALLOWED
+                    out.add(CallEntry(c.getLong(0), if (shown) c.getString(1).orEmpty() else "",
+                        if (shown) c.getString(2) else null, c.getLong(3), c.getInt(4), c.getInt(5),
+                        subs.subForAccountId(c.getString(6))))
+                }
             }
         } catch (e: SecurityException) {
             Log.w("Tether", "no call log permission")
         }
-        return if (since <= 0) out.reversed() else out
+        return out
     }
 
     /** Deletes call-log rows (as the default phone app); all of them when [ids] is null. Returns rows deleted or -1. */

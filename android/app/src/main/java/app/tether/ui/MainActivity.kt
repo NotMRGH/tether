@@ -1,34 +1,64 @@
 package app.tether.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.CallLog
+import android.provider.ContactsContract
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.widget.LinearLayout
+import android.widget.TextView
 import app.tether.R
 import app.tether.helper.MicPath
 import app.tether.adb.Adb
 import app.tether.link.LinkService
 import app.tether.update.UpdateUi
+import java.util.concurrent.Executors
 
-/**
- * The app's first screen. Until setup is done (or put off with Later) it walks through the steps one at a time: a
- * progress bar, the next step with its one button at the bottom, the others as a short list. After that it is Home:
- * whether calls work, what is wrong if they do not (with the fix), the paired devices and the call audio, and the way
- * to Pairing, Settings and Help.
- */
+/** The local phone app and the Tether dashboard, reachable from the same navigation bar. */
 class MainActivity : Screen() {
+    private enum class Tab(val title: Int, val icon: Int) {
+        PHONE(R.string.phone_tab, R.drawable.ic_ui_call),
+        CONTACTS(R.string.phone_contacts, R.drawable.ic_ui_contacts),
+        FAVORITES(R.string.phone_favorites, R.drawable.ic_ui_star),
+        SETTINGS(R.string.ui_settings, R.drawable.ic_ui_settings),
+    }
+
+    private val ui by lazy { PhoneUi(this) }
+    private val worker = Executors.newSingleThreadExecutor()
+    private val dialer by lazy { DialerPanel(this, ui, worker) }
+    private val people by lazy { PeoplePanel(this, ui, worker) }
+    private lateinit var tabBar: LinearLayout
+    private var selected = Tab.PHONE
+    private var setupOpen = false
+    private var resumed = false
     private var dialerRequestMessage: Int? = null
+    private var afterPermission: (() -> Unit)? = null
+    private var backRegistered = false
+    private val backCallback by lazy { OnBackInvokedCallback { navigateBack() } }
+    private val refreshLocalData = Runnable { if (resumed) refreshLocal() }
+    private val localChanges = object : ContentObserver(main) {
+        override fun onChange(selfChange: Boolean) {
+            main.removeCallbacks(refreshLocalData)
+            main.postDelayed(refreshLocalData, 150)
+        }
+    }
 
     /** Runtime permissions this Android version knows: Bluetooth ones from 12, notifications from 13. */
     private val perms = (
@@ -42,20 +72,228 @@ class MainActivity : Screen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (missingPerms().isEmpty()) LinkService.start(this) else requestPermissions(missingPerms(), 1)
+        screenRoot.isFocusableInTouchMode = true
+        screenRoot.addView(dialer.view, 0, LinearLayout.LayoutParams(-1, 0, 1f))
+        screenRoot.addView(people.view, 1, LinearLayout.LayoutParams(-1, 0, 1f))
+        tabBar = ui.horizontal().apply {
+            background = ui.shape(R.color.phone_panel, 0)
+            setPaddingRelative(dp(8), dp(5), dp(8), dp(5))
+        }
+        screenRoot.addView(tabBar, LinearLayout.LayoutParams(-1, -2))
+        screenRoot.requestFocus()
+
+        if (savedInstanceState == null) {
+            selectTab(Tab.PHONE)
+            openIntent(intent)
+        } else {
+            setupOpen = savedInstanceState.getBoolean("settings.setup")
+            dialer.restore(savedInstanceState)
+            people.restoreQuery(savedInstanceState.getString("contacts.search").orEmpty())
+            selectTab(Tab.entries.getOrNull(savedInstanceState.getInt("phone.tab")) ?: Tab.PHONE)
+            // A restored task can be created with a new external intent after Android kills the process.
+            @Suppress("DEPRECATION")
+            val lastEntry = savedInstanceState.getParcelable<Intent>(STATE_ENTRY)
+            if (!sameEntry(lastEntry)) openIntent(intent)
+        }
+        startLinkIfAllowed()
     }
 
     override fun onResume() {
         super.onResume()
+        resumed = true
+        observeLocalData()
+        refreshLocal()
+        if (selected == Tab.PHONE) markMissedCallsSeen()
         updater.maybeCheckDaily()
     }
 
+    override fun onPause() {
+        resumed = false
+        contentResolver.unregisterContentObserver(localChanges)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && backRegistered) onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCallback)
+        worker.shutdown()
+        super.onDestroy()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("phone.tab", selected.ordinal)
+        outState.putBoolean("settings.setup", setupOpen)
+        outState.putString("contacts.search", people.query())
+        outState.putParcelable(STATE_ENTRY, intent.cloneFilter()
+            .putExtra(EXTRA_MISSED, intent.getBooleanExtra(EXTRA_MISSED, false))
+            .putExtra(EXTRA_SETTINGS, intent.getBooleanExtra(EXTRA_SETTINGS, false)))
+        dialer.save(outState)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openIntent(intent)
+    }
+
+    private fun sameEntry(previous: Intent?): Boolean = previous != null && intent.filterEquals(previous) &&
+        intent.getBooleanExtra(EXTRA_MISSED, false) == previous.getBooleanExtra(EXTRA_MISSED, false) &&
+        intent.getBooleanExtra(EXTRA_SETTINGS, false) == previous.getBooleanExtra(EXTRA_SETTINGS, false)
+
+    private fun openIntent(intent: Intent) {
+        val tel = intent.data?.takeIf { it.scheme.equals("tel", ignoreCase = true) }
+        when {
+            tel != null || intent.action == Intent.ACTION_DIAL -> openNumber(tel?.schemeSpecificPart.orEmpty())
+            intent.type == CALL_LOG_TYPE || intent.data?.authority == CallLog.AUTHORITY -> {
+                selectTab(Tab.PHONE)
+                dialer.showHistory(intent.getBooleanExtra(EXTRA_MISSED, false))
+            }
+            intent.getBooleanExtra(EXTRA_SETTINGS, false) -> selectTab(Tab.SETTINGS)
+        }
+    }
+
+    internal fun openNumber(value: String) {
+        selectTab(Tab.PHONE)
+        dialer.open(value)
+    }
+
+    internal fun openContacts() = selectTab(Tab.CONTACTS)
+
+    private fun selectTab(tab: Tab) {
+        val changed = tab != selected
+        if (changed) dismissKeyboard()
+        selected = tab
+        dialer.view.visibility = if (tab == Tab.PHONE) View.VISIBLE else View.GONE
+        people.view.visibility = if (tab == Tab.CONTACTS || tab == Tab.FAVORITES) View.VISIBLE else View.GONE
+        screenScroll.visibility = if (tab == Tab.SETTINGS) View.VISIBLE else View.GONE
+        bottom.visibility = screenScroll.visibility
+        people.showFavorites(tab == Tab.FAVORITES)
+        if (tab == Tab.SETTINGS) render()
+        updateTabs()
+        updateBackHandler()
+        if (resumed && changed) {
+            refreshLocal()
+            if (tab == Tab.PHONE) markMissedCallsSeen()
+        }
+    }
+
+    private fun updateTabs() {
+        tabBar.removeAllViews()
+        for (tab in Tab.entries) {
+            val active = tab == selected
+            tabBar.addView(ui.column().apply {
+                gravity = Gravity.CENTER
+                minimumHeight = dp(60)
+                setPaddingRelative(dp(2), dp(4), dp(2), dp(3))
+                isSelected = active
+                contentDescription = getString(tab.title)
+                background = ui.press()
+                val tint = if (active) R.color.accent else R.color.muted
+                addView(ui.icon(tab.icon, tint).apply {
+                    setPadding(dp(15), dp(5), dp(15), dp(5))
+                    if (active) background = ui.shape(R.color.phone_selected, 13)
+                }, LinearLayout.LayoutParams(dp(56), dp(32)))
+                addView(ui.label(getString(tab.title), 12f, tint, medium = active).apply {
+                    gravity = Gravity.CENTER
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+                ui.button(this) { selectTab(tab) }
+            }, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+    }
+
+    internal fun dismissKeyboard() {
+        val focused = currentFocus ?: return
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(focused.windowToken, 0)
+        screenRoot.requestFocus()
+    }
+
+    private fun needsBackHandler() = selected != Tab.PHONE || dialer.expanded
+
+    internal fun updateBackHandler() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val needed = needsBackHandler()
+        if (needed == backRegistered) return
+        if (needed) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback)
+        else onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCallback)
+        backRegistered = needed
+    }
+
+    @Deprecated("Used before Android 13.")
+    @SuppressLint("GestureBackNavigation") // Android 13+ uses updateBackHandler() and the platform dispatcher.
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (needsBackHandler()) navigateBack() else super.onBackPressed()
+    }
+
+    private fun navigateBack() {
+        when {
+            selected == Tab.PHONE -> dialer.expand(false)
+            selected == Tab.SETTINGS && setupOpen -> showSetup(false)
+            else -> selectTab(Tab.PHONE)
+        }
+    }
+
+    private fun refreshLocal() {
+        when (selected) {
+            Tab.PHONE -> dialer.refresh(dialerRequestMessage)
+            Tab.CONTACTS, Tab.FAVORITES -> people.refresh()
+            Tab.SETTINGS -> Unit
+        }
+    }
+
+    private fun observeLocalData() {
+        contentResolver.unregisterContentObserver(localChanges)
+        if (hasPermission(Manifest.permission.READ_CALL_LOG))
+            runCatching { contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, localChanges) }
+        if (hasPermission(Manifest.permission.READ_CONTACTS))
+            runCatching { contentResolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, localChanges) }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun markMissedCallsSeen() {
+        if (app.sims.isDialer()) runCatching { getSystemService(android.telecom.TelecomManager::class.java).cancelMissedCallsNotification() }
+    }
+
+    internal fun hasPermission(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    internal fun withPermission(permission: String, action: () -> Unit) {
+        if (hasPermission(permission)) {
+            action()
+            return
+        }
+        if (afterPermission != null) return
+        val asked = "phone.permission.$permission"
+        if (app.prefs.getBoolean(asked, false) && !shouldShowRequestPermissionRationale(permission)) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } else {
+            app.prefs.edit().putBoolean(asked, true).apply()
+            afterPermission = action
+            requestPermissions(arrayOf(permission), REQUEST_LOCAL_PERMISSION)
+        }
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        LinkService.start(this)
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_LOCAL_PERMISSION) {
+            val action = afterPermission
+            afterPermission = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) action?.invoke()
+        }
+        startLinkIfAllowed()
+        observeLocalData()
+        refreshLocal()
         render()
     }
 
-    private fun missingPerms() = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
+    private fun startLinkIfAllowed() {
+        if (LinkService.running != null) return
+        if (Build.VERSION.SDK_INT < 31 || hasPermission(Manifest.permission.BLUETOOTH_CONNECT) && hasPermission(Manifest.permission.BLUETOOTH_ADVERTISE)) {
+            LinkService.start(this)
+        }
+    }
+
+    private fun missingPerms() = perms.filterNot(::hasPermission).toTypedArray()
 
     // ------------------------------------------------------------------ setup steps
 
@@ -71,10 +309,10 @@ class MainActivity : Screen() {
             Step(R.drawable.ic_ui_lan, getString(R.string.ui_step_audio_title), getString(R.string.adb_tcp_howto),
                 getString(R.string.action_enable), tcpDebuggingOn() && Adb.hasSecureSettings(this)) { enableTcpAdb() }
         return listOf(
-            Step(R.drawable.ic_ui_verified_user, getString(R.string.ui_step_perms_title), getString(R.string.ui_step_perms_body),
-                getString(R.string.ui_allow), missingPerms().isEmpty()) { requestPermissions(missingPerms(), 1) },
             Step(R.drawable.ic_ui_call, getString(R.string.ui_step_dialer_title), getString(R.string.ui_step_dialer_body),
                 getString(R.string.ui_set_default), app.sims.isDialer()) { requestDialerRole() },
+            Step(R.drawable.ic_ui_verified_user, getString(R.string.ui_step_perms_title), getString(R.string.ui_step_perms_body),
+                getString(R.string.ui_allow), missingPerms().isEmpty()) { requestPermissions(missingPerms(), REQUEST_SETUP_PERMISSIONS) },
             Step(R.drawable.ic_ui_battery_full, getString(R.string.ui_step_battery_title), getString(R.string.ui_step_battery_body),
                 getString(R.string.ui_allow), pm.isIgnoringBatteryOptimizations(packageName)) {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
@@ -90,20 +328,26 @@ class MainActivity : Screen() {
         )
     }
 
-    private var later: Boolean
-        get() = app.prefs.getBoolean(PREF_SETUP_LATER, false)
-        set(v) { app.prefs.edit().putBoolean(PREF_SETUP_LATER, v).apply() }
-
     override fun build() {
+        if (selected != Tab.SETTINGS) return
         val steps = steps()
         val next = steps.indexOfFirst { !it.done }
-        if (next >= 0 && !later) setup(steps, next) else home(steps.count { !it.done })
+        if (next >= 0 && setupOpen) setup(steps, next)
+        else {
+            setupOpen = false
+            dashboard(steps.count { !it.done })
+        }
+    }
+
+    private fun showSetup(show: Boolean) {
+        setupOpen = show
+        screenScroll.scrollTo(0, 0)
+        render()
     }
 
     private fun setup(steps: List<Step>, next: Int) {
         // Settings from the first step: language and appearance before anything else.
-        topBar(getString(R.string.app_name), false,
-            R.drawable.ic_ui_dialpad to { startActivity(Intent(this, DialerActivity::class.java)) },
+        topBar(getString(R.string.ui_settings), false,
             R.drawable.ic_ui_settings to { startActivity(Intent(this, SettingsActivity::class.java)) })
         content.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -120,7 +364,7 @@ class MainActivity : Screen() {
         content.addView(text(s.title, 22f, medium = true))
         content.addView(text(s.body, 14f, R.color.muted), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         s.extra?.let { content.addView(muted(it), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }) }
-        if (next == 1 && !app.sims.isDialer()) dialerRequestMessage?.let {
+        if (next == 0) dialerRequestMessage?.let {
             content.addView(text(getString(it), 12f, R.color.warn), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
         // Without Wireless debugging (no Wi-Fi), TCP debugging from a computer does the same.
@@ -138,11 +382,11 @@ class MainActivity : Screen() {
             LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
 
         primary(s.action) { s.run() }
-        secondary(getString(R.string.ui_later)) { later = true; render() }
+        secondary(getString(R.string.ui_later)) { showSetup(false) }
     }
 
-    private fun home(left: Int) {
-        topBar(getString(R.string.app_name), false,
+    private fun dashboard(left: Int) {
+        topBar(getString(R.string.ui_settings), false,
             R.drawable.ic_ui_help to { startActivity(Intent(this, HelpActivity::class.java)) },
             R.drawable.ic_ui_settings to { startActivity(Intent(this, SettingsActivity::class.java)) })
 
@@ -152,14 +396,10 @@ class MainActivity : Screen() {
             runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
         }
         showProblems()
-        // The phone's own dial pad and recent calls, for when no client is near.
-        val phone = card()
-        row(phone, R.drawable.ic_ui_dialpad, Tone.ACCENT, getString(R.string.main_phone), getString(R.string.ui_main_phone_sub),
-            end = chevron()) { startActivity(Intent(this, DialerActivity::class.java)) }
         if (left > 0) {
             val c = card()
             row(c, R.drawable.ic_ui_schedule, Tone.ACCENT, getString(R.string.ui_finish_setup),
-                resources.getQuantityString(R.plurals.ui_steps_left, left, left), end = chevron()) { later = false; render() }
+                resources.getQuantityString(R.plurals.ui_steps_left, left, left), end = chevron()) { showSetup(true) }
         }
 
         // Status: the one thing to notice first.
@@ -297,13 +537,14 @@ class MainActivity : Screen() {
     // ------------------------------------------------------------------ default phone app
 
     @Suppress("DEPRECATION") // The platform role and legacy Telecom APIs both return an Activity result.
-    private fun requestDialerRole() {
+    internal fun requestDialerRole() {
         try {
             val intent = if (Build.VERSION.SDK_INT >= 29) {
                 val roles = getSystemService(RoleManager::class.java)
                 if (roles == null || !roles.isRoleAvailable(RoleManager.ROLE_DIALER)) {
                     dialerRequestMessage = R.string.dialer_role_unavailable
                     Log.w("Tether", "Default dialer role unavailable on SDK ${Build.VERSION.SDK_INT}")
+                    refreshLocal()
                     render()
                     return
                 }
@@ -324,6 +565,7 @@ class MainActivity : Screen() {
     private fun dialerRequestUnavailable(e: RuntimeException) {
         Log.w("Tether", "Could not open default dialer request", e)
         dialerRequestMessage = R.string.dialer_role_request_failed
+        refreshLocal()
         render()
     }
 
@@ -334,13 +576,32 @@ class MainActivity : Screen() {
         val held = app.sims.isDialer()
         Log.i("Tether", "Default dialer request: result=$resultCode held=$held sdk=${Build.VERSION.SDK_INT}")
         dialerRequestMessage = dialerRoleMessage(held, resultCode)
+        observeLocalData()
+        refreshLocal()
         render()
-        if (held) app.hub.refresh()
+        if (held) {
+            if (selected == Tab.PHONE) markMissedCallsSeen()
+            app.hub.refresh()
+        }
     }
 
-    private companion object {
-        const val REQUEST_DIALER_ROLE = 2
-        const val PREF_SETUP_LATER = "ui_setup_later"
+    companion object {
+        private const val REQUEST_SETUP_PERMISSIONS = 1
+        private const val REQUEST_DIALER_ROLE = 2
+        private const val REQUEST_LOCAL_PERMISSION = 3
+        private const val CALL_LOG_TYPE = "vnd.android.cursor.dir/calls"
+        private const val EXTRA_MISSED = "open_missed_calls"
+        private const val EXTRA_SETTINGS = "open_tether_settings"
+        private const val STATE_ENTRY = "phone.entry"
+
+        internal fun missedCallsIntent(context: Context) = Intent(Intent.ACTION_VIEW, null, context, MainActivity::class.java)
+            .setType(CALL_LOG_TYPE)
+            .putExtra(EXTRA_MISSED, true)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        internal fun settingsIntent(context: Context) = Intent(context, MainActivity::class.java)
+            .putExtra(EXTRA_SETTINGS, true)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }
 

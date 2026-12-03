@@ -1,11 +1,13 @@
 package app.tether.ui
 
+import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.os.Build
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import app.tether.R
+import app.tether.audio.UplinkPreference.Method
 import app.tether.helper.CallAudio
 import app.tether.helper.LocalMutes
 import app.tether.helper.MicPath
@@ -13,12 +15,13 @@ import app.tether.link.Hub
 import app.tether.telecom.CallRegistry
 import app.tether.update.UpdateUi
 
-/** Settings: this phone's microphone in bridged calls, its call screen, and updates. */
+/** Settings for bridged call audio, the phone's call screen, updates and language. */
 class SettingsActivity : Screen() {
 
     override fun build() {
         topBar(getString(R.string.ui_settings), true)
         microphone()
+        uplinkMethod()
 
         val calls = card()
         row(calls, R.drawable.ic_ui_call, Tone.NEUTRAL, getString(R.string.ui_call_screen), getString(R.string.ui_call_screen_sub),
@@ -50,6 +53,32 @@ class SettingsActivity : Screen() {
 
         githubFooter()
     }
+
+    private fun uplinkMethod() {
+        if (Build.VERSION.SDK_INT < CallAudio.FULL_SDK_AUDIO) return
+        val preference = app.hub.uplinkPreference
+        val selection = preference.selection
+        val method = preference.preferred
+        val current = if (selection == Method.AUTO && method != Method.AUTO)
+            getString(R.string.ui_uplink_auto_preferred, method.wire) else uplinkLabel(selection)
+        val c = card()
+        row(c, null, Tone.NEUTRAL, getString(R.string.ui_uplink_method), current, end = chevron()) {
+            val choices = Method.entries
+            AlertDialog.Builder(this)
+                .setTitle(R.string.ui_uplink_method)
+                .setSingleChoiceItems(choices.map(::uplinkLabel).toTypedArray(), choices.indexOf(selection)) { dialog, i ->
+                    preference.select(choices[i])
+                    dialog.dismiss()
+                    render()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+        c.addView(muted(getString(R.string.ui_uplink_method_help)).apply { setPadding(0, dp(4), 0, dp(4)) })
+    }
+
+    private fun uplinkLabel(method: Method): String =
+        if (method == Method.AUTO) getString(R.string.ui_uplink_auto) else method.wire
 
     /**
      * The phone's own microphone during bridged calls (issue #2): by default a redirect audio mode takes it out of the

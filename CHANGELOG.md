@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Android phone app has an **Uplink method** choice in Settings on Android 13 and later. It lets you
+  try `telephony_tx` or another method on the next call directly from the phone. The self-test can still
+  recommend a method for Automatic mode.
+
 ## 1.3.3 — 2026-12-01
 
 ### Calls like a SIM's

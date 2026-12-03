@@ -7,6 +7,7 @@ import android.app.role.RoleManager
 import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.Settings
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.RadioButton
 import android.widget.Switch
@@ -14,6 +15,7 @@ import app.tether.R
 import app.tether.adb.Adb
 import app.tether.helper.MicPath
 import app.tether.link.Hub
+import app.tether.screens.PhoneFixture.AddressRow
 import app.tether.screens.PhoneFixture.app
 import app.tether.screens.Screens.alert
 import app.tether.screens.Screens.byDesc
@@ -22,7 +24,6 @@ import app.tether.screens.Screens.has
 import app.tether.screens.Screens.started
 import app.tether.screens.Screens.tap
 import app.tether.screens.Screens.texts
-import app.tether.ui.DialerActivity
 import app.tether.ui.HelpActivity
 import app.tether.ui.Language
 import app.tether.ui.MainActivity
@@ -31,6 +32,7 @@ import app.tether.ui.SettingsActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -39,7 +41,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 
 /**
- * The phone app's main flow (step-by-step setup and Home) and its sub-screens (Pairing, Settings, Help),
+ * The phone app's tabs, setup and its sub-screens (Pairing, Settings, Help),
  * tap by tap (#40).
  */
 @RunWith(ScreenRunner::class)
@@ -72,15 +74,29 @@ class PhoneMainScreenTest {
         )
     }
 
-    private fun openHome(): MainActivity {
-        tap(a, s(R.string.ui_later))
+    private fun openSettings() {
+        tap(byDesc(a, s(R.string.ui_settings)))
         Screens.clearStarted()
-        return a
     }
 
-    // ------------------------------------------------------------------ Setup steps
+    private fun openSetup() {
+        openSettings()
+        tap(a, s(R.string.ui_finish_setup))
+    }
 
-    @Test fun setupStartsWithPermissionsAndRequestsThem() {
+    @Test fun theAppOpensOnPhoneWithFourTabsAndDefersSetup() {
+        assertTrue(byDesc(a, s(R.string.phone_tab)).isSelected)
+        for (tab in listOf(R.string.phone_contacts, R.string.phone_favorites, R.string.ui_settings))
+            assertFalse(byDesc(a, s(tab)).isSelected)
+        assertNull(shadowOf(a).lastRequestedPermission)
+        assertFalse(has(a, s(R.string.ui_finish_setup)))
+        openSettings()
+        assertTrue(has(a, s(R.string.ui_finish_setup)))
+    }
+
+    @Test fun setupRequestsPermissionsAfterGettingThePhoneRole() {
+        shadowOf(app.getSystemService(RoleManager::class.java)).addHeldRole(RoleManager.ROLE_DIALER)
+        openSetup()
         assertTrue(texts(a).toString(), has(a, s(R.string.ui_step_perms_title)))
         assertTrue(texts(a).toString(), has(a, s(R.string.ui_later)))
         tap(a, s(R.string.ui_allow))
@@ -90,9 +106,8 @@ class PhoneMainScreenTest {
     }
 
     @Test fun theDialerStepAsksForTheRoleAndSaysWhenItWasNotGiven() {
-        grantAllSetupPerms()
         shadowOf(app.getSystemService(RoleManager::class.java)).addAvailableRole(RoleManager.ROLE_DIALER)
-        c.pause(); c.resume(); Screens.idle()
+        openSetup()
         assertTrue(texts(a).toString(), has(a, s(R.string.ui_step_dialer_title)))
         tap(a, s(R.string.ui_set_default))
         val asked = shadowOf(a).nextStartedActivityForResult
@@ -103,8 +118,7 @@ class PhoneMainScreenTest {
     }
 
     @Test fun withoutTheRoleOnThisPhoneItSaysSo() {
-        grantAllSetupPerms()
-        c.pause(); c.resume(); Screens.idle()
+        openSetup()
         tap(a, s(R.string.ui_set_default))
         assertTrue(texts(a).toString(), has(a, s(R.string.dialer_role_unavailable)))
     }
@@ -114,23 +128,21 @@ class PhoneMainScreenTest {
         val rm = shadowOf(app.getSystemService(RoleManager::class.java))
         rm.addAvailableRole(RoleManager.ROLE_DIALER)
         rm.addHeldRole(RoleManager.ROLE_DIALER)
-        c.pause(); c.resume(); Screens.idle()
+        openSetup()
         assertTrue(texts(a).toString(), has(a, s(R.string.ui_step_battery_title)))
         tap(a, s(R.string.ui_allow))
         assertEquals(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, started()?.action)
     }
 
-    // ------------------------------------------------------------------ Home
+    // ------------------------------------------------------------------ Settings dashboard
 
-    @Test fun homeShowsStatusThisPhoneAndOpensAllSubScreens() {
-        openHome()
+    @Test fun settingsShowsStatusThisPhoneAndOpensAllSubScreens() {
+        openSettings()
         assertTrue(texts(a).toString(), has(a, s(R.string.state_unpaired)))
         assertTrue(texts(a).toString(), has(a, s(R.string.ui_this_phone)))
         assertTrue(texts(a).toString(), has(a, s(R.string.ui_finish_setup)))
 
-        tap(a, s(R.string.main_phone))
-        assertEquals(DialerActivity::class.java.name, started()?.component?.className)
-        Screens.clearStarted()
+        assertFalse(has(a, "Keypad and recent calls"))
 
         tap(a, s(R.string.ui_paired_devices))
         assertEquals(PairActivity::class.java.name, started()?.component?.className)
@@ -145,7 +157,46 @@ class PhoneMainScreenTest {
         Screens.clearStarted()
 
         tap(a, s(R.string.ui_finish_setup))
-        assertTrue(texts(a).toString(), has(a, s(R.string.ui_step_perms_title)))
+        assertTrue(texts(a).toString(), has(a, s(R.string.ui_step_dialer_title)))
+        tap(a, s(R.string.ui_later))
+        assertTrue(has(a, s(R.string.ui_finish_setup)))
+    }
+
+    @Test fun contactsSearchAndFavoritesUseTheDeviceAddressBook() {
+        PhoneFixture.providers(addressBook = listOf(
+            AddressRow(11, "Ada Test", listOf(PhoneFixture.ADA)),
+            AddressRow(12, "Bob Test", listOf(PhoneFixture.BOB), starred = true),
+            AddressRow(13, "Name Only", emptyList()),
+        ))
+        PhoneFixture.grant(Manifest.permission.WRITE_CONTACTS)
+        tap(byDesc(a, s(R.string.phone_contacts)))
+        val list = Screens.list(a)
+        Screens.settle { Screens.rowTexts(list).flatten().contains("Name Only") }
+        assertTrue(has(a, s(R.string.phone_my_card)))
+
+        val search = Screens.all(Screens.root(a)).filterIsInstance<EditText>().single { it.isShown }
+        search.setText(" ۰۰۰۱ ")
+        Screens.idle()
+        assertEquals(1, list.adapter.count)
+        tap(a, "Ada Test")
+        alert()!!.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        Screens.idle()
+
+        tap(byDesc(a, s(R.string.phone_favorites)))
+        Screens.settle { Screens.rowTexts(list).flatten().containsAll(listOf("Ada Test", "Bob Test")) }
+        assertEquals(2, list.adapter.count)
+        tap(a, "Bob Test")
+        alert()!!.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        Screens.settle { list.adapter.count == 1 }
+        val favorite = Screens.rowTexts(list).single()
+        assertTrue(favorite.toString(), "Ada Test" in favorite)
+        assertFalse("Bob Test" in favorite)
+    }
+
+    @Test fun contactsCanOpenTheAndroidContactEditor() {
+        tap(byDesc(a, s(R.string.phone_contacts)))
+        tap(byDesc(a, s(R.string.phone_new_contact)))
+        assertEquals(Intent.ACTION_INSERT, started()?.action)
     }
 
     // ------------------------------------------------------------------ Pairing

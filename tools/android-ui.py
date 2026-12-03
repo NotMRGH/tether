@@ -4,7 +4,7 @@
   tools/android-ui.py find <ui.xml> [--pkg P] SPEC...      centre "x y" of the first node matching a SPEC (exit 1: none)
   tools/android-ui.py missing <ui.xml> [--pkg P] NAME=SPEC[,SPEC]...   the NAMEs with no matching node (exit 1 if any)
   tools/android-ui.py count <ui.xml> [--pkg P] SPEC...     how many nodes match
-  tools/android-ui.py rows <ui.xml>                        recent-call rows on the dial pad (clickable rows: a count only)
+  tools/android-ui.py rows <ui.xml>                        recent-call rows on screen (a count only)
   tools/android-ui.py duration <ui.xml>                    seconds of the call screen's running duration (exit 1: none)
   tools/android-ui.py sig <ui.xml>                         short hash of the app's texts, durations left out
   tools/android-ui.py telecom <dumpsys-telecom.txt>        "calls=N test=M": Telecom's mCalls, and how many are the test line's
@@ -128,7 +128,7 @@ def missing(path, wanted, pkgs):
 
 
 def rows(path):
-    return sum(1 for n in nodes(path) if n["pkg"] == APP and n["clickable"] and n["cls"] == "android.widget.LinearLayout")
+    return len(matching(path, ["str:phone_call_details"], [APP]))
 
 
 def duration(path):
@@ -264,7 +264,8 @@ def dump(*ns):
 def selftest():
     S = strings()
     for name in ("answer", "call_mute", "call_keypad", "call_keypad_hide", "call_hold", "call_resume", "call_swap", "end_call",
-                 "decline", "call_hold_answer", "call_end_answer", "call_holding", "main_phone", "dial_on_sim", "dial",
+                 "decline", "call_hold_answer", "call_end_answer", "call_holding", "phone_show_keypad", "phone_hide_keypad",
+                 "phone_call_details", "dial_on_sim", "dial",
                  "speaker", "call_route_phone", "call_route_bluetooth", "call_route_headset", "call_answer"):
         assert S.get(name), f"string {name} missing"
     assert "پاسخ" in S["answer"] and "Answer" in S["answer"], S["answer"]
@@ -343,15 +344,16 @@ def selftest():
     assert find(pad, ["text:1"], [APP]) is not None and find(pad, ["str:call_keypad_hide"], [APP]) is not None
 
     # Main screen and dial pad (two SIMs, three recent calls, one Call button per SIM).
-    mainp = write("main.xml", dump(node("Tether", "android.widget.TextView", clickable=False), node("Keypad and recent calls")))
-    assert find(mainp, ["str:main_phone"], [APP]) is not None
+    mainp = write("main.xml", dump(node("Phone", "android.widget.TextView", clickable=False), node("", desc="Open keypad")))
+    assert find(mainp, ["str:phone_show_keypad"], [APP]) is not None
     assert find(mainp, ["str:call_keypad"], [APP]) is None
     recent = lambda i: (node("", "android.widget.LinearLayout", bounds=f"[0,{1600 + i * 100}][1080,{1700 + i * 100}]")[:-3] + ">"
                         + node(f"Someone {i}", "android.widget.TextView", clickable=False)
-                        + node("Incoming · SIM · 2 hours ago", "android.widget.TextView", clickable=False) + "</node>")
+                        + node("Incoming · SIM", "android.widget.TextView", clickable=False)
+                        + node("", desc="Call details") + "</node>")
     dialer = write("dialer.xml", dump(node("", "android.widget.EditText", clickable=True), node("⌫", desc="Delete"),
                                       *[node(d) for d in "123456789*0#"], node("Call · SIM A"), node(fa("dial_on_sim").replace("%1$s", "SIM B")),
-                                      node("RECENT CALLS", "android.widget.TextView", clickable=False), recent(0), recent(1), recent(2)))
+                                      node("", desc=fa("phone_hide_keypad")), recent(0), recent(1), recent(2)))
     assert missing(dialer, [(d, [f"text:{d}"]) for d in "0123456789"], [APP]) == []
     assert count(dialer, ["fmt:dial_on_sim"], [APP]) == 2
     assert rows(dialer) == 3

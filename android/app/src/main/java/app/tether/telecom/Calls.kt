@@ -256,7 +256,7 @@ object CallRegistry {
     /** Places a real cellular call. [dryRun] validates without dialing. */
     @SuppressLint("MissingPermission")
     fun dial(ctx: Context, number: String, sub: Int?, dryRun: Boolean = false): String? {
-        val clean = number.filter { it.isDigit() || it in "+*#," }
+        val clean = number.filter { it.isDigit() || it in "+*#,;" }
         if (clean.isEmpty()) return "empty number"
         val extras = Bundle()
         app.sims.accountFor(sub)?.let { extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }

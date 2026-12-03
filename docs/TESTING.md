@@ -75,7 +75,7 @@ call screen must show Mute, Keypad, the audio route, Hold, End and a running dur
 (`dumpsys telecom`: reported "unknown" when the phone's Telecom does not say), the keypad's "1" must reach Telecom
 (`playDtmfTone` in logcat within 2 s); the second call shows Decline, Hold and answer, End and answer, Hold and answer
 puts the first on hold, Swap changes them over, both end (Telecom's `mCalls` empty, Tether counts 0 calls, no call
-notification left); last, the main screen's "Keypad and recent calls" opens the dial pad with its digits and a Call
+notification left). On the Phone tab, "Open keypad" opens the dial pad with its digits and a Call
 button per SIM. Run it before tagging a release, with the phone unlocked, screen on, face up and not in a call: it is
 skipped (never unlocked) when the phone is locked or dark. Buttons are found by their labels in every language the app
 has (English, Persian, Turkish, read from `res/values*/strings.xml`), so it works on a phone in any of them. It prints
