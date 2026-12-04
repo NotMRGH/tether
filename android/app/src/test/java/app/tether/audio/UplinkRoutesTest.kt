@@ -45,6 +45,56 @@ class UplinkRoutesTest {
         assertEquals(all, UplinkRoutes.injectOrder(all, interceptDead = false))
     }
 
+    // The Xiaomi Mi 8's /vendor/etc/audio_policy_configuration.xml (sdm845, custom Android 13), trimmed: an in-call music
+    // port is declared, but only voice_tx feeds Telephony Tx. Its HAL then played telephony_tx on afe-proxy-playback.
+    private val mi8Policy = """
+        <audioPolicyConfiguration version="1.0" xmlns:xi="http://www.w3.org/2001/XInclude">
+          <modules><module name="primary" halVersion="3.0">
+            <mixPorts>
+              <mixPort name="primary output" role="source" flags="AUDIO_OUTPUT_FLAG_PRIMARY"/>
+              <mixPort name="voice_tx" role="source">
+                <profile name="" format="AUDIO_FORMAT_PCM_16_BIT" samplingRates="8000,16000,48000" channelMasks="AUDIO_CHANNEL_OUT_MONO"/>
+              </mixPort>
+              <mixPort name="incall_music" role="source"
+                       flags="AUDIO_OUTPUT_FLAG_DIRECT|AUDIO_OUTPUT_FLAG_INCALL_MUSIC">
+                <profile name="" format="AUDIO_FORMAT_PCM_16_BIT" samplingRates="8000,16000,48000" channelMasks="AUDIO_CHANNEL_OUT_MONO"/>
+              </mixPort>
+            </mixPorts>
+            <devicePorts>
+              <devicePort tagName="Speaker" type="AUDIO_DEVICE_OUT_SPEAKER" role="sink"/>
+              <devicePort tagName="Telephony Tx" type="AUDIO_DEVICE_OUT_TELEPHONY_TX" role="sink"/>
+            </devicePorts>
+            <routes>
+              <route type="mix" sink="Speaker" sources="primary output,incall_music"/>
+              <!-- <route type="mix" sink="Telephony Tx" sources="voice_tx,incall_music"/> -->
+              <route type="mix" sink="Telephony Tx"
+                     sources="voice_tx"/>
+            </routes>
+          </module></modules>
+        </audioPolicyConfiguration>
+    """.trimIndent()
+    // The same file with the in-call music port in the route, as a configuration that routes it has.
+    private val mi8Patched = mi8Policy.replace("sources=\"voice_tx\"/>", "sources=\"voice_tx,incall_music\"/>")
+
+    @Test fun anAudioPolicyThatRoutesNoInCallMusicToTheUplinkLeavesNoMethod() {
+        assertTrue("only voice_tx feeds Telephony Tx; a commented-out route does not count", UplinkRoutes.incallMusicUnrouted(listOf(mi8Policy)))
+        assertEquals("nothing reaches the call", emptyList<String>(), UplinkRoutes.injectOrder(all, interceptDead = true, incallMusicDead = true))
+        assertEquals("a saved choice brings nothing back", emptyList<String>(), UplinkRoutes.fixedOrAuto("telephony_tx", emptyList()))
+        assertTrue(UplinkRoutes.UNWIRED_WHY.contains("incall_music"))
+    }
+
+    @Test fun anInCallMusicRouteOrNoTelephonyRouteKeepsTheMethods() {
+        assertFalse("patched: in-call music feeds Telephony Tx", UplinkRoutes.incallMusicUnrouted(listOf(mi8Patched)))
+        assertFalse("one of several configurations routes it", UplinkRoutes.incallMusicUnrouted(listOf(mi8Policy, mi8Patched)))
+        assertFalse("nothing readable: no change", UplinkRoutes.incallMusicUnrouted(emptyList()))
+        assertFalse("no route to Telephony Tx: nothing known", UplinkRoutes.incallMusicUnrouted(listOf(mi8Policy.replace("AUDIO_DEVICE_OUT_TELEPHONY_TX", "AUDIO_DEVICE_OUT_EARPIECE"))))
+        val otherNames = mi8Patched.replace("incall_music", "incall-music-port").replace("Telephony Tx", "Call Uplink")
+        assertFalse("ports are matched by flag and device type, not by name", UplinkRoutes.incallMusicUnrouted(listOf(otherNames)))
+        assertEquals("the in-call music route alone does not drop telephony_tx", listOf("telephony_tx", "policy_mix"),
+            UplinkRoutes.injectOrder(all, interceptDead = true, incallMusicDead = false))
+        assertEquals("a wired interception route keeps everything", all, UplinkRoutes.injectOrder(all, interceptDead = false, incallMusicDead = true))
+    }
+
     @Test fun aSavedInterceptChoiceIsIgnoredWhereItGoesNowhere() {
         // The self-test used to choose intercept here (its check reads the same proxy) and the app kept that choice.
         val live = UplinkRoutes.injectOrder(all, interceptDead = true)

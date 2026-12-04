@@ -68,6 +68,16 @@ class CallAudioReportTest {
         assertTrue(line, line.contains("no afe-proxy-playback path"))
     }
 
+    @Test fun aPhoneWithNoRouteIntoTheCallSaysWhy() {
+        // Xiaomi Mi 8, custom Android 13: no inject method is tried, and the line says the configuration is why.
+        val info = JSONObject().put("capture", "intercept").put("inject", JSONObject.NULL).put("injectWhy", app.tether.helper.UplinkRoutes.UNWIRED_WHY)
+            .put("interceptInjectDead", true).put("uplinkUnwired", true).put("errors", JSONArray()).put("uplink", uplink("unverified", false))
+        val line = CallAudioReport.pathLine(info, setting = false, memory = null)
+        assertTrue(line, line.contains("uplink injection NOT open: the other side cannot hear the iPhone"))
+        assertTrue(line, line.contains("does not route in-call music (incall_music) to Telephony Tx"))
+        assertTrue(CallAudioReport.injectSummary(info).startsWith("; inject NONE (this phone's audio configuration wires no route"))
+    }
+
     @Test fun aMuteSettingThePhoneCannotHonourIsSaid() {
         val info = JSONObject().put("capture", "intercept").put("inject", "intercept").put("errors", JSONArray()).put("uplink", uplink("off", false))
         val line = CallAudioReport.pathLine(info, setting = true, memory = Memory.OK, canMute = false)

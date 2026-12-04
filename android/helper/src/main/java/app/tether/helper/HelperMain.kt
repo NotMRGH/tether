@@ -436,7 +436,8 @@ object HelperMain {
                 try {
                     capture = cap; inject = inj
                     injectTried.clear(); injectTried.addAll(injOpener.tried); injectOrder = injOrder
-                    injectWhy = fwdWhy?.let { "call forwarding: $it" } ?: opened?.why ?: (if (injOrder.isEmpty()) "no inject method on this Android version" else "none opened: " + errs.filter { it.startsWith("inject:") }.joinToString("; "))
+                    injectWhy = fwdWhy?.let { "call forwarding: $it" } ?: opened?.why ?: (if (injOrder.isEmpty() && CallAudio.uplinkUnwired) UplinkRoutes.UNWIRED_WHY
+                        else if (injOrder.isEmpty()) "no inject method on this Android version" else "none opened: " + errs.filter { it.startsWith("inject:") }.joinToString("; "))
                     if (inj != null) ShellEnv.log("inject ${inj.name}: $injectWhy")
                     cap?.let { c -> halts.add { c.halt() } }
                     inj?.let { i -> halts.add { i.halt() } }
@@ -551,7 +552,7 @@ object HelperMain {
             return JSONObject().put("id", startId).put("capture", cap?.name ?: JSONObject.NULL).put("inject", inj?.name ?: JSONObject.NULL)
                 .put("testLineFarEnd", farEnd).put("routed", inj?.routedTo() ?: JSONObject.NULL).put("routedToCall", routedCall ?: JSONObject.NULL)
                 .put("injectWhy", injectWhy).apply { injectSwitched?.let { put("injectSwitched", it) } }
-                .put("interceptInjectDead", CallAudio.interceptInjectDead)
+                .put("interceptInjectDead", CallAudio.interceptInjectDead).put("uplinkUnwired", CallAudio.uplinkUnwired)
                 .put("openWaitMs", stats.openWaitMs).put("openMode", MicPath.Mode.name(CallAudio.audioMode())).put("active", callActive)
                 .put("earpiece", localNote)
                 .put("silent", if (fwd?.on == true) "full" else LocalMutes.silent(plan, localOk, guard?.state == RedirectGuard.State.ON))

@@ -69,7 +69,7 @@ object CallAudio {
     const val MIN_SDK_AUDIO = 30
     const val FULL_SDK_AUDIO = 33
     val captureMethods: List<String> get() = captureMethodsFor(Build.VERSION.SDK_INT)
-    val injectMethods: List<String> get() = injectMethodsFor(Build.VERSION.SDK_INT) { interceptInjectDead }
+    val injectMethods: List<String> get() = injectMethodsFor(Build.VERSION.SDK_INT, unwired = { uplinkUnwired }) { interceptInjectDead }
 
     /** [captureMethods] on Android [sdk], best first. */
     fun captureMethodsFor(sdk: Int): List<String> = when {
@@ -78,10 +78,10 @@ object CallAudio {
         else -> emptyList()
     }
 
-    /** [injectMethods] on Android [sdk], best first; [interceptDead] is asked only on 13+. */
-    fun injectMethodsFor(sdk: Int, interceptDead: () -> Boolean): List<String> = when {
-        sdk >= FULL_SDK_AUDIO -> UplinkRoutes.injectOrder(listOf("intercept", "telephony_tx", "policy_mix"), interceptDead())
-        sdk >= MIN_SDK_AUDIO -> listOf("telephony_tx")
+    /** [injectMethods] on Android [sdk], best first; [interceptDead] is asked only on 13+, [unwired] on 11+. */
+    fun injectMethodsFor(sdk: Int, unwired: () -> Boolean = { false }, interceptDead: () -> Boolean): List<String> = when {
+        sdk >= FULL_SDK_AUDIO -> UplinkRoutes.injectOrder(listOf("intercept", "telephony_tx", "policy_mix"), interceptDead(), unwired())
+        sdk >= MIN_SDK_AUDIO -> if (unwired()) emptyList() else listOf("telephony_tx")
         else -> emptyList()
     }
 
@@ -93,8 +93,17 @@ object CallAudio {
         (silence == Silence.QUALCOMM || silence == Silence.SAMSUNG_QUALCOMM) && UplinkRoutes.afeProxyMissing(readMixerPaths())
     }
 
-    private fun readMixerPaths(): List<String> = listOf("/vendor/etc", "/vendor/etc/audio", "/odm/etc", "/odm/etc/audio")
-        .flatMap { d -> java.io.File(d).listFiles { f -> f.name.startsWith("mixer_paths") && f.name.endsWith(".xml") }?.toList().orEmpty() }
+    /**
+     * No inject method reaches the call on this phone: the interception API's route is not wired ([interceptInjectDead])
+     * and the audio policy does not route in-call music to Telephony Tx ([UplinkRoutes.incallMusicUnrouted]), so
+     * `telephony_tx` and `policy_mix` end on the same unwired AFE proxy. Read once from the vendor's configuration.
+     */
+    val uplinkUnwired: Boolean by lazy { interceptInjectDead && UplinkRoutes.incallMusicUnrouted(readAudioConfig { it.contains("audio_policy_configuration") }) }
+
+    private fun readMixerPaths(): List<String> = readAudioConfig { it.startsWith("mixer_paths") }
+
+    private fun readAudioConfig(name: (String) -> Boolean): List<String> = listOf("/vendor/etc", "/vendor/etc/audio", "/odm/etc", "/odm/etc/audio")
+        .flatMap { d -> java.io.File(d).listFiles { f -> name(f.name) && f.name.endsWith(".xml") }?.toList().orEmpty() }
         .mapNotNull { f -> runCatching { f.readText() }.getOrNull() }
 
     private val am get() = ShellEnv.audioManager
@@ -500,6 +509,8 @@ object CallAudio {
             }
             res.put(r)
         }
+        // The tone test cannot tell here: VOICE_UPLINK reads the same unwired AFE proxy the injection plays to.
+        if (methods.isEmpty() && uplinkUnwired) res.put(JSONObject().put("name", "inject").put("ok", false).put("note", UplinkRoutes.UNWIRED_WHY))
         for (m in if (captures) captureMethods else emptyList()) {
             val r = JSONObject().put("name", "capture:$m")
             try {
