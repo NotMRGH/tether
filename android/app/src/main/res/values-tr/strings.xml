@@ -115,6 +115,7 @@
     <string name="mic_auto_note">Tether bu telefonun kendi mikrofonunu ve ahizesini aramanın dışına alır: bu telefon destekliyorsa Android\'in yönlendirilmiş ses moduyla, yoksa üreticinin kendi mikrofon anahtarıyla. Her iki yönün de çalıştığını denetler ve bu telefonun neye izin verdiğini hatırlar.</string>
     <string name="mic_auto_vendor">Android\'in yönlendirme modu bu telefonda çalışmıyor: Tether bunun yerine bu telefonun mikrofonunu üreticinin kendi anahtarıyla sessize alır; bu, sesinizi aramada tutar.</string>
     <string name="mic_auto_android">Bu yongaya sahip Samsung telefonlarda Tether, sesiniz aramaya in-call music yolundan girerken bu telefonun mikrofonunu Android\'in kendi sessize alma özelliğiyle kapatır ve arama sırasında sesinizin hâlâ ulaştığını denetler (ulaşmazsa sessizi kapatır ve bunu hatırlar).</string>
+    <string name="mic_auto_codec">Android\'in yönlendirme modu bu telefonda çalışmıyor: Tether bunun yerine bu telefonun mikrofonlarını ses çipinde kapatır (root); sesiniz aramada kalır.</string>
     <string name="mic_auto_unavailable">Bu telefon buna izin vermiyor (veya Android 13 gerekiyor): mikrofonu aramalarda açık kalır, bu yüzden çantada veya cepte tutun. Yeniden denemek için bunu tekrar seçin.</string>
     <string name="mic_open_note">Bu telefonun mikrofonu aramada kalır: karşı taraf sesinizi iki kez ve bu telefonun çevresindeki sesleri duyabilir.</string>
     <string name="mic_now_off">Şimdi: aramanın dışında (%1$s)</string>

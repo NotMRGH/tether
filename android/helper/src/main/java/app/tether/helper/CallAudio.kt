@@ -697,6 +697,15 @@ object CallAudio {
         MEDIATEK(true, false, false, true), OTHER(false, false, false, false)
     }
 
+    /** A rooted Qualcomm phone that switches its microphones off in the codec ([CodecMic]; decided at helper start). */
+    val codecMic: Boolean get() = CodecMic.ready
+
+    /** Decides [codecMic] (a few seconds at most: asks `su` once, only where the codec controls exist). */
+    fun probeCodecMic() {
+        CodecMic.probe(silence) { readMixerPaths() }
+        ShellEnv.log("codec: mic ${if (CodecMic.ready) "ready" else "off"}, earpiece ${if (CodecMic.earpieceReady) "ready" else "off"} (${CodecMic.note})")
+    }
+
     /** Overridable for tests on one phone (`TETHER_SILENCE=qualcomm|mediatek|other|samsung` in the helper's environment). */
     val silence: Silence by lazy { System.getenv("TETHER_SILENCE")?.let { e -> Silence.entries.firstOrNull { it.name.equals(e, true) } } ?: pickSilence(Build.MANUFACTURER, socManufacturer(), prop("ro.board.platform"), prop("ro.hardware")) }
 
@@ -770,10 +779,17 @@ object CallAudio {
                     Local(if (muted) "earpiece: Rx device mute on, call volume held at its lowest step" else "earpiece: Rx device mute off", true)
                 }
                 Silence.QUALCOMM, Silence.OTHER -> {
+                    if (!muted) CodecMic.release()   // the codec's mics and earpiece back with the call's end
                     // Never muted (see Silence: on Samsung One UI ignores it, elsewhere it silenced the injected voice
                     // too); undo a mute left by an older version or a crashed helper (nobody else mutes this stream).
                     if (streamMuted || am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) muteVoiceStream(false)
-                    Local(if (muted) "voice stream not muted: call volume held at its lowest step" else "voice stream restored", true)
+                    // A rooted Qualcomm phone: the earpiece off in the codec (CodecMic), the downlink still captured.
+                    val ear = muted && CodecMic.earpiece(true)
+                    Local(when {
+                        ear -> "codec earpiece=off mic=0 (root)"
+                        muted -> "voice stream not muted: call volume held at its lowest step"
+                        else -> "voice stream restored"
+                    }, true)
                 }
             }
         } catch (t: Throwable) {
@@ -795,7 +811,9 @@ object CallAudio {
     fun vendorMicMute(on: Boolean, errors: org.json.JSONArray): String? {
         val m = if (on) "1" else "0"
         return try {
-            val key = micKey(silence, on) ?: return null
+            val key = micKey(silence, on) ?: return if (codecMic) {
+                if (CodecMic.set(on)) "codec mic=$m" else { errors.put("codec mic mute did not start"); null }
+            } else null
             if (on) VendorKeys.written(true)
             am.setParameters(key)
             if (silence == Silence.MEDIATEK) "mediatek ul=$m" else "samsung tx=$m"
@@ -941,6 +959,7 @@ object CallAudio {
     fun restoreLocalCallAudio() {
         // A call-forwarding mode left on (helper crash, restart) silences every later call on this phone.
         runCatching { callFwdOffLeftover() }
+        CodecMic.restore()
         if (VendorKeys.pending()) {
             runCatching { restoreKeys(silence).forEach { am.setParameters(it) } }
             VendorKeys.cleared()

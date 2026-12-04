@@ -152,4 +152,21 @@ class LocalMutesTest {
         assertNull(Memory.of(null))
         assertNull(Memory.of("checking"))
     }
+
+    @Test fun aRootedQualcommPhoneMutesItsMicsInTheCodec() {
+        // Xiaomi Mi 8: Android's mute silenced the iPhone too; the codec's mic muxes at ZERO kept it (CodecMic).
+        val q = Silence.QUALCOMM
+        assertFalse("without root nothing changes", LocalMutes.canMute(q, "intercept"))
+        assertTrue(LocalMutes.canMute(q, "intercept", codecMic = true))
+        val auto = LocalMutes.autoPlan(q, null, codecMic = true)
+        assertTrue("by default", auto.vendorMic); assertFalse("never Android's mute", auto.telecomMic); assertTrue("checked first", auto.check)
+        assertFalse(LocalMutes.autoPlan(q, Memory.OK, codecMic = true).check)
+        assertTrue("before the DSP: kept where the uplink cannot be checked", LocalMutes.autoPlan(q, Memory.UNVERIFIED, codecMic = true).vendorMic)
+        assertTrue(LocalMutes.keepWhenBlind(auto, q, codecMic = true))
+        assertEquals("silenced the uplink before", LocalMutes.Plan.NONE, LocalMutes.autoPlan(q, Memory.BREAKS_UPLINK, codecMic = true))
+        assertEquals("no injection: the phone's mic is all the call has", LocalMutes.Plan.NONE, LocalMutes.autoPlan(q, null, injecting = false, codecMic = true))
+        val manual = LocalMutes.manualPlan(q, null, "intercept", codecMic = true)
+        assertTrue(manual.vendorMic); assertFalse(manual.telecomMic)
+        assertEquals(LocalMutes.Plan.NONE, LocalMutes.autoPlan(q, null))
+    }
 }

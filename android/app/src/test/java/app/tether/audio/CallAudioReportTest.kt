@@ -156,4 +156,11 @@ class CallAudioReportTest {
             CallAudioReport.micEvent(mic("reverted", "breaks-downlink", "x"), mic("reverted", note = "y")))
         assertNull("no redirect mode this call", CallAudioReport.micEvent(JSONObject().put("setting", "open").put("path", "open"), null))
     }
+
+    @Test fun theCodecMuteIsNamed() {
+        val info = JSONObject().put("capture", "intercept").put("inject", "intercept").put("errors", JSONArray())
+            .put("uplink", uplink("checking", true).put("codecMicMute", true).put("codecMic", true))
+        val line = CallAudioReport.pathLine(info, setting = true, memory = null)
+        assertTrue(line, line.contains("phone mic MUTED via the codec's mic inputs (root), uplink check running"))
+    }
 }

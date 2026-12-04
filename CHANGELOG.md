@@ -18,6 +18,16 @@
 - The audio helper no longer stops restoring the phone's own call audio at a call's end when the call's capture or
   playback is already torn down (reading them threw; seen on a Xiaomi Mi 8): it crashed, or left the call's local
   changes in place until it started again (#98, thanks @arefbhrn).
+- On a rooted Qualcomm phone without a vendor microphone key (Magisk, Shell allowed, and only after you tapped a root
+  action in Settings › Call audio fix (root), so Tether never asks for root by itself) the Android phone's own
+  microphones are kept out of bridged calls in the audio codec: the helper holds the codec's microphone inputs at
+  `ZERO` for the call, before the DSP mixes the iPhone's voice in, with the default setting and with **Muted**.
+  Android's mic mute silenced the iPhone's voice too on these phones, and the redirect mode broke the uplink on the
+  Mi 8; with the codec mute its far end hears only the iPhone. The iPhone and the Android client need no change (the
+  Android phone's microphone is the SIM phone's own).
+- On the same rooted Qualcomm phones the earpiece is switched off in the codec for bridged calls (its Rx input mux held
+  at `ZERO`) instead of only held at the lowest call volume; the far end's voice reaching the iPhone is captured before
+  the codec and is unchanged (verified on the Mi 8: the earpiece silent, the iPhone hears the far end) (#99, thanks @arefbhrn).
 
 ## 1.3.6 — 2026-12-07
 

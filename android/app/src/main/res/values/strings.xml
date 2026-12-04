@@ -120,6 +120,7 @@
     <string name="mic_auto_note">Tether takes this phone\'s own microphone and earpiece out of the call: with Android\'s redirect audio mode where this phone handles it, else with the phone maker\'s own microphone switch. It checks that both directions still work and remembers what this phone allows.</string>
     <string name="mic_auto_vendor">Android\'s redirect mode does not work on this phone: Tether mutes this phone\'s microphone with the maker\'s own switch instead, which keeps your voice in the call.</string>
     <string name="mic_auto_android">On Samsung phones with this chip Tether mutes this phone\'s microphone with Android\'s own mute while your voice goes in through the in-call music path, and checks during the call that your voice still gets through (if not, it turns the mute off and remembers that).</string>
+    <string name="mic_auto_codec">Android\'s redirect mode does not work on this phone: Tether switches this phone\'s microphones off in its audio chip instead (root), which keeps your voice in the call.</string>
     <string name="mic_auto_unavailable">This phone does not allow it (or needs Android 13): its microphone stays on during calls, so keep it in a bag or pocket. Choose this again to try anew.</string>
     <string name="mic_open_note">This phone\'s microphone stays in the call: the other side may hear your voice twice, and the room around this phone.</string>
     <string name="mic_now_off">Now: out of the call (%1$s)</string>

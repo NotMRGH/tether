@@ -80,7 +80,11 @@ object CallAudioReport {
         mic != null && mic.optString("setting") == "open" -> "phone mic open (setting open)"
         mic != null && mic.optString("setting") == "auto" && u?.optBoolean("micMuted") != true -> "phone mic open (${mic.optString("note")})"
         u == null -> "phone mic mute unknown (old helper)"
-        u.optBoolean("micMuted") -> "phone mic MUTED via " + (if (u.optBoolean("telecomMicMute")) "Android (Telecom)" else "the vendor key") +
+        u.optBoolean("micMuted") -> "phone mic MUTED via " + when {
+            u.optBoolean("telecomMicMute") -> "Android (Telecom)"
+            u.optBoolean("codecMicMute") -> "the codec's mic inputs (root)"
+            else -> "the vendor key"
+        } +
             (if (mic?.optString("setting") == "auto") " (automatic: ${mic.optString("note").ifEmpty { "no redirect mode" }})" else "") + when {
                 u.optString("state") == "checking" -> ", uplink check running"
                 u.optBoolean("kept") -> ", kept although the uplink cannot be checked (the vendor key is known to keep the injected voice)"

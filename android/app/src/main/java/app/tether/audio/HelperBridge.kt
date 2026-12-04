@@ -64,6 +64,12 @@ class HelperBridge(private val ctx: Context) {
     fun module(action: String): JSONObject? =
         request("module", if (action == "install") 150 else 60, JSONObject().put("do", action))?.also { module = it; onChange?.invoke() }
 
+    /**
+     * The helper switches this phone's mics off in the codec (a rooted Qualcomm phone, helper CodecMic): its hello, or
+     * a later uplink report (the helper asks su once it is up, so its hello may come first).
+     */
+    val codecMic: Boolean get() = hello?.optBoolean("codecMic") == true || lastUplink?.optBoolean("codecMic") == true ||
+        lastInfo?.optJSONObject("uplink")?.optBoolean("codecMic") == true
     /** Standing-delay figures of the last bridged call (capture backlog, inject queue, drops). */
     @Volatile var lastStats: JSONObject? = null; private set
     /** The helper's uplink report (mic mute, uplink check), from the start INFO or a later `{uplink}` INFO; null between calls. */
