@@ -1141,13 +1141,17 @@ object HelperMain {
 
         /** Holding the audio lock. The audio threads are woken first (their blocking reads and writes return), then joined. */
         private fun stop(reason: CallForward.OffReason = CallForward.OffReason.CALL_END) {
+            // Nothing reported here may stop the call's restore below (the phone's earpiece, its mic keys): at a call's
+            // end the audio objects may already be released under us (on a Xiaomi Mi 8 reading them threw here).
             // Both directions went through the mode this call: the iPhone's voice played, the far end heard.
-            fwd?.let { f -> if (f.on) f.carriedBoth = (inject?.playedFrames() ?: 0L) > rate && CallAudio.CallFwdLevel.speechFrames() >= 25 }
-            if (running && pathsOpen) autoDiag("call-end")
-            if (running) info(JSONObject().put("stats", stats.json(rate, up).put("injectUnderruns", inject?.underruns() ?: -1)
-                .put("injectBufferFrames", inject?.bufferFrames() ?: -1).put("uplink", uplinkJson()).put("mic", micJson())
-                .put("inject", inject?.name ?: JSONObject.NULL).put("injectWhy", injectWhy).apply { injectSwitched?.let { put("injectSwitched", it) } }
-                .apply { echo?.let { put("echo", it.json()) } }))
+            fwd?.let { f -> if (f.on) runCatching { f.carriedBoth = (inject?.playedFrames() ?: 0L) > rate && CallAudio.CallFwdLevel.speechFrames() >= 25 } }
+            if (running && pathsOpen) runCatching { autoDiag("call-end") }.onFailure { ShellEnv.log("call-end snapshot: ${CallAudio.describe(it)}") }
+            if (running) runCatching {
+                info(JSONObject().put("stats", stats.json(rate, up).put("injectUnderruns", inject?.underruns() ?: -1)
+                    .put("injectBufferFrames", inject?.bufferFrames() ?: -1).put("uplink", uplinkJson()).put("mic", micJson())
+                    .put("inject", inject?.name ?: JSONObject.NULL).put("injectWhy", injectWhy).apply { injectSwitched?.let { put("injectSwitched", it) } }
+                    .apply { echo?.let { put("echo", it.json()) } }))
+            }.onFailure { ShellEnv.log("call-end stats: ${CallAudio.describe(it)}") }
             running = false
             callGen++
             checkGen++
@@ -1160,8 +1164,8 @@ object HelperMain {
             releaseMode()   // before anything else of the call stops: the phone's own call path comes back first
             guard = null; fallbackPending = false
             callFwdOff(reason)   // likewise: the mode off before its paths close
-            capture?.stop(); capture = null
-            inject?.stop(); inject = null
+            runCatching { capture?.stop() }; capture = null
+            runCatching { inject?.stop() }; inject = null
             fwd?.let { f -> info(JSONObject().put("id", startId).put("callFwd", f.json(fwdHas))) }
             fwd = null
             if (localMuted) { localMuted = false; CallAudio.localCallAudio(muted = false, mic = false, errors = JSONArray()) }

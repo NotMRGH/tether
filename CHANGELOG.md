@@ -15,6 +15,9 @@
   Tether mutes the earpiece at the audio system's call output (`device_mute`), which leaves the far end's voice to the
   iPhone and your voice to the far end untouched, and switches it back on when the call ends or the helper restarts.
   Verified on a Galaxy A73 in a real call.
+- The audio helper no longer stops restoring the phone's own call audio at a call's end when the call's capture or
+  playback is already torn down (reading them threw; seen on a Xiaomi Mi 8): it crashed, or left the call's local
+  changes in place until it started again (#98, thanks @arefbhrn).
 
 ## 1.3.6 — 2026-12-07
 

@@ -103,6 +103,24 @@ object CallAudio {
 
     private val audioConfigDirs = listOf("/vendor/etc", "/vendor/etc/audio", "/odm/etc", "/odm/etc/audio")
 
+    /**
+     * A capture's timestamp, false when there is none: also when the record is gone. At a call's end the call's
+     * capture may already be torn down under us, and getTimestamp then throws IllegalStateException ("Unable to retrieve
+     * AudioRecord pointer"): on a Xiaomi Mi 8 that killed the helper in its call-end snapshot, before it restored the
+     * phone's call audio (2026-12-05).
+     */
+    private fun stamped(rec: AudioRecord, ts: android.media.AudioTimestamp): Boolean =
+        orFalse { rec.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS }
+
+    /** [f], false when it throws (a released audio object). */
+    fun orFalse(f: () -> Boolean): Boolean = orElse(false, f)
+
+    /**
+     * [f], or [d] when the audio object is already released (IllegalStateException "Unable to retrieve AudioTrack
+     * pointer for getBufferSizeInFrames()": a Xiaomi Mi 8 at a call's end, 2026-12-05).
+     */
+    fun <T> orElse(d: T, f: () -> T): T = try { f() } catch (e: IllegalStateException) { d }
+
     private fun readMixerPaths(): List<String> = readAudioConfig(audioConfigDirs) { it.startsWith("mixer_paths") }
 
     /**
@@ -181,11 +199,11 @@ object CallAudio {
             override fun read(buf: ShortArray) = rec.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING).also {
                 if (it > 0) { readFrames += it; if (agc != null) { agc.process(buf, it); CallFwdLevel.add(buf, it) } }
             }
-            override fun bufferFrames() = rec.bufferSizeInFrames
-            override fun capturedFrames(): Long = if (rec.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_MONOTONIC) != AudioRecord.SUCCESS) -1
+            override fun bufferFrames() = orElse(-1) { rec.bufferSizeInFrames }
+            override fun capturedFrames(): Long = if (!stamped(rec, ts)) -1
                 else ts.framePosition + (System.nanoTime() - ts.nanoTime) * rec.sampleRate / 1_000_000_000L
             override fun backlogFrames(): Int {
-                if (rec.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_MONOTONIC) != AudioRecord.SUCCESS) return -1
+                if (!stamped(rec, ts)) return -1
                 val now = System.nanoTime()
                 val captured = ts.framePosition + (now - ts.nanoTime) * rec.sampleRate / 1_000_000_000L
                 return (captured - readFrames).toInt()
@@ -360,8 +378,8 @@ object CallAudio {
             private val ts = android.media.AudioTimestamp()
             /** In the call-forwarding mode the timestamp runs slow (CallForward.trustsTimestamp): the play head counts there. */
             private val trustTs = CallForward.trustsTimestamp(method)
-            @Synchronized override fun playedFrames(): Long = if (!trustTs) track.playbackHeadPosition.toLong() and 0xffffffffL
-                else if (!track.getTimestamp(ts)) -1 else ts.framePosition + (System.nanoTime() - ts.nanoTime) * track.sampleRate / 1_000_000_000L
+            @Synchronized override fun playedFrames(): Long = if (!trustTs) orElse(-1L) { track.playbackHeadPosition.toLong() and 0xffffffffL }
+                else if (!orFalse { track.getTimestamp(ts) }) -1 else ts.framePosition + (System.nanoTime() - ts.nanoTime) * track.sampleRate / 1_000_000_000L
             @Volatile private var writes = 0
             @Volatile private var timed = false
             override fun pendingFrames(): Int {
@@ -374,10 +392,10 @@ object CallAudio {
                 }
             }
             override fun underruns(): Int = runCatching { track.underrunCount }.getOrDefault(-1)
-            override fun routedTo(): String = track.routedDevice?.let { "${it.type}:${it.productName}" } ?: "none"
-            override fun routedType(): Int = track.routedDevice?.type ?: -1
+            override fun routedTo(): String = orElse(null) { track.routedDevice }?.let { "${it.type}:${it.productName}" } ?: "none"
+            override fun routedType(): Int = orElse(null) { track.routedDevice }?.type ?: -1
             override fun halt() { runCatching { track.pause(); track.flush() } }
-            override fun bufferFrames() = track.bufferSizeInFrames
+            override fun bufferFrames() = orElse(-1) { track.bufferSizeInFrames }
             override fun latencyMs(): Int = try {
                 AudioTrack::class.java.getMethod("getLatency").invoke(track) as Int
             } catch (t: Throwable) { -1 }
