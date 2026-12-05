@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Android phone Settings can choose which uplink method to try first in bridged calls (#37).
+
 ## 1.3.4 — 2026-12-05
 
 ### Android phone

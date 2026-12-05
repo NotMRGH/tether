@@ -1,12 +1,14 @@
 package app.tether.ui
 
-import app.tether.audio.CallForwardMemory
+import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.os.Build
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import app.tether.R
+import app.tether.audio.CallForwardMemory
+import app.tether.audio.UplinkPreference.Method
 import app.tether.helper.CallAudio
 import app.tether.helper.LocalMutes
 import app.tether.helper.MicPath
@@ -14,12 +16,13 @@ import app.tether.link.Hub
 import app.tether.telecom.CallRegistry
 import app.tether.update.UpdateUi
 
-/** Settings: this phone's microphone in bridged calls, its call screen, and updates. */
+/** Settings: bridged calls, the phone's call screen, updates and language. */
 class SettingsActivity : Screen() {
 
     override fun build() {
         topBar(getString(R.string.ui_settings), true)
         microphone()
+        uplinkMethod()
 
         val calls = card()
         row(calls, R.drawable.ic_ui_call, Tone.NEUTRAL, getString(R.string.ui_call_screen), getString(R.string.ui_call_screen_sub),
@@ -50,6 +53,34 @@ class SettingsActivity : Screen() {
         }
 
         githubFooter()
+    }
+
+    private fun uplinkMethod() {
+        if (app.hub.helper.audioLevel() == "unavailable") return
+        val preference = app.hub.uplinkPreference
+        val selection = preference.selection
+        val preferred = preference.preferred
+        val automatic = getString(R.string.ui_uplink_auto)
+        val current = when {
+            selection != Method.AUTO -> selection.wire
+            preferred != Method.AUTO -> getString(R.string.ui_uplink_auto_preferred, preferred.wire)
+            else -> automatic
+        }
+        val c = card()
+        row(c, null, Tone.NEUTRAL, getString(R.string.ui_uplink_method), current, end = chevron()) {
+            val methods = Method.entries
+            val labels = methods.map { if (it == Method.AUTO) automatic else it.wire }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle(R.string.ui_uplink_method)
+                .setSingleChoiceItems(labels, selection.ordinal) { dialog, which ->
+                    preference.select(methods[which])
+                    dialog.dismiss()
+                    render()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+        c.addView(muted(getString(R.string.ui_uplink_method_help)).apply { setPadding(0, dp(4), 0, dp(4)) })
     }
 
     /**
