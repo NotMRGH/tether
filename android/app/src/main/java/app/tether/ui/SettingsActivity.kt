@@ -1,6 +1,5 @@
 package app.tether.ui
 
-import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.os.Build
 import android.view.Gravity
@@ -60,25 +59,19 @@ class SettingsActivity : Screen() {
         val preference = app.hub.uplinkPreference
         val selection = preference.selection
         val preferred = preference.preferred
-        val automatic = getString(R.string.ui_uplink_auto)
-        val current = when {
-            selection != Method.AUTO -> selection.wire
-            preferred != Method.AUTO -> getString(R.string.ui_uplink_auto_preferred, preferred.wire)
-            else -> automatic
-        }
         val c = card()
-        row(c, null, Tone.NEUTRAL, getString(R.string.ui_uplink_method), current, end = chevron()) {
-            val methods = Method.entries
-            val labels = methods.map { if (it == Method.AUTO) automatic else it.wire }.toTypedArray()
-            AlertDialog.Builder(this)
-                .setTitle(R.string.ui_uplink_method)
-                .setSingleChoiceItems(labels, selection.ordinal) { dialog, which ->
-                    preference.select(methods[which])
-                    dialog.dismiss()
-                    render()
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
+        header(c, getString(R.string.ui_uplink_method))
+        for (method in Method.entries) {
+            val label = when {
+                method != Method.AUTO -> method.wire
+                selection == Method.AUTO && preferred != Method.AUTO -> getString(R.string.ui_uplink_auto_preferred, preferred.wire)
+                else -> getString(R.string.ui_uplink_auto)
+            }
+            val r = row(c, null, Tone.NEUTRAL, label) {
+                preference.select(method)
+                render()
+            }
+            r.addView(radio(method == selection), 0, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8); gravity = Gravity.CENTER_VERTICAL })
         }
         c.addView(muted(getString(R.string.ui_uplink_method_help)).apply { setPadding(0, dp(4), 0, dp(4)) })
     }

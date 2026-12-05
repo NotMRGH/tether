@@ -1,6 +1,7 @@
 package app.tether.screens
 
 import android.view.View
+import android.widget.RadioButton
 import app.tether.R
 import app.tether.audio.UplinkPreference
 import app.tether.audio.UplinkPreference.Method
@@ -25,8 +26,8 @@ class UplinkSettingsTest {
 
         assertEquals(Method.INTERCEPT, preference.preferred)
         assertTrue(Screens.has(settings, settings.getString(R.string.ui_uplink_auto_preferred, "intercept")))
-        choose(settings, "telephony_tx")
-        assertTrue(Screens.has(settings, "telephony_tx"))
+        Screens.tap(settings, "telephony_tx")
+        assertTrue(isChecked(settings, "telephony_tx"))
 
         preference.rememberSelfTest("policy_mix")
         val saved = UplinkPreference(app.prefs)
@@ -38,28 +39,31 @@ class UplinkSettingsTest {
         preference.select(Method.TELEPHONY_TX)
         preference.rememberSelfTest("policy_mix")
         val settings = PhoneFixture.open(SettingsActivity::class.java).get()
-        choose(settings, settings.getString(R.string.ui_uplink_auto))
+        val automatic = settings.getString(R.string.ui_uplink_auto)
+        Screens.tap(settings, automatic)
 
         assertEquals(Method.AUTO, preference.selection)
         assertEquals(Method.AUTO, preference.preferred)
+        assertTrue(isChecked(settings, automatic))
         preference.rememberSelfTest("intercept")
         assertEquals(Method.INTERCEPT, preference.preferred)
     }
 
-    @Test @Config(qualifiers = "fa") fun persianPickerIsLocalizedAndRightToLeft() {
+    @Test @Config(qualifiers = "fa") fun persianChoicesAreLocalizedAndRightToLeft() {
         val settings = PhoneFixture.open(SettingsActivity::class.java).get()
         val title = Screens.require(settings, "روش ارسال صدا")
 
         assertEquals(View.LAYOUT_DIRECTION_RTL, title.layoutDirection)
-        choose(settings, "policy_mix")
+        Screens.tap(settings, "policy_mix")
         assertEquals(Method.POLICY_MIX, preference.preferred)
-        choose(settings, "خودکار")
+        assertTrue(isChecked(settings, "policy_mix"))
+        Screens.tap(settings, "خودکار")
         assertEquals(Method.AUTO, preference.preferred)
     }
 
-    private fun choose(settings: SettingsActivity, label: String) {
-        Screens.tap(settings, settings.getString(R.string.ui_uplink_method))
-        val choices = checkNotNull(Screens.alert()).listView
-        Screens.tapRow(choices, Screens.rowWith(choices, label))
+    private fun isChecked(settings: SettingsActivity, label: String): Boolean {
+        val slot = Screens.require(settings, label)
+        val row = generateSequence(slot as View) { it.parent as? View }.first { it.isClickable }
+        return Screens.all(row).filterIsInstance<RadioButton>().single().isChecked
     }
 }
