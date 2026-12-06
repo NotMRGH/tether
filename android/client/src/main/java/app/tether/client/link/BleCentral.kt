@@ -84,6 +84,12 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
     private var knownTries = 0
     /** One pending retry at a time; one watchdog of each kind. */
     private val retry = Runnable { startIfReady() }
+    /** Other Tether phones nearby that refused this phone (#88), and the pairing's refusals so far. */
+    private val foreign = ForeignPhones()
+    private var pairingRejects = 0
+    private val pairingRefused = Runnable {
+        if (pairing != null && session == null) { log("no other phone took the pairing code"); pairingExpired() }
+    }
     private val setupWatchdog = Runnable {
         if (state != State.CONNECTED && gattConnected) failAndRetry(ClientLinkPolicy.SETUP_TIMEOUT)
     }
@@ -118,6 +124,7 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
     fun pair(code: PairingCode) = h.post {
         log("pairing with a new Android phone")
         pairing = code
+        foreign.clear(); pairingRejects = 0; h.removeCallbacks(pairingRefused)
         identity.peerKey = code.peripheralKey
         identity.peerName = code.deviceName
         identity.lastAddress = null
@@ -220,6 +227,7 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
 
     private fun discovered(d: BluetoothDevice, rssi: Int) {
         if (!identity.isPaired) return
+        if (foreign.ignores(d.address)) return
         val cur = gatt
         if (cur != null) {
             if (gattConnected || cur.device.address == d.address) return
@@ -397,7 +405,7 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
         override fun onUp(s: CentralSession) {
             h.post {
                 if (session !== s) return@post
-                if (pairing != null) { pairing = null; log("paired") }
+                if (pairing != null) { pairing = null; h.removeCallbacks(pairingRefused); log("paired") }
                 gatt?.let { identity.lastAddress = it.device.address }
                 stopScan()
                 settingUp = false
@@ -420,16 +428,19 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
 
     private fun rejected(reason: Int) {
         log("rejected by the Android phone: $reason")
+        val from = gatt?.device?.address
+        if (from != null && ForeignPhones.verdict(reason, from, identity.lastAddress, pairing != null, pairingRejects) == ForeignPhones.Verdict.STRANGER) {
+            // Another Tether phone that does not know this one (#88): leave it alone and keep looking for ours.
+            log("another Tether phone (${short(from)}) refused this phone: ignored for ${ForeignPhones.IGNORE_MS / 60_000} min")
+            foreign.add(from)
+            if (pairing != null && pairingRejects++ == 0) h.postDelayed(pairingRefused, ForeignPhones.PAIRING_GRACE_MS)
+            disconnect("rejected $reason by another phone")
+            setState(State.SEARCHING)
+            startIfReady()
+            return
+        }
         when (val r = policy.rejected(reason, pairing != null)) {
-            ClientLinkPolicy.Reject.PairingExpired -> {
-                // Pairing code expired or already used: stop this pairing attempt.
-                events.onProblem("pairing_expired")
-                pairing = null
-                identity.peerKey = null
-                disconnect("pairing rejected")
-                stopScan()
-                setState(State.UNPAIRED)
-            }
+            ClientLinkPolicy.Reject.PairingExpired -> pairingExpired()
             is ClientLinkPolicy.Reject.Wait -> {
                 // 2: the Android phone does not (currently) accept this phone. Keep the keys (it may only be busy with a
                 // test or restoring) but back off instead of retrying at once. 4: busy (a test holds the link).
@@ -440,6 +451,17 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
             }
             ClientLinkPolicy.Reject.Fail -> failAndRetry("rejected $reason")
         }
+    }
+
+    /** Pairing code expired or already used: stop this pairing attempt. */
+    private fun pairingExpired() {
+        h.removeCallbacks(pairingRefused)
+        events.onProblem("pairing_expired")
+        pairing = null
+        identity.peerKey = null
+        disconnect("pairing rejected")
+        stopScan()
+        setState(State.UNPAIRED)
     }
 
     private fun failAndRetry(reason: String) {

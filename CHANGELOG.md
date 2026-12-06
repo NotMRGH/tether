@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-### iPhone
+### Fixes
 
-- Another Android phone running Tether nearby no longer keeps the iPhone from its own phone: a phone that refuses this
-  iPhone is left alone for 10 minutes while the iPhone keeps waiting for the paired one, and pairing tries the next
-  phone before it says "Pairing code expired" (#88).
+- Tether Client 1.3.4 no longer crashes when a conversation opens or a text arrives. Its one-time-code detection used
+  a pattern that Android's regex engine rejects (the host JVM of the unit tests accepts it); it now spells out the
+  Unicode digit and space classes and finds the same codes (all 63 shared examples). A unit test now fails on such
+  JVM-only patterns. The iPhone has its own extractor and was not affected. Fixes #79, #89 (#82, thanks @ashkanRmk).
 
 ### Android phone
 
@@ -14,31 +15,15 @@
   call tries first; the others are still tried after it. **Automatic**, the default, works as before (the last
   self-test's choice first), and a self-test no longer replaces a manual choice (#80, #37, thanks @NotMRGH).
 
-### Call audio
+### iPhone
 
-- On Samsung phones with call forwarding enabled in Tether, the self-test and Android phone's link log report when
-  neither forwarding switch answers (#83, #64, thanks @ashkanRmk). The clients display the result reported by the
-  Android phone.
-- Give a newly started Telephony Tx track a brief chance to reach the call if Android initially reports another
-  device, still inside the same 500 ms route check (#84, #37, thanks @ashkanRmk). The SIM phone checks the route for
-  both clients.
-
-### Calls
-
-- **SIM for calls** on the iPhone (Link › Calls) and in Tether Client (Link › Calls), shown with two SIMs: *Phone's
-  default* (as before, and still the default), one of the SIMs by name, or *Ask every time*. Calls from Contacts,
-  Favourites, Messages, links, Shortcuts and Siri follow it; the Keypad's SIM choice and Recents calling back on the
-  SIM the call used still win, and the setting's SIM wins over the SIM chosen for texts in a conversation. *Ask every
-  time* lists the SIMs by name before the call; a SIM no longer in the phone falls back to the phone's default (#81).
-
-### Android client
-
-### Fixes
-
-- Tether Client 1.3.4 no longer crashes when a conversation opens or a text arrives. Its one-time-code detection used
-  a pattern that Android's regex engine rejects (the host JVM of the unit tests accepts it); it now spells out the
-  Unicode digit and space classes and finds the same codes (all 63 shared examples). A unit test now fails on such
-  JVM-only patterns. The iPhone has its own extractor and was not affected. Fixes #79, #89 (#82, thanks @ashkanRmk).
+- Another Android phone running Tether nearby no longer keeps the iPhone from its own phone: a phone that refuses this
+  iPhone is left alone for 10 minutes while the iPhone keeps waiting for the paired one, and pairing tries the next
+  phone before it says "Pairing code expired" (#88). Tether Client does the same.
+- While the iPhone looks for the Android phone (after scanning a pairing code, or when the phone is out of reach), the
+  status strip says "Searching…" in orange instead of a red "Out of reach", and Link says "Searching for Android
+  phone…" with what to check: Tether open on the Android phone, Bluetooth on in both (#77, #86, thanks @ashkanRmk).
+  Tether Client already says "Looking for the Android phone…" there.
 
 ### Android client
 
@@ -49,12 +34,22 @@
   iPhone: its L2CAP streams already report a failed write themselves, and the repeated drops of #50 were seen only
   between two Android phones.
 
-### iPhone
+### Calls
 
-- While the iPhone looks for the Android phone (after scanning a pairing code, or when the phone is out of reach), the
-  status strip says "Searching…" in orange instead of a red "Out of reach", and Link says "Searching for Android
-  phone…" with what to check: Tether open on the Android phone, Bluetooth on in both (#77, #86, thanks @ashkanRmk).
-  Tether Client already says "Looking for the Android phone…" there.
+- **SIM for calls** on the iPhone (Link › Calls) and in Tether Client (Link › Calls), shown with two SIMs: *Phone's
+  default* (as before, and still the default), one of the SIMs by name, or *Ask every time*. Calls from Contacts,
+  Favourites, Messages, links, Shortcuts and Siri follow it; the Keypad's SIM choice and Recents calling back on the
+  SIM the call used still win, and the setting's SIM wins over the SIM chosen for texts in a conversation. *Ask every
+  time* lists the SIMs by name before the call; a SIM no longer in the phone falls back to the phone's default (#81).
+
+### Call audio
+
+- On Samsung phones with call forwarding enabled in Tether, the self-test and Android phone's link log report when
+  neither forwarding switch answers (#83, #64, thanks @ashkanRmk). The clients display the result reported by the
+  Android phone.
+- Give a newly started Telephony Tx track a brief chance to reach the call if Android initially reports another
+  device, still inside the same 500 ms route check (#84, #37, thanks @ashkanRmk). The SIM phone checks the route for
+  both clients.
 
 ## 1.3.4 — 2026-12-05
 

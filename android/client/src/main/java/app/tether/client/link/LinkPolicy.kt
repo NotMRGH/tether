@@ -108,3 +108,44 @@ class ClientLinkPolicy(private val now: () -> Long = System::currentTimeMillis) 
         const val BUSY_RETRY_MS = 5_000L
     }
 }
+
+/**
+ * Other Android phones running Tether nearby (#88, the same rules as the iPhone's ForeignPeripherals). The client
+ * connects to any phone advertising the Tether service; one that does not know this phone refuses the handshake (2:
+ * unknown device, or 3 while pairing: no pairing window open). Such a phone is left alone for a while, so the client
+ * keeps trying its own phone instead of connecting to the stranger again and again.
+ */
+class ForeignPhones(private val now: () -> Long = System::currentTimeMillis) {
+    private val until = HashMap<String, Long>()
+
+    /** Marks [address] as a phone that refused this one. */
+    fun add(address: String) { until[address] = now() + IGNORE_MS }
+    /** True while [address] is ignored. */
+    fun ignores(address: String): Boolean {
+        val t = now()
+        until.entries.removeAll { it.value <= t }
+        return address in until
+    }
+    /** Forgets every entry (a new pairing: the user may have just opened a pairing window on that phone). */
+    fun clear() = until.clear()
+
+    enum class Verdict { STRANGER, REPORT }
+
+    companion object {
+        const val IGNORE_MS = 600_000L
+        /** After the first phone refused a pairing: how long another phone has to take the code before it counts as refused. */
+        const val PAIRING_GRACE_MS = 15_000L
+
+        /**
+         * What a reject means: a stranger (ignore it, keep looking) or the paired phone itself (report it as before).
+         * While pairing, the first refusal may come from another Tether phone, a second one is reported; outside
+         * pairing, a reject 2 from an address other than the paired phone's last one is a stranger.
+         */
+        fun verdict(reason: Int, from: String?, known: String?, pairing: Boolean, earlierPairingRejects: Int): Verdict = when {
+            from == null -> Verdict.REPORT
+            reason == 3 && pairing -> if (earlierPairingRejects == 0) Verdict.STRANGER else Verdict.REPORT
+            reason == 2 && !pairing -> if (known != null && known != from) Verdict.STRANGER else Verdict.REPORT
+            else -> Verdict.REPORT
+        }
+    }
+}

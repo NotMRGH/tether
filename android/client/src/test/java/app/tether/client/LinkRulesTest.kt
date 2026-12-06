@@ -2,6 +2,8 @@ package app.tether.client
 
 import app.tether.client.calls.nextAudioRoute
 import app.tether.client.link.ClientLinkPolicy
+import app.tether.client.link.ForeignPhones
+import app.tether.client.link.ForeignPhones.Verdict
 import app.tether.client.link.ClientLinkPolicy.Reject
 import app.tether.client.model.telNumber
 import android.telecom.CallAudioState.ROUTE_BLUETOOTH
@@ -104,5 +106,28 @@ class LinkRulesTest {
         assertEquals("not a hex escape", "+1", telNumber("%+1"))
         assertEquals("", telNumber(null))
         assertEquals("", telNumber("call me"))
+    }
+
+    /** #88: another Tether phone nearby refused this phone; it is ignored for a while, the paired phone is reported. */
+    @Test fun anotherTetherPhoneThatRefusesIsIgnoredNotReported() {
+        val ours = "ours"; val stranger = "stranger"
+        assertEquals(Verdict.STRANGER, ForeignPhones.verdict(2, stranger, ours, pairing = false, earlierPairingRejects = 0))
+        assertEquals(Verdict.REPORT, ForeignPhones.verdict(2, ours, ours, pairing = false, earlierPairingRejects = 0))
+        assertEquals("no phone known yet", Verdict.REPORT, ForeignPhones.verdict(2, stranger, null, pairing = false, earlierPairingRejects = 0))
+        assertEquals(Verdict.STRANGER, ForeignPhones.verdict(3, stranger, null, pairing = true, earlierPairingRejects = 0))
+        assertEquals("a second refusal: the code was refused", Verdict.REPORT, ForeignPhones.verdict(3, ours, null, pairing = true, earlierPairingRejects = 1))
+        assertEquals(Verdict.REPORT, ForeignPhones.verdict(4, stranger, ours, pairing = false, earlierPairingRejects = 0))
+        assertEquals(Verdict.REPORT, ForeignPhones.verdict(2, null, ours, pairing = false, earlierPairingRejects = 0))
+
+        var t = 1_000L
+        val f = ForeignPhones { t }
+        f.add(stranger)
+        t += 60_000
+        assertEquals(true, f.ignores(stranger))
+        assertEquals(false, f.ignores(ours))
+        t += ForeignPhones.IGNORE_MS
+        assertEquals("tried again after 10 min", false, f.ignores(stranger))
+        f.add(stranger); f.clear()
+        assertEquals("a new pairing starts clean", false, f.ignores(stranger))
     }
 }
