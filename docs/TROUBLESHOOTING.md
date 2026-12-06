@@ -15,6 +15,13 @@ send a [problem report](#what-to-include-in-a-report) from each app instead: it 
 | Drops about 40 s after a call, or in the middle of the next call ("audio stops when the screen locks") | Update the Android app. Older versions asked for a slower Bluetooth connection right after a call; some iPhone and Android pairs never answered that request, and Android dropped the link 40 s later (`status=34` in the Android app log). A call now also waits up to 10 s for the iPhone to come back instead of jumping to the phone's earpiece |
 | Nothing after an update of the Android app | Open Tether on the Android phone once (some phones do not restart its service after an update) |
 
+### Repeated L2CAP disconnects on Tether Client
+
+If the Link log reports repeated L2CAP stream loss while Bluetooth stays up, Tether Client tries one GATT session on
+the same Bluetooth connection. The next ordinary setup prefers L2CAP again. If the issue repeats, send problem
+reports from both Android phones so the SIM phone's framing error can be compared with the client's Link log
+([issue #50](https://github.com/amirwmr/tether/issues/50)).
+
 ### Bluetooth tethering
 
 Bluetooth tethering pairs the two phones over classic Bluetooth. iOS then runs Tether's GATT connection over that

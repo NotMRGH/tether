@@ -29,8 +29,6 @@ import app.tether.core.PairingCode
 import org.json.JSONObject
 import java.io.IOException
 import java.util.UUID
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** What the link tells the app. Called on the link thread (audio: on the transport's reader thread). */
@@ -60,7 +58,7 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
     private val h = Handler(thread.looper)
     private val manager = ctx.getSystemService(BluetoothManager::class.java)
     private val adapter: BluetoothAdapter? get() = manager?.adapter
-    private val policy = ClientLinkPolicy()
+    private val policy = ClientLinkPolicy(SystemClock::elapsedRealtime)
 
     @Volatile var state = State.UNPAIRED; private set
     @Volatile var transport = "none"; private set
@@ -125,6 +123,7 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
         identity.lastAddress = null
         disconnect("pairing")
         policy.forget()
+        policy.forgetL2capFailures()
         startIfReady()
     }
 
@@ -134,6 +133,7 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
             identity.peerKey = null; identity.peerName = null; identity.lastAddress = null
             pairing = null
             disconnect("unpaired")
+            policy.forgetL2capFailures()
             stopScan()
             setState(State.UNPAIRED)
         }, 300)
@@ -291,13 +291,15 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
         }
     }
 
-    private fun beginSetup(g: BluetoothGatt, fresh: Boolean) {
+    private fun beginSetup(g: BluetoothGatt, fresh: Boolean, preferGatt: Boolean = false) {
         settingUp = true
         setState(State.CONNECTING)
         h.removeCallbacks(setupWatchdog)
         h.postDelayed(setupWatchdog, ClientLinkPolicy.SETUP_WATCHDOG_MS)
         psm = -1
-        if (fresh) {
+        if (preferGatt && rxChar != null && txChar != null) {
+            startGattFallback("repeated L2CAP stream loss")
+        } else if (fresh) {
             runCatching { g.setPreferredPhy(BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_OPTION_NO_PREFERRED) }
             if (!g.requestMtu(517)) g.discoverServices()
         } else g.discoverServices()
@@ -364,7 +366,7 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
                 // Late or duplicate channel (the GATT pipe already runs, or this connection is gone): never restart a live session.
                 if (g !== gatt || transport != "none" || !settingUp) { runCatching { sock.close() }; return@post }
                 l2capSocket = sock
-                openSession("l2cap", L2capPipe(sock))
+                openSession("l2cap", L2capPipe({ sock.inputStream }, { sock.outputStream }, sock::close))
             }
         }, "l2cap-open").start()
     }
@@ -385,7 +387,9 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
         setState(State.HANDSHAKING)
         val s = CentralSession(identity.keyPair, peer, pairing?.token, pipe, sessionListener, now = { SystemClock.elapsedRealtime() })
         session = s
-        if (pipe is L2capPipe) pipe.startReading(s) { h.post { if (session === s) failAndRetry("L2CAP stream ended") } }
+        if (pipe is L2capPipe) pipe.start({ bytes, size -> s.received(bytes, 0, size) }) {
+            h.post { if (session === s) failAndRetry(ClientLinkPolicy.L2CAP_STREAM_ENDED) }
+        }
         s.start()
     }
 
@@ -440,12 +444,13 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
 
     private fun failAndRetry(reason: String) {
         log("link failed: $reason")
-        val next = policy.failed(reason, connectionUp = gattConnected && gatt != null, pairing = pairing != null)
-        if (next == ClientLinkPolicy.Next.RestartOnConnection) {
+        val next = policy.failed(reason, connectionUp = gattConnected && gatt != null, pairing = pairing != null,
+            establishedL2cap = state == State.CONNECTED && transport == "l2cap")
+        if (next == ClientLinkPolicy.Next.RestartOnConnection || next == ClientLinkPolicy.Next.RestartOnGatt) {
             // The session ended but the Bluetooth connection is still up: a new session on it (twice in a row at most).
             resetSession(reason)
             log("restarting the session on the open connection ($reason)")
-            beginSetup(gatt!!, fresh = false)
+            beginSetup(gatt!!, fresh = false, preferGatt = next == ClientLinkPolicy.Next.RestartOnGatt)
             return
         }
         disconnect(reason)
@@ -463,13 +468,14 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
     /** Ends the session (channel, pipe, timers) but not the Bluetooth connection. */
     private fun resetSession(reason: String) {
         val s = session
+        // CentralSession can already mark itself down before its failure reaches this handler.
+        val wasUp = s != null && state == State.CONNECTED
         session = null
         if (sessionSince > 0) {
             log("session over $transport ended after ${(SystemClock.elapsedRealtime() - sessionSince) / 1000} s: $reason")
             sessionSince = 0
         }
         h.removeCallbacks(setupWatchdog); h.removeCallbacks(l2capTimeout)
-        val wasUp = s?.isUp == true
         s?.close(reason)
         runCatching { l2capSocket?.close() }
         l2capSocket = null
@@ -515,51 +521,6 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
     }
 
     // ------------------------------------------------------------------ transports
-
-    /** L2CAP channel: a writer thread (writes may block on credits) and a reader thread. */
-    private class L2capPipe(private val sock: BluetoothSocket) : Pipe {
-        override val label = "l2cap"
-        private val queue = LinkedBlockingQueue<ByteArray>()
-        private val queued = AtomicInteger(0)
-        @Volatile private var closed = false
-        override val backlog get() = queued.get()
-
-        init {
-            Thread({
-                try {
-                    val out = sock.outputStream
-                    while (!closed) {
-                        val b = queue.poll(1, TimeUnit.SECONDS) ?: continue
-                        queued.addAndGet(-b.size)
-                        out.write(b); out.flush()
-                    }
-                } catch (_: Exception) { close() }
-            }, "l2cap-tx").apply { priority = Thread.MAX_PRIORITY }.start()
-        }
-
-        fun startReading(s: CentralSession, onEnd: () -> Unit) {
-            Thread({
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
-                val buf = ByteArray(4096)
-                try {
-                    val input = sock.inputStream
-                    while (!closed) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        if (n > 0) s.received(buf, 0, n)
-                    }
-                } catch (_: IOException) {
-                } finally {
-                    val mine = !closed
-                    close()
-                    if (mine) onEnd()
-                }
-            }, "l2cap-rx").start()
-        }
-
-        override fun write(bytes: ByteArray) { if (closed) return; queued.addAndGet(bytes.size); queue.put(bytes) }
-        override fun close() { if (closed) return; closed = true; queue.clear(); runCatching { sock.close() } }
-    }
 
     /** GATT pipe: RX writes (without response, one in flight, chunked to MTU-3) and TX notifications. */
     private inner class GattPipe(private val g: BluetoothGatt, private val rx: BluetoothGattCharacteristic) : Pipe {

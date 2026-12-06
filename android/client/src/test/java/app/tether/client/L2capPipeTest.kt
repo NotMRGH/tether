@@ -1,0 +1,52 @@
+package app.tether.client
+
+import app.tether.client.link.L2capPipe
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class L2capPipeTest {
+    @Test fun aWriteFailureSignalsTheLinkEvenWhileTheReaderIsBlocked() {
+        val readerEntered = CountDownLatch(1)
+        val socketClosed = CountDownLatch(1)
+        val ended = CountDownLatch(1)
+        val input = object : InputStream() {
+            override fun read(): Int {
+                readerEntered.countDown()
+                check(socketClosed.await(5, TimeUnit.SECONDS))
+                return -1
+            }
+        }
+        val output = object : OutputStream() {
+            override fun write(value: Int) { throw IOException("stream closed during write") }
+        }
+        val pipe = L2capPipe({ input }, { output }, socketClosed::countDown)
+        try {
+            pipe.start({ _, _ -> error("no bytes expected") }, ended::countDown)
+            assertTrue(readerEntered.await(5, TimeUnit.SECONDS))
+            pipe.write(byteArrayOf(1))
+            assertTrue("the writer must request recovery", ended.await(5, TimeUnit.SECONDS))
+            assertEquals(0L, socketClosed.count)
+        } finally {
+            pipe.close()
+        }
+    }
+
+    @Test fun endOfInputAlsoSignalsTheLink() {
+        val ended = CountDownLatch(1)
+        val pipe = L2capPipe({ ByteArrayInputStream(ByteArray(0)) }, { ByteArrayOutputStream() }, {})
+        try {
+            pipe.start({ _, _ -> error("no bytes expected") }, ended::countDown)
+            assertTrue("the reader must request recovery", ended.await(5, TimeUnit.SECONDS))
+        } finally {
+            pipe.close()
+        }
+    }
+}

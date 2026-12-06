@@ -130,6 +130,7 @@ flowchart LR
 
 More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the wire format is [protocol/PROTOCOL.md](protocol/PROTOCOL.md).
 On the GATT fallback, the SIM phone sends smaller sync pages so ringing and call audio can go ahead between pages.
+The Android client can also try GATT after repeated L2CAP stream loss on a Bluetooth connection that stays open.
 
 ## Download
 

@@ -21,7 +21,10 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   most), a 12 s setup watchdog, a 10 s connect watchdog, a stall check (a record half received for 10 s), back-off only
   when setup keeps failing (at most 30 s), REJECT 2 → retry after a minute, REJECT 4 → after 5 s, REJECT 3 while
   pairing → "code expired". It pings every 25 s; unlike an iPhone app it is never suspended, so 80 s of silence
-  (plus a ping and 10 s of grace) ends a dead session. A foreground service (connected device) keeps it running.
+  (plus a ping and 10 s of grace) ends a dead session. If two established L2CAP sessions lose their streams or
+  report a framing error within 15 minutes while the Bluetooth connection remains up, the client tries a session
+  over GATT on that connection (#50). The next ordinary setup prefers L2CAP again. A foreground service
+  (connected device) keeps it running.
 - **Calls** as self-managed Telecom calls: Telecom routes the audio (earpiece, speaker, wired and Bluetooth headsets,
   the car) and shows the calls to Bluetooth devices; the app rings through its own full-screen notification and has
   its own call screen (answer, decline, mute, audio route, hold, keypad, end; screen off at the ear). The rules of the

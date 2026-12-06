@@ -40,6 +40,43 @@ class LinkRulesTest {
         assertEquals(0, p.restartsOnOpenConnection)
     }
 
+    @Test fun repeatedEstablishedL2capStreamLossTriesGattOnce() {
+        var now = 0L
+        val p = ClientLinkPolicy { now }
+        fun loss(reason: String = "L2CAP stream ended") =
+            p.failed(reason, connectionUp = true, pairing = false, establishedL2cap = true)
+
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss())
+        p.up()
+        p.forget()
+        now += 232_000
+        assertEquals(ClientLinkPolicy.Next.RestartOnGatt, loss("framing: zero-length record (diagnostic detail)"))
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection,
+            p.failed("GATT subscribe failed", connectionUp = true, pairing = false))
+        p.up()
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss())
+    }
+
+    @Test fun onlyRecentL2capStreamLossOnAnOpenConnectionCounts() {
+        var now = 0L
+        val p = ClientLinkPolicy { now }
+        fun loss(reason: String = "L2CAP stream ended", established: Boolean = true, up: Boolean = true, pairing: Boolean = false): ClientLinkPolicy.Next {
+            val next = p.failed(reason, connectionUp = up, pairing = pairing, establishedL2cap = established)
+            p.up()
+            return next
+        }
+
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss(established = false))
+        assertEquals(ClientLinkPolicy.Next.Reconnect(0), loss(up = false))
+        assertEquals(ClientLinkPolicy.Next.Reconnect(0), loss(pairing = true))
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss("session: authentication failed"))
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss())
+        now += 15 * 60_000L
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss())
+        p.forgetL2capFailures()
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss())
+    }
+
     @Test fun foregroundForgetsTheBackOff() {
         val p = ClientLinkPolicy { 0 }
         repeat(6) { p.disconnected() }

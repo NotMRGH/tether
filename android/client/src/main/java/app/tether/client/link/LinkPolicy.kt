@@ -7,6 +7,7 @@ package app.tether.client.link
  */
 class ClientLinkPolicy(private val now: () -> Long = System::currentTimeMillis) {
     private val failures = ArrayDeque<Long>()
+    private var lastL2capFailure: Long? = null
     /** Sessions restarted in a row on a connection that stayed up (reset when a session comes up). */
     var restartsOnOpenConnection = 0; private set
 
@@ -16,13 +17,27 @@ class ClientLinkPolicy(private val now: () -> Long = System::currentTimeMillis) 
     /** The app came to the foreground: connecting must take seconds, not a back-off. */
     fun forget() { failures.clear() }
 
+    /** Transport history belongs to one pairing, and survives successful reconnects to that same phone. */
+    fun forgetL2capFailures() { lastL2capFailure = null }
+
     /**
      * A session failed. [connectionUp]: the Bluetooth connection is still there. Returns what to do next.
      * Setup timeouts and pairing attempts always start from a fresh connection.
      */
-    fun failed(reason: String, connectionUp: Boolean, pairing: Boolean): Next {
+    fun failed(reason: String, connectionUp: Boolean, pairing: Boolean, establishedL2cap: Boolean = false): Next {
         if (connectionUp && restartsOnOpenConnection < 2 && !pairing && !reason.startsWith(SETUP_TIMEOUT)) {
             restartsOnOpenConnection++
+            if (establishedL2cap && (reason == L2CAP_STREAM_ENDED || reason.startsWith("framing: "))) {
+                val at = now()
+                val previous = lastL2capFailure
+                // A fresh L2CAP session can come up successfully and then hit the same failure minutes later (#50).
+                // Try GATT once. If that session later drops, try the normal transport again.
+                if (previous != null && at - previous < L2CAP_FAILURE_WINDOW_MS) {
+                    lastL2capFailure = null
+                    return Next.RestartOnGatt
+                }
+                lastL2capFailure = at
+            }
             return Next.RestartOnConnection
         }
         restartsOnOpenConnection = 0
@@ -59,11 +74,14 @@ class ClientLinkPolicy(private val now: () -> Long = System::currentTimeMillis) 
 
     sealed class Next {
         object RestartOnConnection : Next()
+        object RestartOnGatt : Next()
         data class Reconnect(val afterMs: Long) : Next()
     }
 
     companion object {
         const val SETUP_TIMEOUT = "setup timed out"
+        const val L2CAP_STREAM_ENDED = "L2CAP stream ended"
+        private const val L2CAP_FAILURE_WINDOW_MS = 15 * 60_000L
         /** Services → PSM → L2CAP → handshake normally takes well under a second. */
         const val SETUP_WATCHDOG_MS = 12_000L
         /** No L2CAP channel within this long after the PSM read: the GATT pipe is used. */

@@ -40,6 +40,12 @@
   Unicode digit and space classes and finds the same codes (all 63 shared examples). A unit test now fails on such
   JVM-only patterns. The iPhone has its own extractor and was not affected. Fixes #79, #89 (#82, thanks @ashkanRmk).
 
+### Android client
+
+- After two established L2CAP sessions lose their streams within 15 minutes while Bluetooth stays connected,
+  Tether Client tries one new session over GATT (#50). A failed L2CAP write now triggers recovery immediately.
+  The iPhone keeps its existing reconnect policy.
+
 ## 1.3.4 — 2026-12-05
 
 ### Android phone
