@@ -2,6 +2,7 @@ package app.tether.link
 
 import app.tether.adb.AdbPairing
 import app.tether.adb.Adb
+import app.tether.audio.UplinkPreference
 import app.tether.core.Phone as PhoneEntry
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -265,12 +266,11 @@ class DebugReceiver : BroadcastReceiver() {
             app.prefs.edit().apply { if (v == null) remove("inject_ms") else putInt("inject_ms", v.coerceIn(20, 200)) }.apply()
             "inject_ms=${app.prefs.getInt("inject_ms", 40)}"
         }
-        // inject auto|intercept|telephony_tx|policy_mix: the uplink injection method for the next calls (the self-test's choice).
+        // inject auto|intercept|telephony_tx|policy_mix: the preferred uplink method for the next call.
         "inject" -> {
-            val m = intent.getStringExtra("m")
-            if (m == "auto") app.prefs.edit().remove("inject").apply()
-            else if (m in setOf("intercept", "telephony_tx", "policy_mix")) app.prefs.edit().putString("inject", m).apply()
-            "inject=${app.prefs.getString("inject", "auto")}"
+            val preference = app.hub.uplinkPreference
+            UplinkPreference.Method.fromWire(intent.getStringExtra("m"))?.let(preference::select)
+            "inject=${preference.preferred.wire}"
         }
         // mic_mute on|off|state: "mute this phone's mic during bridged calls" (on/off also forget the remembered check result).
         "mic_mute" -> {

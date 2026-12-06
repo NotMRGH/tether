@@ -8,6 +8,10 @@
   iPhone is left alone for 10 minutes while the iPhone keeps waiting for the paired one, and pairing tries the next
   phone before it says "Pairing code expired" (#88).
 
+### Android phone
+
+- Android phone Settings can choose which uplink method to try first in bridged calls (#37).
+
 ### Call audio
 
 - On Samsung phones with call forwarding enabled in Tether, the self-test and Android phone's link log report when

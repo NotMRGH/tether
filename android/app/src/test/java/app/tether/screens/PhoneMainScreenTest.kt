@@ -7,6 +7,7 @@ import android.app.role.RoleManager
 import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.Settings
+import android.view.View
 import android.widget.ImageView
 import android.widget.RadioButton
 import android.widget.Switch
@@ -196,8 +197,8 @@ class PhoneMainScreenTest {
         dailySw.performClick(); Screens.idle()
         assertFalse(beforeDaily == dailySw.isChecked)
 
-        assertTrue(texts(set).toString(), has(set, s(R.string.ui_language)))
-        assertEquals(7, Screens.all(Screens.root(set)).filterIsInstance<RadioButton>().size)
+        val language = Screens.require(set, s(R.string.ui_language)).parent as View
+        assertEquals(Language.TAGS.size + 1, Screens.all(language).filterIsInstance<RadioButton>().size)
         for (tag in Language.TAGS) assertTrue(tag, has(set, Language.nativeName(tag)))
         tap(set, Language.nativeName("fa"))
         assertEquals("fa", Language.get(set))

@@ -172,6 +172,7 @@ tools/reinstall-ios.sh                                            # builds, sign
 
 Then follow [docs/SETUP.md](docs/SETUP.md): open Tether on the Android phone, grant what it asks, make it the
 default phone app, pair Wireless debugging for call audio, and scan its QR code from the iPhone.
+If the other side cannot hear you, the Android app's **Settings › Uplink method** lets you try a different audio route.
 
 ## Build on Tether
 

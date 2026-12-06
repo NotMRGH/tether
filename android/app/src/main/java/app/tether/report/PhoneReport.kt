@@ -162,7 +162,7 @@ object PhoneReport {
         s.kv("Mic mute remembered", a.memory()?.wire ?: "none")
         s.kv("Samsung call forwarding", CallAudioReport.callFwdReport(helper.lastCallFwd, a.callFwdMemory()))
         s.kv("Silence method", CallAudio.silence.name.lowercase())
-        s.kv("Inject method / buffer", "${app.prefs.getString("inject", "auto")} / ${app.prefs.getInt("inject_ms", 40)} ms")
+        s.kv("Preferred inject method / buffer", "${app.hub.uplinkPreference.preferred.wire} / ${app.prefs.getInt("inject_ms", 40)} ms")
         s.kv("Calls now", CallRegistry.list().size).kv("A call is active", CallRegistry.hasActiveCall()).kv("Call audio bridged now", a.running)
         if (a.running) s.kv("This call is on the test line", a.onlyTestLine())
         s.kv("Helper status", a.helperStatus())

@@ -254,6 +254,10 @@
     <string name="ui_not_charging">Not charging</string>
     <string name="ui_keep_charging">Keep this phone charging and near your iPhone.</string>
     <string name="ui_mic_title">This phone\'s microphone in calls</string>
+    <string name="ui_uplink_method">Uplink method</string>
+    <string name="ui_uplink_auto">Automatic</string>
+    <string name="ui_uplink_auto_preferred">Automatic (%1$s first)</string>
+    <string name="ui_uplink_method_help">Tether tries this route first when sending the client’s voice into the next call. If the route fails, Tether can try another.</string>
     <string name="ui_mic_out">Kept out of the call</string>
     <string name="ui_mic_out_choice">Kept out of the call (recommended)</string>
     <string name="ui_mic_out_sub">The other side hears only the iPhone.</string>

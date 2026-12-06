@@ -1,12 +1,13 @@
 package app.tether.ui
 
-import app.tether.audio.CallForwardMemory
 import android.content.res.ColorStateList
 import android.os.Build
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import app.tether.R
+import app.tether.audio.CallForwardMemory
+import app.tether.audio.UplinkPreference.Method
 import app.tether.helper.CallAudio
 import app.tether.helper.LocalMutes
 import app.tether.helper.MicPath
@@ -14,12 +15,13 @@ import app.tether.link.Hub
 import app.tether.telecom.CallRegistry
 import app.tether.update.UpdateUi
 
-/** Settings: this phone's microphone in bridged calls, its call screen, and updates. */
+/** Settings: bridged calls, the phone's call screen, updates and language. */
 class SettingsActivity : Screen() {
 
     override fun build() {
         topBar(getString(R.string.ui_settings), true)
         microphone()
+        uplinkMethod()
 
         val calls = card()
         row(calls, R.drawable.ic_ui_call, Tone.NEUTRAL, getString(R.string.ui_call_screen), getString(R.string.ui_call_screen_sub),
@@ -50,6 +52,28 @@ class SettingsActivity : Screen() {
         }
 
         githubFooter()
+    }
+
+    private fun uplinkMethod() {
+        if (app.hub.helper.audioLevel() == "unavailable") return
+        val preference = app.hub.uplinkPreference
+        val selection = preference.selection
+        val preferred = preference.preferred
+        val c = card()
+        header(c, getString(R.string.ui_uplink_method))
+        for (method in Method.entries) {
+            val label = when {
+                method != Method.AUTO -> method.wire
+                selection == Method.AUTO && preferred != Method.AUTO -> getString(R.string.ui_uplink_auto_preferred, preferred.wire)
+                else -> getString(R.string.ui_uplink_auto)
+            }
+            val r = row(c, null, Tone.NEUTRAL, label) {
+                preference.select(method)
+                render()
+            }
+            r.addView(radio(method == selection), 0, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8); gravity = Gravity.CENTER_VERTICAL })
+        }
+        c.addView(muted(getString(R.string.ui_uplink_method_help)).apply { setPadding(0, dp(4), 0, dp(4)) })
     }
 
     /**
