@@ -25,9 +25,12 @@ internal object VerificationCode {
         "دقیقه", "seconds", "minutes", "sec", "min", "تلفن", "phone", "tel")
     private val units = listOf("ریال", "تومان", "rial", "toman", "irr", "usd", "$", "€", "ثانیه", "دقیقه", "sec", "min")
 
-    // (?U): \d and \s are Unicode classes, as in NSRegularExpression.
+    // Android's ICU does not accept (?U). Spell out Unicode digits and whitespace so the host JVM
+    // uses the same classes as Android, including non-breaking spaces and the Unicode line separators.
+    private const val SPACE = """\p{Z}\x{0009}-\x{000D}\x{0085}"""
     private val candidate = Regex(
-        """(?U)(?<![\d+*/.,،٫٬\$€])(?<!\d[-:\s])(?:\d{3}[-\s]\d{3}|\d{4,8})(?![\d*/٫٬])(?![:.,،]\d)(?![-\s]\d)"""
+        """(?<![\p{Nd}+*/.,،٫٬\$€])(?<!\p{Nd}[-:$SPACE])(?:\p{Nd}{3}[-$SPACE]\p{Nd}{3}|\p{Nd}{4,8})""" +
+            """(?![\p{Nd}*/٫٬])(?![:.,،]\p{Nd})(?![-$SPACE]\p{Nd})"""
     )
 
     fun extract(body: String): String? {

@@ -58,6 +58,9 @@ description, and tap them (`Screens.kt` in each app's `screens` test package).
 
 ## On-device checks
 
+With an Android emulator or device connected, run `cd android && ./gradlew :client:connectedDebugAndroidTest`.
+This checks that Android's regex engine can process ordinary incoming texts and matches the shared OTP vectors.
+
 Automatic tests cannot see Bluetooth, the phone network or audio hardware. With the Android phone attached (USB, or
 over Wi-Fi: with `TETHER_ANDROID_SERIAL` set and the phone not on the cable, `tools/lib.sh` connects to it over the
 network when adb can reach it there, see `tools/local.env.example`):

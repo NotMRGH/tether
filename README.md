@@ -104,7 +104,8 @@ later): pairing by QR code, calls through Android's own call system (Bluetooth h
 audio both ways (optionally in the phone's own Phone app, through a calling account per SIM), the keypad and USSD
 codes (carrier menus answered on the SIM phone), Recents grouped by day, Contacts and Favourites, Messages with starred texts,
 scheduled texts (sent by the SIM phone at their time), chat categories and folders, a **Copy code** button in
-incoming messages and their notifications, a low-battery notification for the SIM phone, the Link screen and its
+incoming messages and their notifications (including codes written with Persian or Arabic-Indic digits), a low-battery
+notification for the SIM phone, the Link screen and its
 switches, and "Call with" for `tel:` links in other apps. See
 [docs/ANDROID-CLIENT.md](docs/ANDROID-CLIENT.md); its automatic tests run against a simulated Android phone, and a
 contributor uses it daily on two Samsung phones.

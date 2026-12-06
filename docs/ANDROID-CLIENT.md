@@ -64,6 +64,8 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   SIM phones with `status.tools.schedule`); one that missed its time while the SIM phone was off shows "Not sent".
   Incoming SMS with a recognised verification code offer **Copy code** below the message. Grouped codes and
   codes written with Persian or Arabic-Indic digits are copied as plain digits for pasting into another app.
+  If version 1.3.4 crashes while opening a conversation or receiving a text, update Tether Client to a version
+  containing the fix for [#79](https://github.com/amirwmr/tether/issues/79).
 - **USSD codes** (Keypad › USSD codes, or a code such as *123# sent with a call button): choose the SIM, run the code on
   the SIM phone (`ussd.send` / `ussd.result`), answer a menu (open on the SIM phone: `ussd.reply` / `ussd.cancel`;
   else a new code that carries the choice, *123# then 2 sends *123*2#), and send recent codes again
