@@ -47,6 +47,12 @@ public final class TetherLink: NSObject {
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
     private var pairing: PairingCode?
+    /// Other Tether phones nearby that rejected this iPhone: ignored for a while ([ForeignPeripherals], #88).
+    private var foreign = ForeignPeripherals()
+    /// Rejects seen in the current pairing attempt, and the timer that reports an expired code if no other phone
+    /// takes the pairing after the first one refused.
+    private var pairingRejects = 0
+    private var pairingRejectTimer: DispatchWorkItem?
     private var channel: CBL2CAPChannel?
     private var rxChar: CBCharacteristic?
     private var txChar: CBCharacteristic?
@@ -101,6 +107,9 @@ public final class TetherLink: NSObject {
         queue.async {
             self.log("pairing with \(code.deviceName)")
             self.pairing = code
+            self.foreign.clear()
+            self.pairingRejects = 0
+            self.pairingRejectTimer?.cancel(); self.pairingRejectTimer = nil
             self.store.peerKey = code.peripheralKey
             self.store.peerName = code.deviceName
             self.store.peripheralID = nil
@@ -371,6 +380,32 @@ public final class TetherLink: NSObject {
         queue.asyncAfter(deadline: .now() + 12, execute: item)
     }
 
+    /// A pairing attempt the phones refused: stop it and say so.
+    private func pairingExpired() {
+        pairingRejectTimer?.cancel(); pairingRejectTimer = nil
+        delegate?.link(self, didFail: "Pairing code expired. Show a new one on the Android phone.")
+        pairing = nil
+        store.peerKey = nil
+        disconnect(reason: "pairing rejected")
+        central.stopScan()
+        state = .unpaired
+    }
+
+    /// After the first phone refused a pairing (perhaps another Tether phone, #88): if no phone takes the code within
+    /// 15 s, the code itself was refused.
+    private func armPairingRejectTimer() {
+        guard pairingRejectTimer == nil else { return }
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pairingRejectTimer = nil
+            guard self.pairing != nil, self.session == nil, !self.settingUp else { return }
+            self.log("no other phone took the pairing code")
+            self.pairingExpired()
+        }
+        pairingRejectTimer = item
+        queue.asyncAfter(deadline: .now() + 15, execute: item)
+    }
+
     /// Exactly one pending retry at a time (stream end + disconnect + errors used to stack several).
     private var retryItem: DispatchWorkItem?
     private func scheduleRetry(after seconds: Double) {
@@ -444,15 +479,21 @@ public final class TetherLink: NSObject {
             if r.kind == RecordKind.reject.rawValue {
                 let reason = r.body.first ?? 0
                 log("rejected by peripheral: \(reason)")
+                if let p = peripheral, ForeignPeripherals.verdict(reason: reason, from: p.identifier, known: store.peripheralID,
+                                                                  pairing: pairing != nil, earlierPairingRejects: pairingRejects) == .stranger {
+                    // Another Tether phone that does not know this iPhone (#88): leave it alone and keep looking for ours.
+                    log("another Tether phone (\(p.identifier)) refused this iPhone: ignored for \(Int(ForeignPeripherals.ignoreFor / 60)) min")
+                    foreign.add(p.identifier, now: Date())
+                    if pairing != nil { pairingRejects += 1; armPairingRejectTimer() }
+                    disconnect(reason: "rejected \(reason) by another phone")
+                    state = .searching
+                    startIfReady()
+                    return
+                }
                 switch reason {
                 case 3 where pairing != nil:
                     // Pairing code expired or already used: stop this pairing attempt.
-                    delegate?.link(self, didFail: "Pairing code expired. Show a new one on the Android phone.")
-                    pairing = nil
-                    store.peerKey = nil
-                    disconnect(reason: "pairing rejected")
-                    central.stopScan()
-                    state = .unpaired
+                    pairingExpired()
                     return
                 case 2:
                     // The Android phone does not (currently) accept this iPhone. Keep our keys – the Android phone may only be
@@ -484,6 +525,7 @@ public final class TetherLink: NSObject {
             handshake = nil
             if pairing != nil {
                 pairing = nil
+                pairingRejectTimer?.cancel(); pairingRejectTimer = nil
                 log("paired")
             }
             if let p = peripheral { store.peripheralID = p.identifier }
@@ -584,6 +626,7 @@ extension TetherLink: CBCentralManagerDelegate {
     public func centralManager(_ central: CBCentralManager, didDiscover p: CBPeripheral,
                                advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard isPaired else { return }
+        if foreign.ignores(p.identifier, now: Date()) { return }
         if let cur = peripheral {
             if cur.state == .connected || cur.identifier == p.identifier && cur.state == .connecting { return }
             // The pending connect targets a stale identifier (Android phone Bluetooth reset / new address): switch.

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### iPhone
+
+- Another Android phone running Tether nearby no longer keeps the iPhone from its own phone: a phone that refuses this
+  iPhone is left alone for 10 minutes while the iPhone keeps waiting for the paired one, and pairing tries the next
+  phone before it says "Pairing code expired" (#88).
+
 ## 1.3.4 — 2026-12-05
 
 ### Android phone
