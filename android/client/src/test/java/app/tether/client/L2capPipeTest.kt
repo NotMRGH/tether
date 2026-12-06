@@ -54,11 +54,14 @@ class L2capPipeTest {
     @Test fun aLossSeenByBothWorkersIsReportedOnce() {
         val ends = AtomicInteger()
         val bothFailed = CountDownLatch(2)
+        val writeFailed = CountDownLatch(1)
+        // The reader fails only after the writer did: a reader failing first closes the pipe, and the writer then never
+        // tries its write (that order made this test flaky under load).
         val input = object : InputStream() {
-            override fun read(): Int { bothFailed.countDown(); throw IOException("stream ended") }
+            override fun read(): Int { writeFailed.await(5, TimeUnit.SECONDS); bothFailed.countDown(); throw IOException("stream ended") }
         }
         val output = object : OutputStream() {
-            override fun write(value: Int) { bothFailed.countDown(); throw IOException("stream closed during write") }
+            override fun write(value: Int) { bothFailed.countDown(); writeFailed.countDown(); throw IOException("stream closed during write") }
         }
         val pipe = L2capPipe({ input }, { output }, {})
         try {
