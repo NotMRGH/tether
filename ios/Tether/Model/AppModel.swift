@@ -175,7 +175,14 @@ final class AppModel {
     func injectDemo(sms: [Sms], contacts: [Contact], recents: [CallEntry], status: StatusBody, lists: BlockLists? = nil) {
         data.sms = sms; data.contacts = contacts; data.recents = recents; data.lastStatus = status; data.lists = lists
         rebuildIndex()
-        if AppModel.demoLinked { linkState = .connected(transport: "l2cap") }
+        if AppModel.demoLinked {
+            if ProcessInfo.processInfo.arguments.contains("-TetherDemoSearching") {
+                data.lastStatus = nil
+                linkState = .searching
+            } else {
+                linkState = .connected(transport: "l2cap")
+            }
+        }
     }
     #endif
 

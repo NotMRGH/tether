@@ -44,9 +44,8 @@
 "Off" = "Kapalı";
 "On" = "Açık";
 "On the Android phone, open Tether and tap Pair iPhone, then scan the code. Calls, messages, contacts and call history stay between the two phones; there is no server." = "Android telefonda Tether'ı açın ve iPhone'u eşleştir'e dokunun, sonra kodu tarayın. Aramalar, mesajlar, kişiler ve arama geçmişi iki telefon arasında kalır; sunucu yoktur.";
+"Open Tether on the Android phone and check that Bluetooth is enabled on both devices." = "Android telefonda Tether’ı açın ve her iki cihazda da Bluetooth’un açık olduğunu kontrol edin.";
 "Other" = "Diğer";
-"Out of reach" = "Erişim dışında";
-"Out of reach, will reconnect automatically" = "Erişim dışında, otomatik olarak yeniden bağlanacak";
 "Pair" = "Eşleştir";
 "Pair again" = "Yeniden eşleştir";
 "Pair with Android phone" = "Android telefonla eşleştir";
@@ -59,6 +58,8 @@
 "Running" = "Çalışıyor";
 "Save" = "Kaydet";
 "Scan the code shown in Tether on the Android phone." = "Android telefondaki Tether'da gösterilen kodu tarayın.";
+"Searching for Android phone…" = "Android telefon aranıyor…";
+"Searching…" = "Aranıyor…";
 "Search contacts" = "Kişilerde ara";
 "Search messages" = "Mesajlarda ara";
 "Send" = "Gönder";

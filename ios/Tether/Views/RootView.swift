@@ -189,12 +189,15 @@ struct StatusStrip: View {
         switch model.linkState {
         case .connected: .green
         case .connecting, .handshaking: .orange
+        case .searching: model.isPaired ? .orange : .gray
         default: model.isPaired ? .red : .gray
         }
     }
 
     private var stripBackground: Color {
-        if model.isPaired, !model.linkState.isConnected { return Color.red.opacity(0.12) }
+        if model.isPaired, !model.linkState.isConnected, model.linkState != .searching {
+            return Color.red.opacity(0.12)
+        }
         return Color(.secondarySystemBackground)
     }
 
@@ -205,7 +208,7 @@ struct StatusStrip: View {
         case .poweredOff: "Bluetooth is off"
         case .unauthorized: "Bluetooth not allowed"
         case .unpaired: "Not paired"
-        case .searching: model.isPaired ? "Out of reach" : "Not paired"
+        case .searching: model.isPaired ? "Searching…" : "Not paired"
         }
     }
 

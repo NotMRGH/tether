@@ -173,7 +173,8 @@ tools/reinstall-ios.sh                                            # builds, sign
 ```
 
 Then follow [docs/SETUP.md](docs/SETUP.md): open Tether on the Android phone, grant what it asks, make it the
-default phone app, pair Wireless debugging for call audio, and scan its QR code from the iPhone.
+default phone app, pair Wireless debugging for call audio, and scan its QR code from the iPhone. If the iPhone keeps
+searching, open Tether on the Android phone and check Bluetooth on both devices. See [Troubleshooting](docs/TROUBLESHOOTING.md#the-iphone-does-not-link).
 
 ## Build on Tether
 

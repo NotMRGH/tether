@@ -6,9 +6,11 @@ send a [problem report](#what-to-include-in-a-report) from each app instead: it 
 
 ## The iPhone does not link
 
+[iPhone Link tab while searching](images/pairing-search-en.png)
+
 | Symptom | What to do |
 | --- | --- |
-| Link tab says *Searching* for a long time | Bluetooth on both phones; the Android phone's Tether notification should say *Advertising, waiting for iPhone*. If it says *Bluetooth off* or nothing, open Tether on the Android phone once |
+| Link tab keeps saying *Searching for Android phone…* | Open Tether on the Android phone and check that Bluetooth is enabled on both devices. The Android phone's Tether notification should say *Advertising, waiting for iPhone*. On Xiaomi and POCO, check Nearby devices permission, Autostart and unrestricted battery use if the notification is missing or the phone is not advertising. If searching still does not find the phone, send problem reports from both devices (#77) |
 | "The Android phone does not recognise this iPhone" | The pairing was removed on the Android phone: pair again (SETUP.md step 2) |
 | "Pairing code expired" | The QR code is valid for 5 minutes and once only, and is lost if Tether restarts: tap Pair iPhone again for a new one |
 | Links, then drops every few seconds | Check the link logs for the reason. Battery savers: give Tether unrestricted battery use on Android |

@@ -44,9 +44,8 @@
 "Off" = "خاموش";
 "On" = "روشن";
 "On the Android phone, open Tether and tap Pair iPhone, then scan the code. Calls, messages, contacts and call history stay between the two phones; there is no server." = "روی گوشی اندروید تتر را باز کنید و «جفت کردن آیفون» را بزنید، سپس کد را اسکن کنید. تماس‌ها، پیام‌ها، مخاطبین و سابقه تماس فقط بین دو گوشی می‌ماند؛ هیچ سروری در کار نیست.";
+"Open Tether on the Android phone and check that Bluetooth is enabled on both devices." = "تتر را روی گوشی اندرویدی باز کنید و مطمئن شوید بلوتوث هر دو دستگاه روشن است.";
 "Other" = "سایر";
-"Out of reach" = "خارج از دسترس";
-"Out of reach, will reconnect automatically" = "خارج از دسترس، خودکار دوباره وصل می‌شود";
 "Pair" = "جفت کردن";
 "Pair again" = "جفت کردن دوباره";
 "Pair with Android phone" = "جفت کردن با گوشی اندروید";
@@ -59,6 +58,8 @@
 "Running" = "در حال اجرا";
 "Save" = "ذخیره";
 "Scan the code shown in Tether on the Android phone." = "کدی را که تتر روی گوشی اندروید نشان می‌دهد اسکن کنید.";
+"Searching for Android phone…" = "در حال جست‌وجوی گوشی اندرویدی…";
+"Searching…" = "در حال جست‌وجو…";
 "Search contacts" = "جستجوی مخاطبین";
 "Search messages" = "جستجوی پیام‌ها";
 "Send" = "ارسال";
