@@ -42,9 +42,12 @@
 
 ### Android client
 
-- After two established L2CAP sessions lose their streams within 15 minutes while Bluetooth stays connected,
-  Tether Client tries one new session over GATT (#50). A failed L2CAP write now triggers recovery immediately.
-  The iPhone keeps its existing reconnect policy.
+- A failed L2CAP write now ends the session at once and a new one starts; it used to close the channel silently, and
+  the link stayed dead until the 80 s silence check. After two established L2CAP sessions lost their stream (or a
+  framing error) within 15 minutes while Bluetooth stayed connected, Tether Client runs the next session on that
+  connection over GATT; the setup after that session prefers L2CAP again (#50, #87, thanks @ashkanRmk). Not on the
+  iPhone: its L2CAP streams already report a failed write themselves, and the repeated drops of #50 were seen only
+  between two Android phones.
 
 ## 1.3.4 — 2026-12-05
 

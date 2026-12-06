@@ -8,6 +8,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,5 +49,45 @@ class L2capPipeTest {
         } finally {
             pipe.close()
         }
+    }
+
+    @Test fun aLossSeenByBothWorkersIsReportedOnce() {
+        val ends = AtomicInteger()
+        val bothFailed = CountDownLatch(2)
+        val input = object : InputStream() {
+            override fun read(): Int { bothFailed.countDown(); throw IOException("stream ended") }
+        }
+        val output = object : OutputStream() {
+            override fun write(value: Int) { bothFailed.countDown(); throw IOException("stream closed during write") }
+        }
+        val pipe = L2capPipe({ input }, { output }, {})
+        try {
+            pipe.start({ _, _ -> error("no bytes expected") }) { ends.incrementAndGet() }
+            pipe.write(byteArrayOf(1))
+            assertTrue(bothFailed.await(5, TimeUnit.SECONDS))
+            Thread.sleep(200)
+            assertEquals("one loss, one recovery", 1, ends.get())
+        } finally {
+            pipe.close()
+        }
+    }
+
+    @Test fun aDeliberateCloseIsSilent() {
+        val ends = AtomicInteger()
+        val readerEntered = CountDownLatch(1)
+        val released = CountDownLatch(1)
+        val input = object : InputStream() {
+            override fun read(): Int {
+                readerEntered.countDown()
+                released.await(5, TimeUnit.SECONDS)
+                throw IOException("socket closed")
+            }
+        }
+        val pipe = L2capPipe({ input }, { ByteArrayOutputStream() }, released::countDown)
+        pipe.start({ _, _ -> error("no bytes expected") }) { ends.incrementAndGet() }
+        assertTrue(readerEntered.await(5, TimeUnit.SECONDS))
+        pipe.close()
+        Thread.sleep(200)
+        assertEquals("the session closed the pipe itself: no recovery", 0, ends.get())
     }
 }

@@ -4,6 +4,8 @@ package app.tether.client.link
  * The reconnect decisions of the iPhone's TetherLink, kept pure so they are unit-tested (ClientLinkPolicyTest):
  * reconnect at once after a failure, back off only when setup keeps failing, a 12 s setup watchdog, a session
  * restarted on a Bluetooth connection that is still up (twice in a row at most), and what each REJECT means.
+ * Client only (#50, not on the iPhone): the second established L2CAP session in 15 minutes that loses its stream is
+ * followed by one session over GATT ([Next.RestartOnGatt]); the setup after that one prefers L2CAP again.
  */
 class ClientLinkPolicy(private val now: () -> Long = System::currentTimeMillis) {
     private val failures = ArrayDeque<Long>()
