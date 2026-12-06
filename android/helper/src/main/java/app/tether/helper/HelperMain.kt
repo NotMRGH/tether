@@ -17,7 +17,8 @@ import kotlin.system.exitProcess
  *   CLASSPATH=$(pm path app.tether.android | cut -d: -f2) app_process / app.tether.helper.HelperMain <cmd>
  *
  * Commands: `serve <port> <token>` (talks to the app over 127.0.0.1), `probe`, `selftest`,
- * `record <method> <seconds> <file.pcm>`, `tone <method> <seconds>`, `silence [on|off [mic]]`, `mode [<n> [ms]]`.
+ * `record <method> <seconds> <file.pcm>`, `tone <method> <seconds>`, `silence [on|off [mic]]`, `mode [<n> [ms]]`,
+ * `module [state|install|remove]` (the call-audio Magisk module, MagiskModule).
  */
 object HelperMain {
     const val VERSION = 3   // 3: mutual challenge-response instead of a token on the wire
@@ -30,6 +31,8 @@ object HelperMain {
         const val CALL = 16
         /** App → helper `{logcat?}`: call-audio diagnostics for a problem report (answers INFO `{diag: …}`, see Diag). */
         const val DIAG = 17
+        /** App → helper `{do: state|install|remove|reboot}`: the call-audio Magisk module (MagiskModule; answers INFO `{module: …}`). */
+        const val MODULE = 18
     }
 
     @JvmStatic
@@ -38,6 +41,7 @@ object HelperMain {
             ShellEnv.init()
             when (args.firstOrNull() ?: "serve") {
                 "probe" -> println(CallAudio.probe().toString(2))
+                "module" -> println(MagiskModule.handle(JSONObject().put("do", args.getOrNull(1) ?: "state")).toString(2))
                 "diag" -> println(Diag.full(null).toString(2))
                 "selftest" -> println(CallAudio.selfTest().toString(2))
                 "record" -> record(args[1], args[2].toInt(), args[3])
@@ -317,6 +321,8 @@ object HelperMain {
                     }
                     F.SELFTEST -> { withAudio { stop() }; info(JSONObject().put("selftest", selfTest(Frames.json(payload)))) }
                     F.LOCAL -> setMicMute(Frames.json(payload))
+                    // Builds or checks the module (su, Magisk: seconds) on its own thread, never touching a call's audio.
+                    F.MODULE -> { val req = Frames.json(payload); Thread({ info(JSONObject().put("module", MagiskModule.handle(req))) }, "module").start() }
                     F.NET -> {   // {"what": "data"|"hotspot"|"bt", "on": bool} or {} to just read the state
                         val req = Frames.json(payload)
                         Thread({

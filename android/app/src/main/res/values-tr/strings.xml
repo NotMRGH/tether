@@ -322,4 +322,20 @@
     <string name="ui_callfwd_switch">Samsung arama yönlendirme (son çare)</string>
     <string name="ui_callfwd_switch_sub">Varsayılan olarak kapalı. Köprülenen bir aramaya başka hiçbir yolun çalışmadığı Samsung telefonlar için: Tether arama boyunca Samsung\'un arama yönlendirme modunu açar ve ardından her zaman kapatır. Bu telefondaki aramaların sesi kaybolursa telefonu yeniden başlatın.</string>
     <string name="mic_callfwd_note">Bu telefonda Tether, Samsung\'un arama yönlendirme modunu kullanır: burada ne seçerseniz seçin, bu mod köprülenen bir aramada bu telefonun mikrofonunu ve kulaklığını her zaman aramadan çıkarır.</string>
+    <string name="fix_title">Arama sesi düzeltmesi (root)</string>
+    <string name="fix_available">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok: karşı taraf bunun yerine bu telefonun kendi mikrofonunu duyuyor. Tether bu yolu, bu telefonun kendi ses dosyalarından oluşturulan bir Magisk modülüyle ekleyebilir. Yeniden başlatma işlemi tamamlar; buradan veya Magisk\'ten kaldırabilirsiniz.</string>
+    <string name="fix_install">Düzeltmeyi yükle</string>
+    <string name="fix_confirm">Arama sesi modülü yüklensin mi? Magisk aracılığıyla bu telefonun iki ses yapılandırma dosyasını, her birinde tek bir değişiklikle değiştirir. Sorumluluk sizde: kaldırıp yeniden başlatmak orijinal dosyaları geri getirir.</string>
+    <string name="fix_installing">Yükleniyor…</string>
+    <string name="fix_pending">Yüklendi. Tamamlamak için telefonu yeniden başlatın.</string>
+    <string name="fix_reboot">Şimdi yeniden başlat</string>
+    <string name="fix_active">Açık: iPhone\'unuzun sesi, bu telefonun arama içi müzik yolu üzerinden aramaya gidiyor.</string>
+    <string name="fix_inactive">Yüklü ama etkin değil: %1$s</string>
+    <string name="fix_removing">Kaldırıldı: bu telefonun kendi ses dosyaları yeniden başlatmadan sonra geri gelir.</string>
+    <string name="fix_remove">Düzeltmeyi kaldır</string>
+    <string name="fix_remove_confirm">Arama sesi modülü kaldırılsın mı? Yeniden başlatmadan sonra karşı taraf iPhone\'unuz yerine yine bu telefonun kendi mikrofonunu duyar.</string>
+    <string name="fix_failed">Yüklenemedi: %1$s</string>
+    <string name="fix_not_for">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok ve ses dosyaları Tether\'in değiştirebileceği türden değil: %1$s</string>
+    <string name="fix_no_root">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok: karşı taraf bu telefonun kendi mikrofonunu duyuyor. Magisk ile root\'lanmışsa (Shell izinli) Tether bu yolu ekleyebilir.</string>
+    <string name="fix_no_magisk">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok. Tether bunu yalnızca Magisk ile ekleyebilir.</string>
 </resources>

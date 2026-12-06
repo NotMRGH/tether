@@ -102,7 +102,9 @@ the in-call music route (`telephony_tx`); with the other routes muting it also s
 the other side hears you only while the Android phone is close to you, the iPhone's voice is not reaching the call and
 what they hear is the Android phone's own microphone: put it in another room, call again, and send the problem
 reports of **both** phones (the iPhone's alone does not say why). The Android phone tries every way into the call by
-itself and its link log says which one it used and why. If calls dialed on the iPhone end at once and incoming calls are
+itself and its link log says which one it used and why. If the far end hears only the Android phone's own microphone and the phone's own log (logcat) says
+`unable to find path 'afe-proxy-playback afe-proxy'`, the phone's own audio configuration (seen on a Xiaomi Mi 8 with a custom Android 13) has no way in for the iPhone's voice;
+on a phone rooted with Magisk, **Install fix** under Settings › Call audio fix (root) in the Android app opens one (verified on the Mi 8), at your own risk. If calls dialed on the iPhone end at once and incoming calls are
 silent both ways, iOS restarted its call service under Tether: with versions up to 1.2.4, swipe Tether away in the
 app switcher and open it again (1.2.5 and later recover by themselves). Full list: [TROUBLESHOOTING.md](TROUBLESHOOTING.md#the-other-side-cannot-hear-me).
 

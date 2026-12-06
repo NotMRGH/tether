@@ -331,4 +331,20 @@
     <string name="ui_callfwd_switch">Samsung call forwarding (last resort)</string>
     <string name="ui_callfwd_switch_sub">Off by default. For Samsung phones where no other way into a bridged call works: Tether switches on Samsung\'s call-forwarding mode for the call and always switches it off afterwards. If calls on this phone ever lose their sound, restart the phone.</string>
     <string name="mic_callfwd_note">On this phone Tether uses Samsung\'s call-forwarding mode: it always takes this phone\'s microphone and earpiece out of a bridged call, whatever you choose here.</string>
+    <string name="fix_title">Call audio fix (root)</string>
+    <string name="fix_available">This phone\'s audio configuration has no route for your iPhone\'s voice into calls: the other side hears this phone\'s own microphone instead. Tether can add the route with a Magisk module built from this phone\'s own audio files. A restart finishes it; you can remove it here or in Magisk.</string>
+    <string name="fix_install">Install fix</string>
+    <string name="fix_confirm">Install the call audio module? Through Magisk it overlays two of this phone\'s audio configuration files, each with one change. At your own risk: removing it and restarting brings the original files back.</string>
+    <string name="fix_installing">Installing…</string>
+    <string name="fix_pending">Installed. Restart the phone to finish.</string>
+    <string name="fix_reboot">Restart now</string>
+    <string name="fix_active">On: your iPhone\'s voice goes into calls through this phone\'s in-call music route.</string>
+    <string name="fix_inactive">Installed but not in effect: %1$s</string>
+    <string name="fix_removing">Removed: this phone\'s own audio files are back after a restart.</string>
+    <string name="fix_remove">Remove fix</string>
+    <string name="fix_remove_confirm">Remove the call audio module? After a restart the other side hears this phone\'s own microphone again instead of your iPhone.</string>
+    <string name="fix_failed">Could not install it: %1$s</string>
+    <string name="fix_not_for">This phone\'s audio configuration has no route for your iPhone\'s voice into calls, and its audio files are not the kind Tether can change: %1$s</string>
+    <string name="fix_no_root">This phone\'s audio configuration has no route for your iPhone\'s voice into calls: the other side hears this phone\'s own microphone. Rooted with Magisk (Shell allowed), Tether can add the route.</string>
+    <string name="fix_no_magisk">This phone\'s audio configuration has no route for your iPhone\'s voice into calls. Tether can add one only with Magisk.</string>
 </resources>
