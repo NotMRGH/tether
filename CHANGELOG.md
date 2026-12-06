@@ -33,8 +33,12 @@
 
 ### Android client
 
-- Opening conversations or receiving text notifications no longer crashes during verification-code detection (#79).
-  The fix uses character classes supported by Android's regex engine. The iPhone uses its own extractor.
+### Fixes
+
+- Tether Client 1.3.4 no longer crashes when a conversation opens or a text arrives. Its one-time-code detection used
+  a pattern that Android's regex engine rejects (the host JVM of the unit tests accepts it); it now spells out the
+  Unicode digit and space classes and finds the same codes (all 63 shared examples). A unit test now fails on such
+  JVM-only patterns. The iPhone has its own extractor and was not affected. Fixes #79, #89 (#82, thanks @ashkanRmk).
 
 ## 1.3.4 — 2026-12-05
 

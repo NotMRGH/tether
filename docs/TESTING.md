@@ -55,6 +55,10 @@ description, and tap them (`Screens.kt` in each app's `screens` test package).
   its "Could not reach GitHub" state. Call it in every `@Before`; it also forgets the one-per-process update checker.
 - `EveryScreenOpensTest` reads the manifest: a new Activity gets the crash check (three languages) without a test of
   its own; add the extras it is opened with to its `variants`.
+- Android compiles regular expressions with ICU, the unit tests with the host JVM: JVM-only syntax such as an inline
+  `(?U)` flag passes on the JVM and crashes on a phone (Tether Client 1.3.4, #79). `RegexPortabilityTest` (client
+  unit tests) refuses such flags in the app sources of every Android module; `VerificationCodeDeviceTest` runs the
+  one-time-code examples on a device or emulator (below).
 
 ## On-device checks
 
