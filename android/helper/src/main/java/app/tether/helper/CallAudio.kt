@@ -531,13 +531,14 @@ object CallAudio {
     }
 
     /**
-     * The self-test's `inject:callfwd` row, only on Samsung phones that answer for the call-forwarding mode: the
+     * The self-test's `inject:callfwd` row on Samsung phones. If a switch answers, the test runs with the
      * mode on, a 1 kHz tone played, the uplink listened to where the phone lets us (else the microphone input leaving the
      * room counts, as an unverified sign), the mode always off at the end.
      */
     fun callFwdSelfTest(rate: Int = 16000): JSONObject? {
         if (!Build.MANUFACTURER.equals("samsung", ignoreCase = true)) return null
-        if (!CallForward.hasMode(callFwdRead(CallForward.Switch.FIRST), callFwdRead(CallForward.Switch.SECOND))) return null
+        CallForward.unavailableSelfTestRow(callFwdRead(CallForward.Switch.FIRST), callFwdRead(CallForward.Switch.SECOND))
+            ?.let { return it }
         val frame = rate / 50
         val buf = ShortArray(frame)
         var mic: AudioRecord? = null; var up: Capture? = null; var inj: Inject? = null

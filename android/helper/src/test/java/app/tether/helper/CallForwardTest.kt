@@ -351,6 +351,15 @@ class CallForwardTest {
         assertTrue(failed.isNull("switch"))
     }
 
+    @Test fun theSelfTestReportsWhenNeitherSamsungSwitchAnswers() {
+        val row = CallForward.unavailableSelfTestRow(State.ABSENT, State.ABSENT)!!
+        assertEquals("inject:callfwd", row.getString("name"))
+        assertFalse(row.getBoolean("ok"))
+        assertEquals("this phone did not report either Samsung call-forwarding switch", row.getString("note"))
+        assertNull(CallForward.unavailableSelfTestRow(State.OFF, State.ABSENT))
+        assertNull(CallForward.unavailableSelfTestRow(State.ABSENT, State.ON))
+    }
+
     @Test fun theSelfTestRowSaysHowSureItIs() {
         val heard = CallForward.selfTestRow(Switch.FIRST, played = true, uplinkHeard = true, micLeftRoom = true)
         assertEquals("inject:callfwd", heard.getString("name"))

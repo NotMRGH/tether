@@ -410,6 +410,7 @@ object HelperMain {
                 val injOpener = injectOpener(gen, rate, injectMs)
                 val opened = if (fwdPaths != null) null else injOpener.run(injOrder, errs)
                 var inj: Inject? = fwdPaths?.second ?: opened?.path
+                if (inj == null && fwdMayUse && !fwdHas) errs.add("callfwd: ${CallForward.SWITCHES_UNAVAILABLE}")
                 if (inj == null && !callFwdBlocked && fwdHas && running && callGen == gen) {
                     val after = CallForward.decide(fwdInputs(), CallForward.Decision.Phase.AFTER, triedFirst = before?.use == CallForward.Use.FIRST)
                     if (after.use == CallForward.Use.AFTER) {

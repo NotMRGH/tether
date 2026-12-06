@@ -44,7 +44,9 @@ object CallForward {
         return State.ABSENT
     }
 
-    /** the phone has the mode when either switch answers. */
+    const val SWITCHES_UNAVAILABLE = "this phone did not report either Samsung call-forwarding switch"
+
+    /** The phone has the mode when either switch answers. */
     fun hasMode(first: State, second: State): Boolean = first != State.ABSENT || second != State.ABSENT
 
     /** Output types that take the call to a headset (wired, Bluetooth SCO, USB, hearing aid, BLE): never the mode then. */
@@ -256,6 +258,11 @@ object CallForward {
             }
             .put("carriedBoth", carriedBoth)
     }
+
+    /** Report an unavailable mode separately from a switch that answered but failed to turn on. */
+    fun unavailableSelfTestRow(first: State, second: State): JSONObject? =
+        if (hasMode(first, second)) null
+        else JSONObject().put("name", "inject:callfwd").put("ok", false).put("note", SWITCHES_UNAVAILABLE)
 
     /** The self-test's `inject:callfwd` row: ok only when a switch took and the track played, with how sure it is. */
     fun selfTestRow(switch: Switch?, played: Boolean, uplinkHeard: Boolean?, micLeftRoom: Boolean): JSONObject {

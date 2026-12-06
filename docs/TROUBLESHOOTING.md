@@ -109,7 +109,9 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   switches on Samsung's own call-forwarding mode, where the phone answers for it: the phone's microphone and earpiece
   leave the call, the iPhone's voice goes in, and the other side's voice comes back through the microphone input. The
   link log says `call forwarding on (first switch)` and, at the end, `call forwarding off (call-end), far end … dBFS,
-  both ways`; the iPhone's Link tab shows the inject method `callfwd`. Tether switches the mode off at the end of every
+  both ways`; the iPhone's Link tab shows the inject method `callfwd`. If neither switch answers, the self-test lists
+  an unsuccessful `inject:callfwd` row with that reason. The Android phone's link log includes the same reason when no
+  usual injection method opens. Tether switches the mode off at the end of every
   call, when a headset connects, when your voice stops going in for 5 seconds (the call then goes on as before, with
   the phone's own microphone), and whenever the audio helper starts. Once it failed on a phone it is not tried again
   until you switch the setting off and on. If calls made on the Android phone itself ever

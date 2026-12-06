@@ -8,6 +8,11 @@
   iPhone is left alone for 10 minutes while the iPhone keeps waiting for the paired one, and pairing tries the next
   phone before it says "Pairing code expired" (#88).
 
+### Call audio
+
+- On Samsung phones with call forwarding enabled in Tether, the self-test and Android phone's link log report when
+  neither forwarding switch answers (#64). The clients display the result reported by the Android phone.
+
 ## 1.3.4 — 2026-12-05
 
 ### Android phone
