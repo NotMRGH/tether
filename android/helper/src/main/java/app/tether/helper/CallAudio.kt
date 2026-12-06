@@ -9,6 +9,7 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.PI
@@ -264,7 +265,7 @@ object CallAudio {
 
     /**
      * Opens an uplink injection; [bufferMs] caps the playback buffer (what the uplink waits in it at most). The track is
-     * playing when this returns, and Android has had [ROUTE_WAIT_MS] to report its route ([Inject.routedType]: the
+     * playing when this returns, and Android has had time to report its route ([Inject.routedType]: the
      * caller judges it, see [InjectChoice]). A `telephony_tx` track routed anywhere but Telephony Tx is never returned.
      */
     fun openInject(method: String, rate: Int, bufferMs: Int = 40): Inject {
@@ -286,9 +287,6 @@ object CallAudio {
 
     /** A `telephony_tx` track that Android routed somewhere other than the call's uplink (already released). */
     class MisroutedException(msg: String) : IllegalStateException(msg)
-
-    /** How long a just-started track may take before Android reports its route. */
-    const val ROUTE_WAIT_MS = 500L
 
     private fun openInjectOnce(method: String, rate: Int, bufferMs: Int, lowLatency: Boolean): Inject {
         var policy: Any? = null
@@ -322,9 +320,11 @@ object CallAudio {
         // The track is routed once it plays: Telephony Tx asked for and anything else granted means the iPhone's voice
         // would play on this phone instead of going into the call. No route reported (issue #14) is not refused here:
         // the caller uses such a track only when no other method is routed to the call.
-        val type = awaitRoute(track)
+        val type = InjectChoice.awaitRoute(method, SystemClock::elapsedRealtime, Thread::sleep) {
+            track.routedDevice?.type ?: -1
+        }
         if (method == "telephony_tx" && type >= 0 && type != AudioDeviceInfo.TYPE_TELEPHONY) {
-            val to = track.routedDevice?.let { "${it.type}:${it.productName}" } ?: "nothing"
+            val to = track.routedDevice?.takeIf { it.type == type }?.let { "${it.type}:${it.productName}" } ?: type.toString()
             runCatching { track.stop() }; track.release()
             throw MisroutedException("routed to $to, not to the call (Telephony Tx)${if (lowLatency) " (low-latency track)" else ""}")
         }
@@ -375,16 +375,6 @@ object CallAudio {
             .setTransferMode(AudioTrack.MODE_STREAM)
             .setPerformanceMode(if (lowLatency) AudioTrack.PERFORMANCE_MODE_LOW_LATENCY else AudioTrack.PERFORMANCE_MODE_NONE)
             .build()
-    }
-
-    /** The device type a just-started track is routed to, waiting up to [ms] for the policy to route it (-1: none). */
-    private fun awaitRoute(track: AudioTrack, ms: Long = ROUTE_WAIT_MS): Int {
-        val end = System.currentTimeMillis() + ms
-        while (true) {
-            val t = track.routedDevice?.type
-            if (t != null || System.currentTimeMillis() > end) return t ?: -1
-            Thread.sleep(10)
-        }
     }
 
     /** Whether a track routed to device [type] feeds the call's uplink ([testLine]: the VoIP test line's remote submix). */

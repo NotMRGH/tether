@@ -100,8 +100,9 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   Once the call has its audio, Tether tries every way in: the interception API (`intercept`), the in-call music route
   (`telephony_tx`, also as a low-latency track) and, when neither opens, an audio-policy route (`policy_mix`), each
   checked for where Android sends it; a route the phone does not report is used only when no other one reaches the
-  call. The
-  `call audio path:` line lists what was tried and why the one in use was kept; the iPhone's copy of the call figures
+  call. If Android first reports another output for `telephony_tx`, the helper checks briefly for a transition to
+  the call. For the Honor 200 report (#37), please include how the helper was started and the `call audio path:` line.
+  The `call audio path:` line lists what was tried and why the one in use was kept; the iPhone's copy of the call figures
   ends with `inject <method> (…)` or `inject NONE (…)`. A track the phone stops taking during the call is replaced by
   the next method (`injection switched during the call`).
 - **A Samsung phone without any of those ways in** (issue #34). Turn on **Settings › Samsung call forwarding (last

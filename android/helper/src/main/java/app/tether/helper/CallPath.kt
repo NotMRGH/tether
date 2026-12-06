@@ -47,6 +47,29 @@ object InjectChoice {
     const val TYPE_TELEPHONY = 18
     const val TYPE_REMOTE_SUBMIX = 25
 
+    private const val ROUTE_WAIT_MS = 500L
+    private const val TELEPHONY_SETTLE_MS = 120L
+
+    /**
+     * A track can still report its old device just after play(). Give Telephony Tx a short chance to reach the
+     * requested device without extending the existing route timeout or treating a known wrong route as unknown.
+     */
+    fun awaitRoute(method: String, nowMs: () -> Long, sleep: (Long) -> Unit, routedType: () -> Int): Int {
+        var deadline = nowMs() + ROUTE_WAIT_MS
+        var lastReported = -1
+        while (true) {
+            val type = routedType()
+            val now = nowMs()
+            if (type >= 0) {
+                if (method != "telephony_tx" || type == TYPE_TELEPHONY) return type
+                if (lastReported < 0) deadline = minOf(deadline, now + TELEPHONY_SETTLE_MS)
+                lastReported = type
+            }
+            if (now >= deadline) return lastReported
+            sleep(minOf(10L, deadline - now))
+        }
+    }
+
     enum class Route { CALL, ELSEWHERE, UNKNOWN }
 
     fun route(type: Int, testLine: Boolean): Route = when {
