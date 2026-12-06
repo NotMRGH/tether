@@ -49,6 +49,8 @@ public final class TetherLink: NSObject {
     private var pairing: PairingCode?
     /// Other Tether phones nearby that rejected this iPhone: ignored for a while ([ForeignPeripherals], #88).
     private var foreign = ForeignPeripherals()
+    /// The characteristics are looked up again for a session kept across a services change (no new setup).
+    private var refreshingCharacteristics = false
     /// Rejects seen in the current pairing attempt, and the timer that reports an expired code if no other phone
     /// takes the pairing after the first one refused.
     private var pairingRejects = 0
@@ -274,6 +276,7 @@ public final class TetherLink: NSObject {
             sessionSince = nil
         }
         partialSince = nil
+        refreshingCharacteristics = false
         keepalive?.cancel(); keepalive = nil
         setupWatchdog?.cancel(); setupWatchdog = nil
         l2capTimer?.cancel(); l2capTimer = nil
@@ -681,21 +684,55 @@ extension TetherLink: CBPeripheralDelegate {
     public func peripheral(_ p: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
         guard invalidatedServices.contains(where: { $0.uuid == TetherUUID.service }) else { return }
         log("Android phone services changed")
-        if settingUp && channel == nil && transport == "none" { p.discoverServices([TetherUUID.service]); return }
-        // Tether restarted on the Android phone (an update, a restart): the session this app holds is gone, and while
-        // suspended it is not told that the channel closed. Start a new one on this connection (2026-11-25: 21 minutes
-        // without a session until the app was opened).
-        if session != nil || channel != nil || transport != "none" { failAndRetry("Android phone services changed") }
+        switch ServicesChanged.action(settingUp: settingUp && channel == nil, hasSession: session != nil, transport: transport) {
+        case .rediscover:
+            p.discoverServices([TetherUUID.service])
+        case .checkSession:
+            // Another app on the Android phone may have changed its GATT services; Tether restarting there closes the
+            // L2CAP channel too, but a suspended app is not told (2026-11-25: 21 minutes without a session). Ask the
+            // session to answer, as after a wake, and look the characteristics up again for the wake notification.
+            let now = Date()
+            refreshingCharacteristics = true
+            p.discoverServices([TetherUUID.service])
+            sendNow(MsgType.ping, PingBody(ts: Int64(now.timeIntervalSince1970 * 1000)))
+            queue.asyncAfter(deadline: .now() + WakeCheck.answerSeconds) { [weak self] in
+                guard let self, self.session != nil, self.transport == "l2cap" else { return }
+                if WakeCheck.stale(lastReceived: self.lastReceivedAt, wokenAt: now) {
+                    self.failAndRetry("Android phone services changed")
+                } else {
+                    self.log("the session still answers after the services change: kept")
+                }
+            }
+        case .restart:
+            // A GATT session uses the handles that changed; Tether restarted on the Android phone (an update): new session.
+            failAndRetry("Android phone services changed")
+        case .ignore:
+            break
+        }
     }
 
     public func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
         guard let s = p.services?.first(where: { $0.uuid == TetherUUID.service }) else {
+            if refreshingCharacteristics { refreshingCharacteristics = false; return }   // the session check decides
             failAndRetry("service not found"); return
         }
         p.discoverCharacteristics([TetherUUID.psm, TetherUUID.rx, TetherUUID.tx, TetherUUID.wake], for: s)
     }
 
     public func peripheral(_ p: CBPeripheral, didDiscoverCharacteristicsFor s: CBService, error: Error?) {
+        if refreshingCharacteristics {
+            // An L2CAP session kept across a services change: new handles for the wake notification, no new setup.
+            refreshingCharacteristics = false
+            for c in s.characteristics ?? [] {
+                switch c.uuid {
+                case TetherUUID.rx: rxChar = c
+                case TetherUUID.tx: txChar = c
+                case TetherUUID.wake: p.setNotifyValue(true, for: c)
+                default: break
+                }
+            }
+            return
+        }
         for c in s.characteristics ?? [] {
             switch c.uuid {
             // Nothing here needs link encryption: Tether's own pairing secures the link, never a Bluetooth bond.

@@ -110,6 +110,31 @@ enum LinkStart {
     }
 }
 
+/// What the iPhone does when the Android phone's GATT services change (pure, for tests). Android sends "services
+/// changed" whenever any app on it adds or removes a GATT service, not only when Tether restarts; the owner's iPhone
+/// restarted a working L2CAP session for it four times in two days (2026-12-04/05), which in a call cuts the audio.
+/// An L2CAP session does not use the GATT handles: it is asked to answer (as after a wake) and kept if it does, and
+/// the characteristics are looked up again for the wake notification. A GATT session needs the new handles: it restarts.
+public enum ServicesChanged {
+    public enum Action: Equatable {
+        /// Setting up and not linked yet: discover the service again.
+        case rediscover
+        /// An L2CAP session: ping it, keep it when it answers, refresh the characteristics.
+        case checkSession
+        /// Anything else (a GATT session): start a new session.
+        case restart
+        /// Nothing to do.
+        case ignore
+    }
+
+    public static func action(settingUp: Bool, hasSession: Bool, transport: String) -> Action {
+        if settingUp && transport == "none" { return .rediscover }
+        if hasSession && transport == "l2cap" { return .checkSession }
+        if hasSession || transport != "none" { return .restart }
+        return .ignore
+    }
+}
+
 /// What the iPhone does when the Android phone's wake notification arrives (TetherLink.wokenByPhone). Pure.
 public enum WakeCheck {
     public enum Action: Equatable { case answer, newSession, ignore }

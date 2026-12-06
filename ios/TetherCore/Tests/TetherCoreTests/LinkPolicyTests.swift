@@ -138,4 +138,13 @@ final class LinkStartTests: XCTestCase {
         f.clear()
         XCTAssertFalse(f.ignores(stranger, now: t0), "a new pairing starts with a clean slate")
     }
+
+    /// Android says "services changed" for any app's GATT change: an L2CAP session is checked, not restarted.
+    func testServicesChangedKeepsAnAnsweringL2capSession() {
+        XCTAssertEqual(ServicesChanged.action(settingUp: false, hasSession: true, transport: "l2cap"), .checkSession)
+        XCTAssertEqual(ServicesChanged.action(settingUp: false, hasSession: true, transport: "gatt"), .restart, "GATT uses the handles")
+        XCTAssertEqual(ServicesChanged.action(settingUp: false, hasSession: false, transport: "l2cap"), .restart, "handshaking")
+        XCTAssertEqual(ServicesChanged.action(settingUp: true, hasSession: false, transport: "none"), .rediscover)
+        XCTAssertEqual(ServicesChanged.action(settingUp: false, hasSession: false, transport: "none"), .ignore)
+    }
 }

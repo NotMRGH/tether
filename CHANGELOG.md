@@ -23,6 +23,11 @@
 - Another Android phone running Tether nearby no longer keeps the iPhone from its own phone: a phone that refuses this
   iPhone is left alone for 10 minutes while the iPhone keeps waiting for the paired one, and pairing tries the next
   phone before it says "Pairing code expired" (#88). Tether Client does the same.
+- The iPhone keeps a working link when the Android phone reports that its Bluetooth services changed: any app there
+  that adds or removes a Bluetooth service sends that, and the iPhone restarted the session each time (four times in
+  two days in the owner's log; in a call that cuts the audio). The session is now asked to answer and kept if it does;
+  over GATT, or when Tether restarted on the Android phone, a new session starts as before. Tether Client never
+  restarted for it.
 - While the iPhone looks for the Android phone (after scanning a pairing code, or when the phone is out of reach), the
   status strip says "Searching…" in orange instead of a red "Out of reach", and Link says "Searching for Android
   phone…" with what to check: Tether open on the Android phone, Bluetooth on in both (#77, #86, thanks @ashkanRmk).
