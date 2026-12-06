@@ -65,7 +65,7 @@ class ThreadActivity : Activity() {
         header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(12), dp(8), dp(8)) }
         title = label(app.displayName(address), size = 19f, bold = true).apply { setSingleLine() }
         header.addView(title.weight())
-        header.addView(iconButton(R.drawable.ic_call, getString(R.string.call), R.color.accent) { app.dial(address, sub) })
+        header.addView(iconButton(R.drawable.ic_call, getString(R.string.call), R.color.accent) { callChoosingSim(address, rememberedFor = address) })
         header.addView(iconButton(R.drawable.ic_more_vert, getString(R.string.more_options)) { menu() })
         root.addView(header)
         selBar = LinearLayout(this).apply {

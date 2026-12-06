@@ -499,6 +499,18 @@
       ]
     },
     {
+      "id": "sim-for-calls",
+      "area": "calls",
+      "tests": [
+        {"file": "ios/TetherTests/CallSimTests.swift", "tests": ["CallSimTests"]},
+        {"file": "ios/TetherUITests/ContactsUITests.swift", "tests": ["testAskEveryTimeAsksForTheSimFirst"]},
+        {"file": "ios/TetherUITests/EntryUITests.swift", "tests": ["testTelLinkWithAskEveryTimeAsksForTheSim"]},
+        {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testSimForCallsSetting"]},
+        {"file": "android/client/src/test/java/app/tether/client/CallSimTest.kt", "tests": ["CallSimTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/MainScreenTest.kt", "tests": ["simForCallsIsChosenAndAskEveryTimeAsksBeforeACall"]}
+      ]
+    },
+    {
       "id": "updates-and-translations",
       "area": "app",
       "tests": [

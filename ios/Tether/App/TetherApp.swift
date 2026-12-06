@@ -49,6 +49,8 @@ final class Router {
     var dialRequest: DialRequest?
     /// A number for the Keypad to show (the Keypad takes it and clears it).
     var keypadNumber: String?
+    /// A call waiting for its SIM (Link › SIM for calls › Ask every time): the dialog of `CallSimQuestion`.
+    var simRequest: DialRequest?
 
     struct DialRequest: Identifiable, Equatable {
         let id = UUID()
@@ -101,7 +103,7 @@ final class Router {
         Task { @MainActor in
             let m = AppModel.shared
             for _ in 0..<linkWaitTries where !m.linkState.isConnected { try? await Task.sleep(for: .milliseconds(500)) }
-            if m.linkState.isConnected && m.callScreen == nil { m.dial(number, sub: nil) } else { ask(number) }
+            if m.linkState.isConnected && m.callScreen == nil { m.call(number) } else { ask(number) }
         }
     }
 

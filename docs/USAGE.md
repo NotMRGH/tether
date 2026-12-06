@@ -13,8 +13,11 @@ what you do on the Android phone shows up on the iPhone, and the other way round
   **Audio**: pick iPhone, Speaker or the accessory to move the call there and back. Choices made on the system
   call screen, in Control Center or on the car's screen are followed too, and a car can answer and end calls (they
   are CallKit calls, so CarPlay shows them without anything extra).
-- **Dialling**: Keypad, Recents or a contact. With two SIMs you choose the SIM; the phone's own default is used
-  otherwise. While the call connects you hear a ringback tone from the iPhone. When the number is busy or the network
+- **Dialling**: Keypad, Recents or a contact. With two SIMs the Keypad has a SIM button and Recents calls back on the
+  SIM the call used. Everywhere else (Contacts, Favourites, Messages, links, Shortcuts, Siri) **Link › Calls › SIM for
+  calls** decides: *Phone's default* (the default: the SIM chosen in your conversation with that number, else the
+  Android phone's own default for calls), always one SIM (the Keypad also starts on it), or *Ask every time* (a list of
+  the SIMs by name before the call). A SIM taken out of the phone falls back to the phone's default. While the call connects you hear a ringback tone from the iPhone. When the number is busy or the network
   fails the call, the iPhone plays the busy or failure tone for 3 seconds and shows **Busy** or **Call failed** (with an
   Android phone app newer than 1.2.6); hang up to stop it at once.
 - **Call waiting**: a second call rings as usual; answering it holds the first.

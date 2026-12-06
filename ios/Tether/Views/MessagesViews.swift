@@ -451,7 +451,7 @@ struct ThreadView: View {
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 if !selecting {
-                    Button { model.dial(address, sub: sub) } label: { Image(systemName: "phone") }
+                    Button { model.call(address, rememberedFor: address) } label: { Image(systemName: "phone") }
                         .disabled(!model.linkState.isConnected || address.isEmpty)
                         .accessibilityIdentifier("thread.call")
                 }
@@ -722,7 +722,7 @@ struct Bubble: View {
         .confirmationDialog(phone ?? "", isPresented: Binding(get: { phone != nil }, set: { if !$0 { phone = nil } }),
                             titleVisibility: .visible) {
             if let n = phone {
-                Button("Call \(n)") { model.dial(n, sub: model.preferredSim(for: message.addr)) }
+                Button("Call \(n)") { model.call(n, rememberedFor: message.addr) }
                 Button("Send message") { Router.shared.compose(to: n) }
                 Button("Copy") { UIPasteboard.general.string = n; model.flash(String(localized: "Copied")) }
             }
@@ -759,7 +759,7 @@ struct Bubble: View {
                 Button { UIPasteboard.general.url = url } label: { Label("Copy link", systemImage: "link") }
                 ShareLink(item: url) { Label("Share link", systemImage: "square.and.arrow.up") }
             case .phone(let n):
-                Button { model.dial(n, sub: model.preferredSim(for: message.addr)) } label: { Label("Call \(n)", systemImage: "phone") }
+                Button { model.call(n, rememberedFor: message.addr) } label: { Label("Call \(n)", systemImage: "phone") }
                 Button { UIPasteboard.general.string = n } label: { Label("Copy \(n)", systemImage: "doc.on.doc") }
             case .email(let a):
                 Button { UIPasteboard.general.string = a } label: { Label("Copy \(a)", systemImage: "envelope") }

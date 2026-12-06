@@ -294,7 +294,7 @@ class MainActivity : Activity() {
             if (picked == null && line != null) { picked = LinkedHashSet(); togglePick(items, pos) } else togglePick(items, pos)
         }) { pos ->
             if (picked != null) togglePick(items, pos)
-            else (items[pos] as? RecentsLayout.Item.Line)?.newest?.let { app.dial(it.num, it.sub ?: s.defaultSub) }
+            else (items[pos] as? RecentsLayout.Item.Line)?.newest?.let { c -> c.sub?.let { app.dial(c.num, it) } ?: callChoosingSim(c.num) }
         }
         list?.selector = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)   // the lines ripple themselves
         dateBubble(items)
@@ -512,7 +512,7 @@ class MainActivity : Activity() {
             getString(if (blocked) R.string.unblock else R.string.block))
         AlertDialog.Builder(this).setTitle(s.name(c.num) ?: app.format(c.num)).setItems(opts.toTypedArray()) { _, w ->
             when (w) {
-                0 -> app.dial(c.num, c.sub ?: s.defaultSub)
+                0 -> c.sub?.let { app.dial(c.num, it) } ?: callChoosingSim(c.num)
                 1 -> openThread(c.num)
                 2 -> copy(c.num)
                 3 -> s.deleteRecents(listOf(c.id))
@@ -541,7 +541,7 @@ class MainActivity : Activity() {
         val s = app.state
         val opts = ArrayList<Pair<String, () -> Unit>>()
         for (p in c.phones) {
-            opts += getString(R.string.call_number, app.format(p.n)) to { app.dial(p.n, s.defaultSub) }
+            opts += getString(R.string.call_number, app.format(p.n)) to { callChoosingSim(p.n, rememberedFor = p.n) }
             opts += getString(R.string.message_number, app.format(p.n)) to { openThread(p.n) }
         }
         opts += getString(if (c.starred) R.string.unfavourite else R.string.favourite) to { s.setStarred(c.id, !c.starred) }
@@ -858,7 +858,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(4), dp(4), dp(4)); background = bar()
             listOfNotNull(
-                one?.let { c -> chatAction(R.drawable.ic_call, getString(R.string.call)) { app.dial(c.address, s.preferredSim(c.address)); done() } },
+                one?.let { c -> chatAction(R.drawable.ic_call, getString(R.string.call)) { callChoosingSim(c.address, rememberedFor = c.address); done() } },
                 chatAction(R.drawable.ic_mark_read, getString(R.string.action_read)) { picked.forEach { s.markRead(it.thread) }; done() },
                 chatAction(if (muted) R.drawable.ic_notifications else R.drawable.ic_notifications_off, getString(if (muted) R.string.unmute else R.string.mute)) {
                     picked.forEach { s.setMuted(it.thread, !muted) }; done() },
@@ -1297,6 +1297,7 @@ class MainActivity : Activity() {
     private fun callsCard(): View {
         val c = card()
         c.addView(label(upper(getString(R.string.calls_title)), R.color.accent, 12f, bold = true))
+        callSimRow()?.let { c.addView(it) }
         val t = app.telecom
         c.addView(Switch(this).apply {
             text = getString(R.string.use_phone_app); textSize = 16f; setTextColor(col(R.color.text)); isChecked = t.usePhoneApp

@@ -69,7 +69,7 @@ struct ContactsView: View {
     }
 }
 
-/// A favourite: tap to call (its first number, on the SIM last used with it), ⓘ for the contact.
+/// A favourite: tap to call (its first number, on the SIM Link › SIM for calls picks), ⓘ for the contact.
 struct FavouriteRow: View {
     @Environment(\.appModel) private var model
     let contact: Contact
@@ -90,7 +90,7 @@ struct FavouriteRow: View {
             }
             .contentShape(Rectangle())
             .onTapGesture {
-                if let p = contact.phones.first { model.dial(p.n, sub: model.preferredSim(for: p.n)) }
+                if let p = contact.phones.first { model.call(p.n, rememberedFor: p.n) }
             }
             NavigationLink { ContactDetailView(contact: contact) } label: { Image(systemName: "info.circle") }
                 .buttonStyle(.borderless).fixedSize()
@@ -137,7 +137,7 @@ struct ContactDetailView: View {
                         }
                         Spacer()
                         Button { openThread(p.n) } label: { Image(systemName: "message.fill").accessibilityLabel(Text("Message")) }.buttonStyle(.borderless)
-                        Button { model.dial(p.n, sub: model.preferredSim(for: p.n)) } label: { Image(systemName: "phone.fill").accessibilityLabel(Text("Call")) }
+                        Button { model.call(p.n, rememberedFor: p.n) } label: { Image(systemName: "phone.fill").accessibilityLabel(Text("Call")) }
                             .buttonStyle(.borderless).padding(.leading, 12)
                     }
                 }

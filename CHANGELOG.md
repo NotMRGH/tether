@@ -23,6 +23,14 @@
   device, still inside the same 500 ms route check (#84, #37, thanks @ashkanRmk). The SIM phone checks the route for
   both clients.
 
+### Calls
+
+- **SIM for calls** on the iPhone (Link › Calls) and in Tether Client (Link › Calls), shown with two SIMs: *Phone's
+  default* (as before, and still the default), one of the SIMs by name, or *Ask every time*. Calls from Contacts,
+  Favourites, Messages, links, Shortcuts and Siri follow it; the Keypad's SIM choice and Recents calling back on the
+  SIM the call used still win, and the setting's SIM wins over the SIM chosen for texts in a conversation. *Ask every
+  time* lists the SIMs by name before the call; a SIM no longer in the phone falls back to the phone's default (#81).
+
 ## 1.3.4 — 2026-12-05
 
 ### Android phone

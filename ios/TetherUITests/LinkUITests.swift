@@ -32,6 +32,15 @@ final class LinkUITests: TetherUITestCase {
         XCTAssertTrue(scrollTo(element("link.network.0")).isEnabled)
     }
 
+    /// SIM for calls (#81): shown with two SIMs, the phone's default until the owner picks something else.
+    func testSimForCallsSetting() {
+        launch()
+        openTab("Link")
+        let row = scrollTo(element("link.callSim"))
+        XCTAssertTrue(row.isEnabled)
+        XCTAssertTrue(row.label.contains("Phone's default") || (row.value as? String) == "Phone's default", "\(row.label)")
+    }
+
     func testShareVPNShowsTheProxySteps() {
         launch()
         openTab("Link")

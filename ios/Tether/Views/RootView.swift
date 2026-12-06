@@ -87,7 +87,7 @@ struct RootView: View {
                         ? (who == nil ? "The call goes through your Android phone." : "\(model.formatted(req.number)) · through your Android phone.")
                         : "The Android phone is not connected. Keep it nearby and open the Link tab, then call from the Keypad."),
                     primaryButton: .default(Text(linked ? "Call" : "Show in Keypad")) {
-                        if linked { model.dial(req.number, sub: nil) } else { router.keypadNumber = req.number }
+                        if linked { model.call(req.number) } else { router.keypadNumber = req.number }
                     },
                     secondaryButton: .cancel { router.keypadNumber = req.number })
             case .pair(let req):
@@ -120,6 +120,7 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { showUssd }, set: { if !$0 { model.closeUssd() } })) {
             UssdSheet().environment(\.appModel, AppModel.shared)
         }
+        .modifier(CallSimQuestion())
         .preferredColorScheme(.dark)
         .tint(Color("AccentColor"))
         .task {

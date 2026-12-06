@@ -73,6 +73,7 @@ struct LinkView: View {
                         LabeledContent("Default phone app", value: s.dialer ? String(localized: "Tether") : String(localized: "Not set"))
                         LabeledContent("Wireless debugging", value: s.adbWifi ? String(localized: "On") : String(localized: "Off"))
                     }
+                    CallSimSection(sims: s.sims)
                     Section {
                         NetToggle(title: "Mobile data", icon: "antenna.radiowaves.left.and.right", what: "data", value: model.net?.data)
                         if s.sims.count > 1, let current = model.net?.dataSub {
@@ -262,6 +263,9 @@ struct LinkView: View {
                 }
                 if ProcessInfo.processInfo.arguments.contains("-TetherDemoPhoneTools") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { scroller.scrollTo("phonetools", anchor: .top) }
+                }
+                if ProcessInfo.processInfo.arguments.contains("-TetherDemoCallSim") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { scroller.scrollTo("callsim", anchor: .top) }
                 }
                 if ProcessInfo.processInfo.arguments.contains("-TetherDemoVPN") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { scroller.scrollTo("vpn", anchor: .top) }

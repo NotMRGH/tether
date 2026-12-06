@@ -94,7 +94,9 @@ extension AppModel {
             else if args.contains("-TetherDemoContacts") { Router.shared.tab = .contacts }
             else if args.contains("-TetherDemoKeypad") { Router.shared.tab = .keypad }
             else if args.contains("-TetherDemoRecents") { Router.shared.tab = .recents }
-            else if args.contains("-TetherDemoPair") || args.contains("-TetherDemoPairManual") || args.contains("-TetherDemoPhoneTools") || args.contains("-TetherDemoReport") { Router.shared.tab = .link }
+            else if args.contains("-TetherDemoPair") || args.contains("-TetherDemoPairManual") || args.contains("-TetherDemoPhoneTools") || args.contains("-TetherDemoReport") || args.contains("-TetherDemoCallSim") { Router.shared.tab = .link }
+            // -TetherDemoAskSim: the "Ask every time" SIM question for a call to Sara (screenshots).
+            else if args.contains("-TetherDemoAskSim") { Router.shared.tab = .contacts; Router.shared.simRequest = Router.DialRequest(number: "+15550101") }
         }
         // -TetherDemoReport opens Link › Send a problem report; the log lines hold numbers and addresses to show them removed.
         if args.contains("-TetherDemoReport") {

@@ -338,4 +338,10 @@
     <string name="first_call_unconfirmed">Aramanızda çalışan her maddeyi işaretleyin.</string>
     <string name="first_call_clear">Test sonuçlarını temizle</string>
     <string name="first_call_diagnostics_help">Yönlerden biri çalışmazsa, arama sırasında Tanılama\'dan arama sesi öz testini çalıştırın.</string>
+    <!-- Link › Calls › SIM for calls (#81) -->
+    <string name="call_sim">Aramalar için SIM</string>
+    <string name="call_sim_default">Telefonun varsayılanı</string>
+    <string name="call_sim_ask">Her seferinde sor</string>
+    <string name="sim_n_name">SIM %1$d · %2$s</string>
+    <string name="call_sim_help">Kişiler, Mesajlar ve sohbetlerden yapılan aramalar bu SIM ile yapılır; Her seferinde sor seçiliyken başka bir uygulamadan gelen arama, her SIM için bir düğmesi olan tuş takımını açar. Son Aramalar, aramanın yapıldığı SIM ile geri arar. Telefonun varsayılanı: o numarayla olan sohbette seçilen SIM, yoksa Android telefonun aramalar için varsayılan SIM\'i.</string>
 </resources>

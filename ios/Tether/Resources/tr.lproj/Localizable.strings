@@ -344,3 +344,11 @@
 "Locked-screen ringing and two-way audio confirmed in your test." = "Testinizde kilitli ekranda çalma ve iki yönlü ses doğrulandı.";
 "Mark each check that worked in your call." = "Aramanızda çalışan her maddeyi işaretleyin.";
 "Clear test results" = "Test sonuçlarını temizle";
+
+/* Link › Calls › SIM for calls (#81) */
+"Calls" = "Aramalar";
+"SIM for calls" = "Aramalar için SIM";
+"Phone's default" = "Telefonun varsayılanı";
+"Ask every time" = "Her seferinde sor";
+"Calls from Contacts, Favourites, Messages, links and Shortcuts go out on this SIM. The Keypad starts on it, and Recents calls back on the SIM the call used. Phone's default: the SIM chosen in your conversation with that number, else the Android phone's default for calls." = "Kişiler, Favoriler, Mesajlar, bağlantılar ve Kestirmeler'den yapılan aramalar bu SIM ile yapılır. Tuş Takımı bu SIM ile açılır; Son Aramalar ise aramanın yapıldığı SIM ile geri arar. Telefonun varsayılanı: o numarayla olan sohbette seçilen SIM, yoksa Android telefonun aramalar için varsayılan SIM'i.";
+"Choose the SIM for this call." = "Bu arama için SIM seçin.";

@@ -29,6 +29,11 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   a dial hung up before the phone reported it is ended as soon as it shows up, a dial the phone never reports fails
   after 30 s, mirrored answers and holds done on the SIM phone, `elsewhere` ends the local call ("answered
   elsewhere") with a **Move here** banner (`call.take`), and local calls end when the link goes.
+- **SIM for calls** (Link › Calls, with two SIMs; `model/CallSim.kt`, the iPhone's rules): *Phone's default* (the
+  conversation's SIM, else the SIM phone's default; the default), one SIM, or *Ask every time* (a list of the SIMs by
+  name). Contacts, Messages, a conversation's call button and links from other apps follow it; the keypad's per-SIM
+  buttons, Recents (the SIM the call used) and a missed call's Call back do not. With *Ask every time* a link from
+  another app opens the keypad, and a call started in the Phone app without a SIM account uses the phone's default.
 - **Calls in the Phone app** (Link › Calls, "Use the Phone app for calls", on by default): the SIM phone's SIMs become
   calling accounts of this phone (`CAPABILITY_CALL_PROVIDER`, one per SIM on a dual-SIM phone, served by
   `TetherPhoneConnectionService`). The Phone app rings, shows the call, dials out from its keypad, contacts and history,

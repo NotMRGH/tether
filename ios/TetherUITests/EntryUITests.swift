@@ -24,6 +24,15 @@ final class EntryUITests: TetherUITestCase {
         wait(element("incall.end"), "Call in the question did not start the call")
     }
 
+    /// Link › SIM for calls › Ask every time (#81): after Call in the link's question, which SIM.
+    func testTelLinkWithAskEveryTimeAsksForTheSim() {
+        launch(["-TetherDemoOpen", "tel:+15550102", "-callSim", "ask"])
+        tap(wait(app.alerts.firstMatch).buttons["Call"])
+        wait(text("Choose the SIM for this call."), "Ask every time did not ask after the link's question")
+        tap(button("SIM 1 · Personal"))
+        wait(element("incall.end"), "choosing a SIM did not start the call")
+    }
+
     func testTelLinkWhileNotLinkedOffersTheKeypad() {
         launch(["-TetherDemoOpen", "tel:+15550103"], linked: false)
         let alert = wait(app.alerts.firstMatch)

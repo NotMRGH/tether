@@ -20,6 +20,7 @@
 		2C94799DA0E2840692CA676B /* RichTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5D29E8C8DEB93C464267273 /* RichTextTests.swift */; };
 		37AAAF25C875CA0C3AF08B14 /* PhoneUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 198370B4652725258C8BDEC3 /* PhoneUITests.swift */; };
 		3A08B345F146572418527B1D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6B6379D5B4B9860ABF135B01 /* InfoPlist.strings */; };
+		425531FFF60536CD8F8CD92E /* CallSimTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1CEAD19C81FE2D6CF5F1BA /* CallSimTests.swift */; };
 		54D0515C0A7A58779C5E47F5 /* SnapshotStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44EB8871E1AD4DF58F2C4C14 /* SnapshotStoreTests.swift */; };
 		57085CB17AE572C13A7581F0 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 8E8CD87AE84C4513E44FBE37 /* InfoPlist.strings */; };
 		57FF2B3E613740BE96639B0E /* CallControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23BD318D5A6CCF4E6B1A32F9 /* CallControllerTests.swift */; };
@@ -29,6 +30,7 @@
 		72E7279AAA55BC9E45970073 /* UssdSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BF22F6119563FB27D2F0AB3 /* UssdSheet.swift */; };
 		7F80F6F7B995A7132B55C48C /* ContactsMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08F9DE6DDF4803E0DBC2B344 /* ContactsMirror.swift */; };
 		7F9D8B9D78E0ED4BCFBF9DEA /* Reactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E803D30C4167643F5945FF0 /* Reactions.swift */; };
+		8009E209E2566B61BF35CADE /* CallSim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F9D8460A3567B375CDCF227 /* CallSim.swift */; };
 		83B205328808D1436E1B8387 /* LinkJournalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C567AA851BD82FCD74E3DFEA /* LinkJournalTests.swift */; };
 		8DC705297C3FC4B035C0F1FC /* Compat.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FEECE0003BC61F76A0EAD2 /* Compat.swift */; };
 		916C565D48ECFEDC9E18052B /* ContactLabelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D0F65D7009320B615590F /* ContactLabelTests.swift */; };
@@ -37,6 +39,7 @@
 		A26056BAD9714CFC340C5C82 /* MessagesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 398B53E51D6A22E703147112 /* MessagesUITests.swift */; };
 		A5120646391E346F5BC0F6FF /* AppModelReceivedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89E9230950F516251A08C469 /* AppModelReceivedTests.swift */; };
 		A6CC9975EFEB03431DC3A4AD /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B65CC0FCBA237E0DB09A99 /* AppModel.swift */; };
+		AC598F65D369516F50F38778 /* CallSimViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B16F88B899B1CD730A0478E1 /* CallSimViews.swift */; };
 		B011000631392AE64D523A9D /* LinkUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92EB77C16B06AE36054EAA90 /* LinkUITests.swift */; };
 		B2988294404E815D86E3571C /* ReactionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED513AF7B6843AB123F4342D /* ReactionsTests.swift */; };
 		B43EEAABA2CB60002C73B091 /* ContactImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6FE3D2AA22B73C25167EC25 /* ContactImportView.swift */; };
@@ -93,6 +96,7 @@
 		19FB8821122FBA2B1EC51CFE /* PersianUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersianUITests.swift; sourceTree = "<group>"; };
 		1B8B6670F2FFC88848754BEC /* ContactsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsViews.swift; sourceTree = "<group>"; };
 		1BF22F6119563FB27D2F0AB3 /* UssdSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UssdSheet.swift; sourceTree = "<group>"; };
+		1F9D8460A3567B375CDCF227 /* CallSim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallSim.swift; sourceTree = "<group>"; };
 		23BD318D5A6CCF4E6B1A32F9 /* CallControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallControllerTests.swift; sourceTree = "<group>"; };
 		27B65CC0FCBA237E0DB09A99 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		2DA61731764D0BD434A1ADA3 /* UITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestSupport.swift; sourceTree = "<group>"; };
@@ -135,6 +139,8 @@
 		A7DDE2E11FA91B8017FCCFAF /* CallIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallIntents.swift; sourceTree = "<group>"; };
 		AB1D0F65D7009320B615590F /* ContactLabelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactLabelTests.swift; sourceTree = "<group>"; };
 		AD9B3C59F18C986266338486 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AF1CEAD19C81FE2D6CF5F1BA /* CallSimTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallSimTests.swift; sourceTree = "<group>"; };
+		B16F88B899B1CD730A0478E1 /* CallSimViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallSimViews.swift; sourceTree = "<group>"; };
 		B322450F8CAE816DA2C624CA /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
 		C0FEECE0003BC61F76A0EAD2 /* Compat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compat.swift; sourceTree = "<group>"; };
 		C567AA851BD82FCD74E3DFEA /* LinkJournalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkJournalTests.swift; sourceTree = "<group>"; };
@@ -214,6 +220,7 @@
 				E49921D93B25D04604D39D0B /* CallAudioRowsTests.swift */,
 				23BD318D5A6CCF4E6B1A32F9 /* CallControllerTests.swift */,
 				D46E06D3E4D69F34EAD0B768 /* CallSignallingTests.swift */,
+				AF1CEAD19C81FE2D6CF5F1BA /* CallSimTests.swift */,
 				03FEF63AA68423A177F52419 /* ContactImportTests.swift */,
 				AB1D0F65D7009320B615590F /* ContactLabelTests.swift */,
 				7942532E404000AAB8DBE9A8 /* ContactsMirrorTests.swift */,
@@ -261,6 +268,7 @@
 		BDB5FA5CA820B6494DDB6A07 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B16F88B899B1CD730A0478E1 /* CallSimViews.swift */,
 				C6FE3D2AA22B73C25167EC25 /* ContactImportView.swift */,
 				1B8B6670F2FFC88848754BEC /* ContactsViews.swift */,
 				620608AA608B70B4FC21E0A9 /* InCallView.swift */,
@@ -314,6 +322,7 @@
 			isa = PBXGroup;
 			children = (
 				27B65CC0FCBA237E0DB09A99 /* AppModel.swift */,
+				1F9D8460A3567B375CDCF227 /* CallSim.swift */,
 				C0FEECE0003BC61F76A0EAD2 /* Compat.swift */,
 				6AF685271250AFA99E5FE18D /* ContactImport.swift */,
 				08F9DE6DDF4803E0DBC2B344 /* ContactsMirror.swift */,
@@ -488,6 +497,7 @@
 				F83746016A4CFC2C0CEDAA6F /* CallAudioRowsTests.swift in Sources */,
 				57FF2B3E613740BE96639B0E /* CallControllerTests.swift in Sources */,
 				1C4679770DE8DCBCE3FC8041 /* CallSignallingTests.swift in Sources */,
+				425531FFF60536CD8F8CD92E /* CallSimTests.swift in Sources */,
 				214D4A4AEECB10901755A9C7 /* ContactImportTests.swift in Sources */,
 				916C565D48ECFEDC9E18052B /* ContactLabelTests.swift in Sources */,
 				B9E625E78812C1BC86E1F1A5 /* ContactsMirrorTests.swift in Sources */,
@@ -527,6 +537,8 @@
 				C576804291F0EE67B09C8D12 /* CallAudio.swift in Sources */,
 				F5C87C5424AE219E0C83D698 /* CallController.swift in Sources */,
 				C88E157636357DF6C84662CB /* CallIntents.swift in Sources */,
+				8009E209E2566B61BF35CADE /* CallSim.swift in Sources */,
+				AC598F65D369516F50F38778 /* CallSimViews.swift in Sources */,
 				8DC705297C3FC4B035C0F1FC /* Compat.swift in Sources */,
 				B9853EADCD53C98552D98574 /* ContactImport.swift in Sources */,
 				B43EEAABA2CB60002C73B091 /* ContactImportView.swift in Sources */,

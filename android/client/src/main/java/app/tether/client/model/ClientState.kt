@@ -157,6 +157,11 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     fun draft(address: String) = drafts[numberKey(address)] ?: ""
     fun setDraft(text: String, address: String) { if (text.isEmpty()) drafts.remove(numberKey(address)) else drafts[numberKey(address)] = text; persist() }
     fun preferredSim(address: String): Int? = threadSim[numberKey(address)] ?: defaultSub
+    /** The SIM for a call started without one (Link › SIM for calls, #81); [rememberedFor]: whose conversation SIM counts. */
+    fun callSim(setting: CallSimSetting, rememberedFor: String?): CallSimDecision =
+        CallSim.decide(setting, rememberedFor?.let { threadSim[numberKey(it)] }, defaultSub, sims.map { it.sub })
+    fun callSimWithoutAsking(setting: CallSimSetting, number: String): Int? =
+        CallSim.withoutAsking(setting, threadSim[numberKey(number)], defaultSub, sims.map { it.sub })
     fun setPreferredSim(sub: Int?, address: String) { if (sub == null) threadSim.remove(numberKey(address)) else threadSim[numberKey(address)] = sub; persist() }
 
     // ------------------------------------------------------------------ read state

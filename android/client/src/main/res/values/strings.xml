@@ -343,4 +343,10 @@
     <string name="first_call_unconfirmed">Mark each check that worked in your call.</string>
     <string name="first_call_clear">Clear test results</string>
     <string name="first_call_diagnostics_help">If either direction fails, run the call-audio self-test from Diagnostics during a call.</string>
+    <!-- Link › Calls › SIM for calls (#81) -->
+    <string name="call_sim">SIM for calls</string>
+    <string name="call_sim_default">Phone\'s default</string>
+    <string name="call_sim_ask">Ask every time</string>
+    <string name="sim_n_name">SIM %1$d · %2$s</string>
+    <string name="call_sim_help">Calls from Contacts, Messages and conversations go out on this SIM; with Ask every time, a call from another app opens the keypad, which has a button per SIM. Recents calls back on the SIM the call used. Phone\'s default: the SIM chosen in your conversation with that number, else the Android phone\'s default for calls.</string>
 </resources>

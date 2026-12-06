@@ -24,6 +24,7 @@ import app.tether.client.R
 import app.tether.client.model.Call
 import app.tether.client.model.Problem
 import app.tether.client.model.UssdCodes
+import app.tether.client.ui.callSim
 import java.util.UUID
 
 /**
@@ -567,9 +568,9 @@ open class TetherConnectionService : ConnectionService() {
         // A call this phone dials (keypad, a tel: link, Recents): the Android phone is asked to dial it.
         if (mirrored == null) {
             // The SIM: this app's keypad says which; a call from the Phone app's keypad, its contacts or call history
-            // comes with the SIM's account (dual SIM), else the SIM last used with that number.
+            // comes with the SIM's account (dual SIM), else Link › SIM for calls picks (nothing can be asked here).
             val sub = extras?.takeIf { it.containsKey(TelecomBridge.EXTRA_SUB) }?.getInt(TelecomBridge.EXTRA_SUB)
-                ?: app.telecom.subOf(account) ?: if (inPhoneApp) app.state.preferredSim(number) else null
+                ?: app.telecom.subOf(account) ?: if (inPhoneApp) app.state.callSimWithoutAsking(app.callSim, number) else null
             app.service(callMode = true)
             app.calls.performStart(local, number, sub)
             if (!inPhoneApp) app.openCallScreen()
