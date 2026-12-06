@@ -51,8 +51,10 @@
 
 ### iPhone
 
-- While Bluetooth is still searching after scanning a pairing code, Link shows what to check on the Android phone
-  (#77). The Android app's advertising and pairing behavior stays the same.
+- While the iPhone looks for the Android phone (after scanning a pairing code, or when the phone is out of reach), the
+  status strip says "Searching…" in orange instead of a red "Out of reach", and Link says "Searching for Android
+  phone…" with what to check: Tether open on the Android phone, Bluetooth on in both (#77, #86, thanks @ashkanRmk).
+  Tether Client already says "Looking for the Android phone…" there.
 
 ## 1.3.4 — 2026-12-05
 

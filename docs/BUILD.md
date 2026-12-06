@@ -124,4 +124,5 @@ xcrun simctl launch booted <your bundle id> -TetherDemo -TetherDemoMessages
 ```
 
 Other demo screens: `-TetherDemoThread`, `-TetherDemoRich`, `-TetherDemoContacts`, `-TetherDemoRecents`,
-`-TetherDemoCall`, `-TetherDemoDialing`, `-TetherDemoNotify`, `-TetherDemoVPN`, `-TetherDemoPair`.
+`-TetherDemoCall`, `-TetherDemoDialing`, `-TetherDemoNotify`, `-TetherDemoVPN`, `-TetherDemoPair`, and with
+`-TetherDemoLinked` the Link tab while it looks for the Android phone: `-TetherDemoSearching`.

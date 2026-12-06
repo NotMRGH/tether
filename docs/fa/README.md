@@ -159,7 +159,7 @@ https://github.com/amirwmr/tether/releases/latest/download/altstore.json
 
 اگر آیفون پس از اسکن کد همچنان در حال جست‌وجو است، تتر را روی گوشی اندرویدی باز کنید و بلوتوث هر دو دستگاه را بررسی کنید. اگر مشکل ادامه داشت، [گزارش مشکل](../TROUBLESHOOTING.md#what-to-include-in-a-report) هر دو دستگاه را بفرستید.
 
-[تصویر صفحهٔ اتصال هنگام جست‌وجو](../images/pairing-search-fa.png)
+<img src="../images/pairing-search-fa.png" width="250" alt="صفحهٔ اتصال آیفون هنگام جست‌وجوی گوشی اندرویدی (داده‌های نمونه)">
 
 میکروفون: اجازه دهید. اگر اجازه داده نشود، صفحهٔ تماس و تب Link این را می‌گویند، چون طرف مقابل چیزی نمی‌شنود.
 

@@ -6,7 +6,7 @@ send a [problem report](#what-to-include-in-a-report) from each app instead: it 
 
 ## The iPhone does not link
 
-[iPhone Link tab while searching](images/pairing-search-en.png)
+<img src="images/pairing-search-en.png" width="250" alt="iPhone Link tab while it looks for the Android phone (demo data)">
 
 | Symptom | What to do |
 | --- | --- |
