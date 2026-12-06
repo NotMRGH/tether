@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.5 — 2026-12-06
+
 ### Fixes
 
 - Tether Client 1.3.4 no longer crashes when a conversation opens or a text arrives. Its one-time-code detection used
