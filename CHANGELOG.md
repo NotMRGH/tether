@@ -17,6 +17,9 @@
 
 ### iPhone
 
+- A conversation shows the text you just sent all the way to the end, with its "Sending…" / "Sent" line, also when
+  the Android phone's copy replaces it, and keeps the end in view when the keyboard comes up. Tether Client keeps the
+  end in view after you send, and no longer jumps to the end while you read older texts and a status changes.
 - Another Android phone running Tether nearby no longer keeps the iPhone from its own phone: a phone that refuses this
   iPhone is left alone for 10 minutes while the iPhone keeps waiting for the paired one, and pairing tries the next
   phone before it says "Pairing code expired" (#88). Tether Client does the same.

@@ -300,6 +300,15 @@ struct ThreadView: View {
 
     private var address: String { model.messages(thread: thread).last?.addr ?? "" }
 
+    /// The id of the transcript's end, below the last bubble and its status line.
+    static let endID = "thread.end"
+    /// Changes when the transcript's end changes: a text added or removed, the newest one replaced (a sent text's
+    /// placeholder by the Android phone's row) or its state changing (sending, sent, not delivered).
+    static func tailKey(_ messages: [Sms]) -> String {
+        guard let last = messages.last else { return "0" }
+        return "\(messages.count)-\(last.id)-\(last.box)"
+    }
+
     /// One row of the transcript: the message plus what Messages derives from its neighbours.
     private struct Row: Identifiable {
         let message: Sms
@@ -405,14 +414,24 @@ struct ThreadView: View {
                                 .padding(.trailing, 6).padding(.top, -4).padding(.bottom, 8)
                         }
                     }
+                    // The very end of the transcript, below the last status line ("Sending…", "Sent as Text Message"):
+                    // scrolling to the last bubble left that line, and after a send the newest text, under the composer.
+                    Color.clear.frame(height: 1).id(ThreadView.endID)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
             .accessibilityIdentifier("thread.transcript")
-            .bottomAnchoredCompat(proxy, last: reacted.messages.last?.id)
+            .bottomAnchoredCompat(proxy, last: reacted.messages.isEmpty ? nil : ThreadView.endID)
             .scrollDismissesKeyboard(.interactively)
-            .onChangeCompat(of: reacted.messages.count) { _ in
-                if let last = reacted.messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+            // A new text, a sent text taking its place from the Android phone (same count, new id) or its status changing:
+            // to the end, after the layout has the new rows.
+            .onChangeCompat(of: ThreadView.tailKey(reacted.messages)) { _ in
+                DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(ThreadView.endID, anchor: .bottom) } }
+            }
+            // The keyboard coming up (the composer focused) shortens the transcript: keep its end in view, as Messages does.
+            .onChangeCompat(of: focused) { on in
+                guard on else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { withAnimation { proxy.scrollTo(ThreadView.endID, anchor: .bottom) } }
             }
             .onChangeCompat(of: msgs.count) { _ in
                 if model.appActive { model.markRead(thread: thread) }

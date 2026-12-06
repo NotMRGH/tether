@@ -35,6 +35,8 @@ class ThreadActivity : Activity() {
     private lateinit var sendButton: View
     private var sub: Int? = null
     private var lastCount = -1
+    /** The next render scrolls to the end (a text was just sent). */
+    private var toEnd = false
     /** The first text that was unread when the conversation opened (the "Unread messages" line goes above it). */
     private var unreadFrom: Long? = null
     private var unreadChecked = false
@@ -144,7 +146,10 @@ class ThreadActivity : Activity() {
         s.markRead(thread)
         showSim = s.sims.size > 1 && msgs.mapTo(HashSet()) { it.sub }.size > 1
         val items = ThreadLayout.build(msgs, ::dayStart, unreadFrom).also { items = it }
-        val atEnd = list.lastVisiblePosition >= list.count - 2
+        val atEnd = list.count == 0 || list.lastVisiblePosition >= list.count - 2
+        // Where the reader is, kept when the rows are rebuilt (a new adapter starts at the end of a bottom-stacked list).
+        val keepAt = list.firstVisiblePosition
+        val keepTop = list.getChildAt(0)?.top ?: 0
         // The texts waiting to be sent by the Android phone come last, as dashed bubbles.
         val waiting = s.scheduledFor(address)
         val rows: List<Any> = items + waiting
@@ -168,7 +173,12 @@ class ThreadActivity : Activity() {
             // Lit for a moment, then as the others.
             list.postDelayed({ focus = null; render() }, 1600)
         } else if (first && unreadAt >= 0) list.setSelectionFromTop(unreadAt, dp(8))
-        else if (atEnd || msgs.size + waiting.size != lastCount) list.setSelection(rows.size - 1)
+        else if (atEnd || toEnd || msgs.size + waiting.size != lastCount) {
+            // After the rows are laid out, so the newest text (and the space under it) is fully in view.
+            list.setSelection(rows.size - 1)
+            list.post { list.setSelection(list.count - 1) }
+        } else list.setSelectionFromTop(keepAt, keepTop)
+        toEnd = false
         lastCount = msgs.size + waiting.size
         list.post { updatePinned() }
     }
@@ -449,6 +459,7 @@ class ThreadActivity : Activity() {
         val text = input.text.toString()
         if (text.isBlank()) return
         app.state.sendSms(address, text, sub)
+        toEnd = true   // what you send is always shown, also when you had scrolled up to read
         if (thread == Long.MIN_VALUE) thread = app.state.threadFor(address) ?: thread
         input.setText("")
         render()
