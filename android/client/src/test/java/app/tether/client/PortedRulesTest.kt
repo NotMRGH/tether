@@ -30,10 +30,19 @@ class PortedRulesTest {
         assertEquals(HangUpGuard.Verdict.DROP_AND_RESEND, g.check("c1", false, 2500))
         assertEquals(HangUpGuard.Verdict.DROP, g.check("c1", false, 3000))
         assertEquals(HangUpGuard.Verdict.PASS, g.check("c1", true, 4000))
-        assertFalse("c1" in g)
-        assertEquals(HangUpGuard.Verdict.PASS, g.check("c1", false, 5000))
+        assertEquals("a late state after the end", HangUpGuard.Verdict.DROP, g.check("c1", false, 4500))
+        assertEquals(HangUpGuard.Verdict.DROP, g.check("c1", false, 33_000))
+        assertFalse("forgotten after 30 s", "c1" in g)
         g.hungUp("c2", 0); g.reset()
         assertEquals(HangUpGuard.Verdict.PASS, g.check("c2", false, 1))
+    }
+
+    /** A hang-up the network was slow to confirm: Android's revert to active after the end is not shown (2026-12-06). */
+    @Test fun guardHidesARevertedHangUpAfterTheEnd() {
+        val g = HangUpGuard(); g.hungUp("c1", 0)
+        assertEquals(HangUpGuard.Verdict.PASS, g.check("c1", true, 100))
+        assertEquals(HangUpGuard.Verdict.DROP_AND_RESEND, g.check("c1", false, 5200))
+        assertEquals(HangUpGuard.Verdict.PASS, g.check("c1", true, 5400))
     }
 
     // ------------------------------------------------------------------ link policy (TetherLink's reconnect rules)

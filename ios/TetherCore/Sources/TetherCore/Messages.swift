@@ -638,7 +638,10 @@ public struct HangUpGuard: Sendable {
 
     public mutating func check(cid: String, ended: Bool, now: Date = Date()) -> Verdict {
         guard let t = hungUp[cid] else { return .pass }          // any other call, including every new one
-        if ended { hungUp[cid] = nil; return .pass }               // the end we wanted: let it close what is left
+        // The end we wanted: let it close what is left, but keep the entry. When the network is slow to confirm a hang-up,
+        // Android reverts the call to active after its 5 s wait and ends it a moment later; that revert came here as a
+        // live call "elsewhere" after the call had ended on the iPhone (2026-12-06, a VoLTE hang-up took 5.2 s).
+        if ended { return .pass }
         let age = now.timeIntervalSince(t)
         if age > 30 { hungUp[cid] = nil; return .drop }            // give up asking; never resurrect it
         if age > 2 { hungUp[cid] = now; return .dropAndResend }

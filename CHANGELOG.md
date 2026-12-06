@@ -44,6 +44,9 @@
 
 ### Calls
 
+- A call you hang up on the iPhone or in Tether Client no longer comes back as "active elsewhere" a few seconds later.
+  When the network is slow to confirm a hang-up (5.2 s on a VoLTE call in the owner's test), Android shows the call
+  as active again for a moment before it ends; the clients now ignore that and ask the Android phone to hang up again.
 - The ringback of a call you dial now starts when the other phone really rings, as on a real phone: silence after the
   tap until the network says the far end rings, then the tone. The Android phone reads that from the network (its
   helper's precise call state) and tells the iPhone and Tether Client (`alerting`); with an older Android phone app, or
