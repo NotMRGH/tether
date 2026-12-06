@@ -28,6 +28,10 @@
   mixer and installs it through Magisk (**Install fix**, then a restart), says when it is on, and removes it again
   (**Remove fix**). It overlays two vendor audio files, each the phone's own with one change; removing the module and
   rebooting restores them. With it the Mi 8 has two-way call audio. Other root tools are not offered it.
+- The call-audio module (Settings › Call audio fix) also adds the second SIM's in-call music where the phone lacks it:
+  the N100's audio configuration had none, so on SIM 2 every write of the iPhone's voice failed and the far end heard
+  nothing (on SIM 1 it did). The module adds an `incall_music_uplink2` path on the card's own second-SIM mixer and its
+  PCM device (verified on the N100: two-way call audio on both SIMs).
 
 ## 1.3.5 — 2026-12-06
 

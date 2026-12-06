@@ -163,7 +163,9 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   `afe-proxy-playback` path (the phone's own log: `unable to find path 'afe-proxy-playback afe-proxy'`), so the
   far end hears only the phone's own microphone. Only the phone's configuration can change that. On a phone rooted with
   Magisk (Shell allowed under Superuser), the Android app offers **Install fix** under Settings › Call audio fix
-  (root). It builds a module from the phone's own files and installs it: the
+  (root). Where the phone has in-call music for the first SIM only (OnePlus Nord N100: on SIM 2 its log says
+  `unable to find path 'incall_music_uplink2 afe-proxy'` and the far end hears nothing of the iPhone, while SIM 1
+  works), the module adds the second SIM's path too. It builds a module from the phone's own files and installs it: the
   AFE proxy playback gets the missing `afe-proxy-playback` mixer path, with the controls of the phone's own
   `incall_music_uplink`, and plays on the in-call music front end's PCM device (`audio_platform_info.xml`), so the
   injected voice goes into the call as in-call music. Reboot the phone, call again and check the link log says

@@ -99,4 +99,62 @@ class IncallMusicModuleTest {
         assertEquals("inactive", st(installed = true, disable = true, missing = true))
         assertEquals("removing", st(installed = true, remove = true, missing = false))
     }
+
+    // The OnePlus Nord N100 (bengal, Android 11): in-call music for SIM 1 only, on MultiMedia9 (pcm 23).
+    private val n100Mixer = """
+        <mixer>
+            <ctl name="Incall_Music Audio Mixer MultiMedia9" value="0" />
+            <path name="incall_music_uplink">
+                <ctl name="Incall_Music Audio Mixer MultiMedia9" value="1" />
+            </path>
+            <path name="incall_music_uplink afe-proxy">
+                <path name="incall_music_uplink" />
+            </path>
+        </mixer>
+    """.trimIndent()
+    private val n100Platform = """
+        <audio_platform_info>
+            <pcm_ids>
+                <usecase name="USECASE_INCALL_MUSIC_UPLINK" type="out" id="23" />
+                <usecase name="USECASE_INCALL_REC_DOWNLINK" type="in" id="23" />
+            </pcm_ids>
+        </audio_platform_info>
+    """.trimIndent()
+    private val n100Pcm = "00-05: AFE-PROXY RX msm-stub-rx-5 :  : playback 1\n00-23: MultiMedia9 (*) :  : playback 1 : capture 1\n"
+
+    @Test fun onTheN100TheSecondSimGetsItsInCallMusicToo() {
+        val b = IncallMusicModule.build(mapOf("vendor/etc/mixer_paths_qrd.xml" to n100Mixer),
+            mapOf("vendor/etc/audio_platform_info_qrd.xml" to n100Platform), n100Pcm,
+            card = setOf("Incall_Music Audio Mixer MultiMedia9", "Incall_Music_2 Audio Mixer MultiMedia9"))
+        val mx = b.files.getValue("vendor/etc/mixer_paths_qrd.xml")
+        assertTrue(mx, mx.contains("<path name=\"incall_music_uplink2\">\n        <ctl name=\"Incall_Music_2 Audio Mixer MultiMedia9\" value=\"1\" />"))
+        assertTrue("the path SIM 2's writes failed on", mx.contains("<path name=\"incall_music_uplink2 afe-proxy\">"))
+        assertTrue("the AFE proxy feeds both SIMs", Regex("""<path name="afe-proxy-playback">\s*<ctl name="Incall_Music Audio Mixer MultiMedia9" value="1" />\s*<ctl name="Incall_Music_2 Audio Mixer MultiMedia9" value="1" />""").containsMatchIn(mx))
+        val pf = b.files.getValue("vendor/etc/audio_platform_info_qrd.xml")
+        assertTrue(pf, pf.contains("<usecase name=\"USECASE_INCALL_MUSIC_UPLINK2\" type=\"out\" id=\"23\"/>"))
+        assertTrue(pf.contains("<usecase name=\"USECASE_AUDIO_PLAYBACK_AFE_PROXY\" type=\"out\" id=\"23\"/>"))
+    }
+
+    @Test fun theSecondSimIsLeftAloneWhereTheCardLacksItsMixerOrThePathExists() {
+        val noCard = IncallMusicModule.build(mapOf("vendor/etc/mixer_paths_qrd.xml" to n100Mixer),
+            mapOf("vendor/etc/audio_platform_info_qrd.xml" to n100Platform), n100Pcm)
+        assertFalse(noCard.files.values.any { it.contains("incall_music_uplink2") || it.contains("USECASE_INCALL_MUSIC_UPLINK2") })
+        // The Mi 8 has both paths: nothing new for SIM 2.
+        val mi8 = IncallMusicModule.build(m, p, pcm, card = setOf("Incall_Music_2 Audio Mixer MultiMedia2"))
+        assertFalse(mi8.files.values.any { it.contains("in-call music for the second SIM") || it.contains("USECASE_INCALL_MUSIC_UPLINK2") })
+    }
+
+    @Test fun theCardsControlNamesComeFromTinymixsListing() {
+        // tinymix's listing as on the N100: a header, then ctl, type, num, the name padded with spaces, the value.
+        val listing = "Mixer name: 'bengal-qrd-snd-card'\nNumber of controls: 3\nctl\ttype\tnum\tname                                     value\n" +
+            "0\tINT\t3\tVoice Rx Device Mute                     -1 -1 -1\n" +
+            "1\tBOOL\t1\tIncall_Music_2 Audio Mixer MultiMedia9   Off\n" +
+            "2\tENUM\t1\tTX DEC0 MUX                              MSM_DMIC\n"
+        val names = IncallMusicModule.controlNames(listing)
+        assertTrue("Incall_Music_2 Audio Mixer MultiMedia9" in names)
+        assertTrue("Voice Rx Device Mute" in names)
+        assertTrue("TX DEC0 MUX" in names)
+        assertFalse("values are not part of the name", names.any { it.endsWith("Off") || it.contains("-1") })
+        assertTrue("no listing, no names", IncallMusicModule.controlNames("").isEmpty())
+    }
 }

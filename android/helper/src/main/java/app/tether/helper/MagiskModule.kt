@@ -49,7 +49,8 @@ object MagiskModule {
 
     private fun built(): IncallMusicModule.Built {
         val pcm = Root.run("cat /proc/asound/pcm") ?: throw IncallMusicModule.NotFor("cannot read /proc/asound/pcm")
-        return IncallMusicModule.build(vendorFiles("mixer_paths"), vendorFiles("audio_platform_info"), pcm)
+        val card = Root.run("tinymix", 10)?.let { IncallMusicModule.controlNames(it) }.orEmpty()
+        return IncallMusicModule.build(vendorFiles("mixer_paths"), vendorFiles("audio_platform_info"), pcm, card)
     }
 
     /** `/vendor/etc/<prefix>*.xml` by path without the leading slash (`vendor/etc/mixer_paths_tavil.xml`). */
