@@ -257,7 +257,7 @@
     <string name="ui_uplink_method">روش ارسال صدا</string>
     <string name="ui_uplink_auto">خودکار</string>
     <string name="ui_uplink_auto_preferred">خودکار (اول %1$s)</string>
-    <string name="ui_uplink_method_help">تتر برای فرستادن صدای دستگاه متصل به تماس بعدی، اول این روش را امتحان می‌کند. اگر کار نکند، می‌تواند روش دیگری را امتحان کند.</string>
+    <string name="ui_uplink_method_help">تتر برای فرستادن صدای دستگاه متصل به تماس بعدی، اول این روش را امتحان می‌کند. اگر کار نکند، روش‌های دیگر را امتحان می‌کند.</string>
     <string name="ui_mic_out">بیرون از تماس</string>
     <string name="ui_mic_out_choice">بیرون از تماس (پیشنهادی)</string>
     <string name="ui_mic_out_sub">طرف مقابل فقط صدای آیفون را می‌شنود.</string>

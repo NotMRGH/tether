@@ -10,14 +10,18 @@
 
 ### Android phone
 
-- Android phone Settings can choose which uplink method to try first in bridged calls (#37).
+- **Settings › Uplink method** chooses which way into the call (`intercept`, `telephony_tx`, `policy_mix`) a bridged
+  call tries first; the others are still tried after it. **Automatic**, the default, works as before (the last
+  self-test's choice first), and a self-test no longer replaces a manual choice (#80, #37, thanks @NotMRGH).
 
 ### Call audio
 
 - On Samsung phones with call forwarding enabled in Tether, the self-test and Android phone's link log report when
-  neither forwarding switch answers (#64). The clients display the result reported by the Android phone.
+  neither forwarding switch answers (#83, #64, thanks @ashkanRmk). The clients display the result reported by the
+  Android phone.
 - Give a newly started Telephony Tx track a brief chance to reach the call if Android initially reports another
-  device (#37). The SIM phone checks the route for both clients.
+  device, still inside the same 500 ms route check (#84, #37, thanks @ashkanRmk). The SIM phone checks the route for
+  both clients.
 
 ## 1.3.4 — 2026-12-05
 

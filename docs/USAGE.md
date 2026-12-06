@@ -29,8 +29,8 @@ what you do on the Android phone shows up on the iPhone, and the other way round
 - **Audio** is Opus at 16 kHz in both directions. The Link log lists, after each call, frames sent and received,
   gaps concealed and the link's round-trip time.
 - **Uplink method** in the Android phone app's **Settings** chooses the first route Tether tries for the client's
-  voice in the next bridged call. The helper can fall back to another route. Choose **Automatic** to reset the
-  preferred route and let Tether choose again.
+  voice in the next bridged call; the other routes are still tried when it fails. **Automatic** (the default) puts
+  the route the last call-audio self-test chose first, or keeps Tether's own order.
 
 ## Calling numbers from other apps
 

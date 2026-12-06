@@ -100,13 +100,14 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   Once the call has its audio, Tether tries every way in: the interception API (`intercept`), the in-call music route
   (`telephony_tx`, also as a low-latency track) and, when neither opens, an audio-policy route (`policy_mix`), each
   checked for where Android sends it; a route the phone does not report is used only when no other one reaches the
-  call. If Android first reports another output for `telephony_tx`, the helper checks briefly for a transition to
-  the call. For the Honor 200 report (#37), please include how the helper was started and the `call audio path:` line.
-  The `call audio path:` line lists what was tried and why the one in use was kept; the iPhone's copy of the call figures
+  call. A `telephony_tx` track that Android first reports on another output gets up to 120 ms (within the same
+  half-second wait) to move to the call; a track still elsewhere then is refused. The `call audio path:` line lists what was tried and why the one in use was kept; the iPhone's copy of the call figures
   ends with `inject <method> (…)` or `inject NONE (…)`. A track the phone stops taking during the call is replaced by
   the next method (`injection switched during the call`). To try a specific route first, choose it under
-  **Settings › Uplink method** on the Android phone and make a new call. A self-test can update Tether's automatic
-  recommendation. Your manual choice stays in effect until you change it.
+  **Settings › Uplink method** on the Android phone and make a new call; when it does not open or does not reach the
+  call, the other methods are still tried after it. **Automatic** (the default) works as before: the method the last
+  self-test chose goes first (shown as `Automatic (… first)`). A self-test does not change a manual choice. With
+  **Samsung call forwarding** on and remembered as working on this phone, that mode still goes first.
 - **A Samsung phone without any of those ways in** (issue #34). Turn on **Settings › Samsung call forwarding (last
   resort)** on the Android phone (off by default, Samsung phones only). Then, when none of them opens, Tether
   switches on Samsung's own call-forwarding mode, where the phone answers for it: the phone's microphone and earpiece

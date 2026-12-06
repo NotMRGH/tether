@@ -245,6 +245,10 @@
     <string name="ui_not_charging">Şarj olmuyor</string>
     <string name="ui_keep_charging">Bu telefonu şarjda ve iPhone\'unuzun yakınında tutun.</string>
     <string name="ui_mic_title">Aramalarda bu telefonun mikrofonu</string>
+    <string name="ui_uplink_method">Ses gönderme yöntemi</string>
+    <string name="ui_uplink_auto">Otomatik</string>
+    <string name="ui_uplink_auto_preferred">Otomatik (önce %1$s)</string>
+    <string name="ui_uplink_method_help">Tether, bağlı cihazın sesini bir sonraki aramaya gönderirken önce bu yolu dener. Bu yol çalışmazsa diğerlerini dener.</string>
     <string name="ui_mic_out">Aramanın dışında</string>
     <string name="ui_mic_out_choice">Aramanın dışında (önerilen)</string>
     <string name="ui_mic_out_sub">Karşı taraf yalnızca iPhone\'u duyar.</string>

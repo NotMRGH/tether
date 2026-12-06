@@ -266,10 +266,11 @@ class DebugReceiver : BroadcastReceiver() {
             app.prefs.edit().apply { if (v == null) remove("inject_ms") else putInt("inject_ms", v.coerceIn(20, 200)) }.apply()
             "inject_ms=${app.prefs.getInt("inject_ms", 40)}"
         }
-        // inject auto|intercept|telephony_tx|policy_mix: the preferred uplink method for the next call.
+        // inject auto|intercept|telephony_tx|policy_mix: the preferred uplink method for the next call (as Settings ›
+        // Uplink method); auto also forgets the self-test's choice, as it always did.
         "inject" -> {
             val preference = app.hub.uplinkPreference
-            UplinkPreference.Method.fromWire(intent.getStringExtra("m"))?.let(preference::select)
+            UplinkPreference.Method.fromWire(intent.getStringExtra("m"))?.let { if (it == UplinkPreference.Method.AUTO) preference.reset() else preference.select(it) }
             "inject=${preference.preferred.wire}"
         }
         // mic_mute on|off|state: "mute this phone's mic during bridged calls" (on/off also forget the remembered check result).

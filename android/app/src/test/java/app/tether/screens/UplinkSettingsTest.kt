@@ -35,18 +35,36 @@ class UplinkSettingsTest {
         assertEquals(Method.TELEPHONY_TX, saved.preferred)
     }
 
-    @Test fun automaticRestoresTheDefaultOrderAndCanLearnAgain() {
+    @Test fun automaticWorksAsBeforeWithTheSelfTestsChoiceFirst() {
         preference.select(Method.TELEPHONY_TX)
         preference.rememberSelfTest("policy_mix")
         val settings = PhoneFixture.open(SettingsActivity::class.java).get()
-        val automatic = settings.getString(R.string.ui_uplink_auto)
-        Screens.tap(settings, automatic)
+        Screens.tap(settings, settings.getString(R.string.ui_uplink_auto))
 
+        // Back on Automatic, the self-test's choice goes first again, exactly as the stored "inject" did before.
         assertEquals(Method.AUTO, preference.selection)
-        assertEquals(Method.AUTO, preference.preferred)
-        assertTrue(isChecked(settings, automatic))
+        assertEquals(Method.POLICY_MIX, preference.preferred)
+        assertTrue(isChecked(settings, settings.getString(R.string.ui_uplink_auto_preferred, "policy_mix")))
         preference.rememberSelfTest("intercept")
         assertEquals(Method.INTERCEPT, preference.preferred)
+        // Tapping Automatic again (the screen still shows the earlier label) forgets nothing.
+        Screens.tap(settings, settings.getString(R.string.ui_uplink_auto_preferred, "policy_mix"))
+        assertTrue(isChecked(settings, settings.getString(R.string.ui_uplink_auto_preferred, "intercept")))
+        assertEquals(Method.INTERCEPT, preference.preferred)
+    }
+
+    @Test fun withNothingStoredAutomaticLeavesTheOrderToTheHelper() {
+        assertEquals(Method.AUTO, preference.selection)
+        assertEquals("auto", preference.preferred.wire)
+        preference.rememberSelfTest("")
+        preference.rememberSelfTest("auto")
+        preference.rememberSelfTest("callfwd")
+        assertEquals(Method.AUTO, preference.preferred)
+        preference.select(Method.INTERCEPT)
+        preference.rememberSelfTest("telephony_tx")
+        preference.reset()
+        assertEquals(Method.AUTO, preference.selection)
+        assertEquals(Method.AUTO, preference.preferred)
     }
 
     @Test @Config(qualifiers = "fa") fun persianChoicesAreLocalizedAndRightToLeft() {
