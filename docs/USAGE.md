@@ -17,7 +17,9 @@ what you do on the Android phone shows up on the iPhone, and the other way round
   SIM the call used. Everywhere else (Contacts, Favourites, Messages, links, Shortcuts, Siri) **Link › Calls › SIM for
   calls** decides: *Phone's default* (the default: the SIM chosen in your conversation with that number, else the
   Android phone's own default for calls), always one SIM (the Keypad also starts on it), or *Ask every time* (a list of
-  the SIMs by name before the call). A SIM taken out of the phone falls back to the phone's default. While the call connects you hear a ringback tone from the iPhone. When the number is busy or the network
+  the SIMs by name before the call). A SIM taken out of the phone falls back to the phone's default. While the call connects it is silent, as on a real phone, until the other phone rings; then you hear the ringback
+  tone from the iPhone until the other side answers (with an Android phone app up to 1.3.4, or where the network's
+  progress cannot be read, the tone starts 3 seconds after you dial). When the number is busy or the network
   fails the call, the iPhone plays the busy or failure tone for 3 seconds and shows **Busy** or **Call failed** (with an
   Android phone app newer than 1.2.6); hang up to stop it at once.
 - **Call waiting**: a second call rings as usual; answering it holds the first.

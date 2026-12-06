@@ -73,6 +73,8 @@ class HelperBridge(private val ctx: Context) {
     @Volatile var onCallFwd: ((JSONObject) -> Unit)? = null
     /** A diagnostics snapshot the helper took by itself (INFO `{autodiag, trigger, testLine}`: a dead path, a call's end). */
     @Volatile var onDiag: ((JSONObject) -> Unit)? = null
+    /** A SIM's foreground call changed its precise state (INFO `{precise: {sub, fg, bg, ringing}}`: dialing, alerting, …). */
+    @Volatile var onPrecise: ((JSONObject) -> Unit)? = null
     /**
      * Id of the last START sent; its start INFO echoes it. [lastInfo] is cleared with every START, so until this call's
      * paths are open (the helper waits for the call's audio mode) nothing of the previous call is taken for this one's.
@@ -137,6 +139,8 @@ class HelperBridge(private val ctx: Context) {
                         if (o.has("autodiag")) {
                             Log.i(TAG, "helper diagnostics snapshot: ${o.optString("trigger")}")
                             onDiag?.invoke(o)
+                        } else if (o.has("precise")) {
+                            o.optJSONObject("precise")?.let { pc -> Log.i(TAG, "helper precise call state: $pc"); onPrecise?.invoke(pc) }
                         } else if (pend != null && o.has(pend.first)) {
                             pending = null
                             pend.second.complete(o.getJSONObject(pend.first))

@@ -94,8 +94,8 @@ extension OpusCoder {
 
 /// Two-way call audio. The engine starts when CallKit activates the audio session:
 /// mic → voice processing (echo cancellation) → sink node → codec → link, and
-/// link → codec → playout buffer → source node → speaker. Until the far end is heard on an
-/// outgoing call, a local ringback tone plays.
+/// link → codec → playout buffer → source node → speaker. On an outgoing call a local ringback tone plays once the
+/// Android phone says the far end rings, until the far end is heard (RingbackGate).
 final class CallAudio: @unchecked Sendable {
     static let supportedCodecs: [String] = OpusCoder() != nil ? ["opus", "pcmu"] : ["pcmu"]
     private static weak var current: CallAudio?
@@ -131,13 +131,16 @@ final class CallAudio: @unchecked Sendable {
     private let flagsLock = UnfairLock()
     private func flags<T>(_ body: () -> T) -> T { flagsLock.withLock(body) }
     private var _muted = false
-    private var _ringback = false
+    /// When the local ringback plays (TetherCore's RingbackGate: from `alerting`, or the fallback; never again for a
+    /// call once its far end was heard).
+    private var ringGate = RingbackGate()
     /// The busy / failure tone of a call that just ended (CallEndTone), played instead of the far end's audio.
     private var _endTone: CallEndTone?
     private var endToneGen: CallEndToneGenerator?
     private var ringPhase = 0.0
     private var ringClock = 0
-    private var heardRemote = false
+    /// Render thread only: the ringback sounded in the last buffer (a new start begins with the tone, not a pause).
+    private var ringSounding = false
 
     // Measurements (logged at stop, shown in the Link tab).
     private(set) var stats = Stats()
@@ -182,11 +185,24 @@ final class CallAudio: @unchecked Sendable {
         set { flags { _muted = newValue } }
     }
 
-    /// Local ringback while an outgoing call is dialing; cleared when the call connects or real audio arrives.
-    var ringback: Bool {
-        get { flags { _ringback } }
-        set { flags { _ringback = newValue; if newValue { heardRemote = false } } }
+    /// An outgoing call is followed for its ringback (it plays now, or will once the far end rings or the fallback
+    /// starts); false once the call connected, its far end was heard, or it ended.
+    var ringback: Bool { flags { ringGate.armed } }
+    /// The ringback state, for the call controller's log and the tests.
+    var ringbackGate: RingbackGate { flags { ringGate } }
+
+    /// Seconds on the clock the ringback gate runs on (monotonic; cheap enough for the render thread).
+    static func ringClockNow() -> Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
+
+    /// A call was placed on this iPhone (before the Android phone reports it).
+    func ringbackDialed() { let now = Self.ringClockNow(); flags { ringGate.dialed(now: now) } }
+    /// Every call update the call controller shows.
+    func ringbackUpdate(_ c: CallInfo) {
+        let now = Self.ringClockNow()
+        flags { ringGate.update(cid: c.cid, state: c.state, outgoing: !c.isIncoming, alerting: c.alerting, now: now) }
     }
+    /// The call ended or was hung up here: no ringback.
+    func ringbackStop() { flags { ringGate.stop() } }
     /// The microphone goes to the Android phone only while a call is connected (CallUplink; audio queue). Before, the
     /// captured audio is dropped: dialing for 30 s used to send 1500 frames nobody heard.
     private var uplinkOpen = false
@@ -229,11 +245,11 @@ final class CallAudio: @unchecked Sendable {
     /// nil stops it at once.
     var endTone: CallEndTone? {
         get { flags { _endTone } }
-        set { flags { _endTone = newValue; endToneGen = nil; if newValue != nil { _ringback = false } } }
+        set { flags { _endTone = newValue; endToneGen = nil; if newValue != nil { ringGate.stop() } } }
     }
 
-    /// Our ringback should sound now (dialing, and nothing audible from the far end yet).
-    var ringbackAudible: Bool { flags { _ringback && !heardRemote } }
+    /// Our ringback should sound now (the far end rings, or the fallback, and nothing audible from the far end yet).
+    var ringbackAudible: Bool { let now = Self.ringClockNow(); return flags { ringGate.plays(now: now) } }
 
     static func configureSession() {
         let s = AVAudioSession.sharedInstance()
@@ -301,7 +317,7 @@ final class CallAudio: @unchecked Sendable {
 
     @MainActor func stop() {
         q.async {
-            self.unobserveSessionRoute(); self.stopLocked(); self.coder = nil; self.remote = nil; self.ringback = false; self.muted = false; self.seq = 0
+            self.unobserveSessionRoute(); self.stopLocked(); self.coder = nil; self.remote = nil; self.ringbackStop(); self.muted = false; self.seq = 0
             self.endTone = nil
             self.uplinkOpen = false; self.heldBack = 0; self.phoneTakesUplink = true
             self.micSamples = 0; self.micHeard = false; self.micSilentReported = false
@@ -345,9 +361,13 @@ final class CallAudio: @unchecked Sendable {
             let n = Int(frameCount)
             buffer.pull(into: out, count: n)
             // While dialing, the downlink is often silence (on VoLTE the ringback is played by the phone itself,
-            // not sent): play our own ringback until real audio (network ringback, the answer) is heard.
+            // not sent): once the far end rings, play our own ringback until real audio (network ringback, the answer)
+            // is heard.
             if let self {
-                if self.ringbackAudible { self.fillRingback(out, count: n, rate: rate) }
+                let ring = self.ringbackAudible
+                if ring && !self.ringSounding { self.ringClock = 0 }   // starts with the tone, as the network's does
+                self.ringSounding = ring
+                if ring { self.fillRingback(out, count: n, rate: rate) }
                 self.fillEndTone(out, count: n, rate: rate)
             }
             return noErr
@@ -586,11 +606,12 @@ final class CallAudio: @unchecked Sendable {
         if Self.echoTest, let back = coder.encode(pcm) {
             link.sendAudio(AudioFrame(codec: coder.id, seq: f.seq, payload: back))
         }
-        if ringbackAudible {
-            // Network ringback or the answer is audible: stop the local tone.
+        if flags({ ringGate.armed }) {
+            // Network ringback, an announcement or the answer is audible: no local tone for this call any more (also
+            // before the far end rings: the network then plays its own).
             let energy = pcm.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(max(1, pcm.count))
             if energy.squareRoot() > 300 {
-                flags { heardRemote = true; _ringback = false }
+                flags { ringGate.farEndHeard() }
                 NSLog("[audio] far end audible: local ringback off")
             }
         }

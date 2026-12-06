@@ -46,6 +46,24 @@
       "hold": false,
       "tone": "congestion"
     },
+    "dialing": {
+      "cid": "c6",
+      "num": "+10000000009",
+      "state": "dialing",
+      "dir": "out",
+      "hold": true,
+      "sub": 2,
+      "alerting": false
+    },
+    "alerting": {
+      "cid": "c6",
+      "num": "+10000000009",
+      "state": "dialing",
+      "dir": "out",
+      "hold": true,
+      "sub": 2,
+      "alerting": true
+    },
     "unknown": {
       "cid": "c2",
       "num": "+10000000008",

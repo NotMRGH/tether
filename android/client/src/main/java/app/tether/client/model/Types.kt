@@ -37,7 +37,13 @@ val Sms.incoming get() = box == 1
 data class Call(val cid: String, val num: String, val name: String?, val state: String, val dir: String, val sub: Int?,
                 val since: Long?, val cause: String?, val hold: Boolean, val elsewhere: Boolean, val where: String?,
                 /** On an ended call: "busy", "congestion" or "ended" (the tone the Android phone's dialer would play); null from older apps. */
-                val tone: String? = null) {
+                val tone: String? = null,
+                /**
+                 * On an outgoing call that is dialing or connecting: whether the network said the far end rings (ALERTING);
+                 * false while the Android phone follows the call's progress and it does not ring yet; null when the phone
+                 * cannot tell (older apps, no precise call state there). The ringback follows it (calls/RingbackGate).
+                 */
+                val alerting: Boolean? = null) {
     val isEnded get() = state == "ended"
     val isIncoming get() = dir == "in"
 
@@ -45,12 +51,14 @@ data class Call(val cid: String, val num: String, val name: String?, val state: 
         .apply {
             name?.let { put("name", it) }; sub?.let { put("sub", it) }; since?.let { put("since", it) }
             cause?.let { put("cause", it) }; if (elsewhere) put("elsewhere", true); where?.let { put("where", it) }; tone?.let { put("tone", it) }
+            alerting?.let { put("alerting", it) }
         }
 
     companion object {
         fun of(o: JSONObject) = Call(o.optString("cid"), o.optString("num"), o.optStringOrNull("name"), o.optString("state"),
             o.optString("dir", "in"), o.optIntOrNull("sub"), o.optLongOrNull("since"), o.optStringOrNull("cause"),
-            o.optBoolean("hold"), o.optBoolean("elsewhere"), o.optStringOrNull("where"), o.optStringOrNull("tone"))
+            o.optBoolean("hold"), o.optBoolean("elsewhere"), o.optStringOrNull("where"), o.optStringOrNull("tone"),
+            if (o.opt("alerting") is Boolean) o.getBoolean("alerting") else null)
     }
 }
 

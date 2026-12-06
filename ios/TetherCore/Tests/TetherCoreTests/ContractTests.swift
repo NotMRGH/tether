@@ -144,6 +144,9 @@ final class ContractTests: XCTestCase {
         XCTAssertFalse(o.isElsewhere); XCTAssertNil(o.at); XCTAssertNil(o.sub)
         XCTAssertEqual(try body("call.state", "unknown", as: CallInfo.self), o)
         XCTAssertTrue(try body("call.state", "ended", as: CallInfo.self).isEnded)
+        XCTAssertNil(o.alerting, "older phones leave alerting out")
+        XCTAssertEqual(try body("call.state", "dialing", as: CallInfo.self).alerting, false)
+        XCTAssertEqual(try body("call.state", "alerting", as: CallInfo.self).alerting, true)
     }
 
     func testAudioAndToolsOptionalFields() throws {

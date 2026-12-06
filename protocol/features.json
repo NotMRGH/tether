@@ -511,6 +511,20 @@
       ]
     },
     {
+      "id": "ringback-on-alerting",
+      "area": "calls",
+      "tests": [
+        {"file": "ios/TetherCore/Tests/TetherCoreTests/RingbackGateTests.swift", "tests": ["RingbackGateTests"]},
+        {"file": "ios/TetherCore/Tests/TetherCoreTests/ContractTests.swift", "tests": ["testCallStateOptionalFields"]},
+        {"file": "ios/TetherTests/CallSignallingTests.swift", "tests": ["testRingbackFollowsAlerting", "testRingbackFallbackWithoutAlerting"]},
+        {"file": "android/client/src/test/java/app/tether/client/RingbackGateTest.kt", "tests": ["RingbackGateTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/CallTrackerTest.kt", "tests": ["ringbackFollowsAlertingAndNeverComesBackForTheSameCall", "ringbackFallsBackWithoutAlerting"]},
+        {"file": "android/core/src/test/java/app/tether/core/ContractTest.kt", "tests": ["alertingOnlyOnAnOutgoingCallBeforeItConnects"]},
+        {"file": "android/app/src/test/java/app/tether/telecom/CallProgressTest.kt", "tests": ["CallProgressTest"]},
+        {"file": "android/helper/src/test/java/app/tether/helper/PreciseCallsTest.kt", "tests": ["PreciseCallsTest"]}
+      ]
+    },
+    {
       "id": "updates-and-translations",
       "area": "app",
       "tests": [

@@ -3,6 +3,7 @@ package app.tether.client
 import app.tether.client.calls.CallSink
 import app.tether.client.calls.CallTracker
 import app.tether.client.calls.EndReason
+import app.tether.client.calls.RingbackGate
 import app.tether.client.link.CentralSession
 import app.tether.client.link.Pipe
 import app.tether.client.link.SessionListener
@@ -235,14 +236,24 @@ class FakePhone(val static: KeyPair = P256.generate()) {
 /** Records what the call tracker asks of Telecom. */
 class RecordingSink : CallSink {
     val events = ArrayList<String>()
-    var ringback = false
+    /** The ringback as the call audio keeps it ([RingbackGate]), on a clock the test moves ([ringClock], seconds). */
+    val ringGate = RingbackGate()
+    var ringClock = 0.0
+    /** A dial is followed for its ringback (it plays, or will once the far end rings or the fallback starts). */
+    val ringback get() = ringGate.armed
+    fun ringbackPlays(after: Double = 0.0) = ringGate.plays(ringClock + after)
     override fun reportIncoming(local: String, c: Call) { events += "incoming ${c.cid}" }
     override fun reportStarted(local: String, c: Call) { events += "started ${c.cid} ${c.state}" }
     override fun update(local: String, c: Call) {}
     override fun setActive(local: String) { events += "active" }
     override fun setHeld(local: String, on: Boolean) { events += "held $on" }
     override fun ended(local: String, reason: EndReason) { events += "ended $reason" }
-    override fun ringback(on: Boolean) { ringback = on }
+    override fun ringbackDialed() = ringGate.dialed(ringClock)
+    override fun ringbackUpdate(c: Call) = ringGate.update(c.cid, c.state, !c.isIncoming, c.alerting, ringClock)
+    override fun ringbackStop() = ringGate.stop()
+    override fun ringbackGate(): RingbackGate = ringGate.copy()
+    val logged = ArrayList<String>()
+    override fun log(line: String) { logged += line }
     val answeredCues = ArrayList<String>()
     override fun answered(local: String) { answeredCues += local }
     val uplinkChanges = ArrayList<Boolean>()

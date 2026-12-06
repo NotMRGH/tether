@@ -387,7 +387,10 @@ class TelecomBridge(private val app: ClientApp) : CallSink {
         EndReason.BUSY -> DisconnectCause.BUSY
     })
 
-    override fun ringback(on: Boolean) { app.audio.ringback = on }
+    override fun ringbackDialed() = app.audio.ringbackDialed()
+    override fun ringbackUpdate(c: Call) = app.audio.ringbackUpdate(c)
+    override fun ringbackStop() = app.audio.ringbackStop()
+    override fun ringbackGate(): RingbackGate = app.audio.ringbackGate()
     /** The connection stays (dialing or active) while the tone plays, so the call audio engine keeps running for it. */
     override fun endTone(tone: CallEndTone?) { app.audio.endTone = tone }
 

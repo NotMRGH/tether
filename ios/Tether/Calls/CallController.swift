@@ -287,6 +287,7 @@ final class CallController: NSObject {
         }
         let prev = lastState[c.cid]
         lastState[c.cid] = c.isEnded ? nil : c.state
+        noteRingback(c)
         let handle = CXHandle(type: .phoneNumber, value: c.num)
         let name = model.name(for: c.num) ?? c.name
 
@@ -380,9 +381,7 @@ final class CallController: NSObject {
         switch c.state {
         case "dialing", "connecting":
             reportOutgoingProgress(uuid)
-            if !c.isIncoming { model.audio.ringback = true }
         case "active":
-            model.audio.ringback = false
             reportOutgoingProgress(uuid)
             if AnswerCue.shouldFire(placedHere: placedHere.contains(uuid), previous: prev, state: c.state,
                                     alreadyFired: answerCueGiven.contains(uuid)) {
@@ -401,6 +400,22 @@ final class CallController: NSObject {
         updateUplink()
     }
 
+    /// Every call update reaches the ringback gate (RingbackGate: silent until the far end rings, never again for a call
+    /// once its far end was heard or it connected). A call whose audio is on another client counts as over here.
+    private func noteRingback(_ c: CallInfo) {
+        var seen = c
+        if c.isElsewhere { seen.state = "ended" }
+        let before = model.audio.ringbackGate
+        model.audio.ringbackUpdate(seen)
+        let after = model.audio.ringbackGate
+        guard after.cid == c.cid, after.armed else { return }
+        if before.cid != c.cid && after.alerting == nil {
+            LinkJournal.shared.add("call \(c.cid): no alerting from the Android phone yet: ringback \(Int(RingbackGate.fallbackSeconds)) s after the dial unless it says")
+        } else if before.alerting != after.alerting, let a = after.alerting {
+            LinkJournal.shared.add(a ? "call \(c.cid): the far end rings (alerting): ringback" : "call \(c.cid): the Android phone follows the call's progress: silent until the far end rings")
+        }
+    }
+
     /// The microphone goes out only while a call here is connected (CallUplink).
     private func updateUplink() {
         model.audio.setUplink(open: CallUplink.open(callStates: info.values.map(\.state)))
@@ -412,7 +427,7 @@ final class CallController: NSObject {
     private func playEndTone(_ tone: CallEndTone, for uuid: UUID) {
         finishEndTone(reportEnd: true)
         LinkJournal.shared.add("call ended: \(tone.rawValue) tone for \(Int(CallEndTone.seconds)) s")
-        model.audio.ringback = false
+        model.audio.ringbackStop()
         model.audio.endTone = tone
         if var s = model.callScreen, s.uuid == uuid {
             s.state = "ended"; s.endTone = tone
@@ -561,7 +576,7 @@ final class CallController: NSObject {
             reportEnded(p, .failed)
             pendingOutgoing = nil
             dialWatchdog?.cancel()
-            model.audio.ringback = false   // another call may still be live: its audio must not carry our ringback
+            model.audio.ringbackStop()   // another call may still be live: its audio must not carry our ringback
             cleanup(p, flash: false)   // screen closed (no full-screen view left for the next ring); "Call failed" says it
         }
     }
@@ -748,7 +763,7 @@ extension CallController {
         if mirrored.remove(uuid) == nil {
             pendingOutgoing = uuid
             pendingNumber = number
-            model.audio.ringback = true
+            model.audio.ringbackDialed()   // silent until the Android phone says the far end rings (or the fallback)
             model.send(MsgType.callDial, CallDial(num: number, sub: pendingSub), expectReply: true)
         }
         startPerformed.insert(uuid)
@@ -771,7 +786,9 @@ extension CallController {
             return
         }
         LinkJournal.shared.add("end from this iPhone (\(cids[uuid] ?? "no call id yet"))")
-        model.audio.ringback = false
+        // The ringback of this call or of its dial; another call's (dialing while this one was held) goes on.
+        let followed = model.audio.ringbackGate.cid
+        if followed == nil || followed == cids[uuid] { model.audio.ringbackStop() }
         if let cid = cids[uuid] {
             let ringing = lastState[cid] == "ringing"
             model.send(ringing ? MsgType.callReject : MsgType.callEnd, CallRef(cid: cid))

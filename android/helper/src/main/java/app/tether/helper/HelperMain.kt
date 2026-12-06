@@ -213,7 +213,12 @@ object HelperMain {
 
         @Volatile private var current: Socket? = null
 
+        /** A SIM's foreground call changed its precise state: to the app, whenever a connection is up (protocol §6). */
+        private fun reportPrecise(p: JSONObject) { info(JSONObject().put("precise", p)) }
+
         fun serveForever() {
+            // Never lets a throwable escape a thread: app_process ends the whole helper on an uncaught one.
+            Thread({ runCatching { PreciseCalls.ensure(::reportPrecise) } }, "precise-calls").start()
             // Reuse the address: a just-stopped helper's connections linger in TIME_WAIT on this port.
             val ss = ServerSocket().apply { reuseAddress = true; bind(java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 8) }
             ShellEnv.log("listening on 127.0.0.1:$port")
@@ -282,7 +287,12 @@ object HelperMain {
                 .put("sdk", android.os.Build.VERSION.SDK_INT).put("version", VERSION)
                 .put("apk", System.getProperty("java.class.path") ?: "")
                 // Tether's call-forwarding marker is still there (a switch stayed on): the app keeps watching for it.
-                .put("callFwdLeft", CallAudio.CallFwdMarker.read() != null).toString().toByteArray())
+                .put("callFwdLeft", CallAudio.CallFwdMarker.read() != null)
+                // The SIMs whose precise call state (the network's call progress, for the clients' ringback) is followed:
+                // the start-up registration's result, waited for briefly (the app waits about 1 s for HELLO).
+                .put("precise", PreciseCalls.status(waitMs = 500)).toString().toByteArray())
+            // Each connection checks again for SIMs added or removed since (off this thread: binder calls).
+            Thread({ runCatching { PreciseCalls.ensure(::reportPrecise) } }, "precise-calls").start()
             while (true) {
                 val (type, payload) = Frames.read(input) ?: return false
                 when (type) {

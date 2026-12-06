@@ -168,9 +168,23 @@ class ContractTest {
             val o = JSONObject(v.toString()).apply { remove("elsewhere"); remove("where") }
             val c = CallInfo(o.getString("cid"), o.getString("num"), o.optString("name").ifEmpty { null }, o.getString("state"),
                 o.getString("dir"), if (o.has("sub")) o.getInt("sub") else null, if (o.has("since")) o.getLong("since") else null,
-                o.optString("cause").ifEmpty { null }, o.getBoolean("hold"), o.optString("tone").ifEmpty { null })
+                o.optString("cause").ifEmpty { null }, o.getBoolean("hold"), o.optString("tone").ifEmpty { null },
+                if (o.has("alerting")) o.getBoolean("alerting") else null)
             assertSame("call.state/$name", o, c.json())
         }
+    }
+
+    @Test fun alertingOnlyOnAnOutgoingCallBeforeItConnects() {
+        assertFalse(variants("call.state").getValue("dialing").getBoolean("alerting"))
+        assertTrue(variants("call.state").getValue("alerting").getBoolean("alerting"))
+        assertFalse("older phones and every other call leave it out", variants("call.state").getValue("old").has("alerting"))
+        // Never on a call that is connected, ended or incoming, whatever the caller passes.
+        assertFalse(CallInfo("c1", "+10000000007", null, "active", "out", null, null, null, false, null, true).json().has("alerting"))
+        assertFalse(CallInfo("c1", "+10000000007", null, "ended", "out", null, null, null, false, null, true).json().has("alerting"))
+        assertFalse(CallInfo("c1", "+10000000007", null, "ringing", "in", null, null, null, false, null, false).json().has("alerting"))
+        assertTrue(CallInfo("c1", "+10000000007", null, "connecting", "out", null, null, null, false, null, false).json().has("alerting"))
+        // The constructor without it (1.3.4 and older) builds the body without it.
+        assertFalse(CallInfo("c1", "+10000000007", null, "dialing", "out", null, null, null, false, null).json().has("alerting"))
     }
 
     @Test fun toneOnlyWithAnEndedCall() {

@@ -44,6 +44,11 @@
 
 ### Calls
 
+- The ringback of a call you dial now starts when the other phone really rings, as on a real phone: silence after the
+  tap until the network says the far end rings, then the tone. The Android phone reads that from the network (its
+  helper's precise call state) and tells the iPhone and Tether Client (`alerting`); with an older Android phone app, or
+  where that state is not available, the tone starts 3 s after the dial. Once the other side was heard or answered,
+  the tone never comes back for that call (it could start again over the far end's audio, #64).
 - **SIM for calls** on the iPhone (Link › Calls) and in Tether Client (Link › Calls), shown with two SIMs: *Phone's
   default* (as before, and still the default), one of the SIMs by name, or *Ask every time*. Calls from Contacts,
   Favourites, Messages, links, Shortcuts and Siri follow it; the Keypad's SIM choice and Recents calling back on the

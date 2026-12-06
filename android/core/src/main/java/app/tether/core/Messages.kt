@@ -111,19 +111,30 @@ data class CallEntry(val id: Long, val num: String, val name: String?, val date:
 
 /**
  * A call as clients see it (protocol §5 `Call`). [tone]: "busy" | "congestion" | "ended", the tone Android's own phone app
- * would play for how the call ended; sent only with state "ended".
+ * would play for how the call ended; sent only with state "ended". [alerting]: on an outgoing call that is dialing or
+ * connecting, whether the network said the far end rings (precise call state ALERTING); false while the phone follows
+ * the call's progress and the far end does not ring yet, null when the phone cannot tell; sent only on such a call.
  */
 data class CallInfo(val cid: String, val num: String, val name: String?, val state: String, val dir: String,
-                    val sub: Int?, val since: Long?, val cause: String?, val hold: Boolean, val tone: String?) {
-    /** Without [tone] (the constructor of 1.2.6 and older, kept for code built against it). */
+                    val sub: Int?, val since: Long?, val cause: String?, val hold: Boolean, val tone: String?,
+                    val alerting: Boolean?) {
+    /** Without [alerting] (the constructor of 1.3.4 and older, kept for code built against it). */
+    constructor(cid: String, num: String, name: String?, state: String, dir: String, sub: Int?, since: Long?, cause: String?,
+                hold: Boolean, tone: String?) : this(cid, num, name, state, dir, sub, since, cause, hold, tone, null)
+
+    /** Without [tone] and [alerting] (the constructor of 1.2.6 and older, kept for code built against it). */
     constructor(cid: String, num: String, name: String?, state: String, dir: String, sub: Int?, since: Long?, cause: String?, hold: Boolean) :
-        this(cid, num, name, state, dir, sub, since, cause, hold, null)
+        this(cid, num, name, state, dir, sub, since, cause, hold, null, null)
+
+    /** Whether [alerting] belongs on this call: an outgoing call before it connects. */
+    val dialingOut: Boolean get() = dir == "out" && (state == "dialing" || state == "connecting")
 
     fun json(): JSONObject = JSONObject().put("cid", cid).put("num", num).put("state", state).put("dir", dir)
         .put("hold", hold).apply {
             name?.let { put("name", it) }; sub?.let { put("sub", it) }
             since?.let { put("since", it) }; cause?.let { put("cause", it) }
             if (state == "ended") tone?.let { put("tone", it) }
+            if (dialingOut) alerting?.let { put("alerting", it) }
         }
 }
 

@@ -175,6 +175,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         helper.onMic = { audio.onHelperMic(it) }
         helper.onPath = { audio.onHelperPath(it) }
         helper.onDiag = { audio.onHelperDiag(it) }
+        // The network's progress of a SIM call (precise call state): `alerting` in its state, for the clients' ringback.
+        helper.onPrecise = { CallRegistry.precise(it) }
         // Airplane mode switched on from a client before a restart: keep the fail-safe running.
         if (app.prefs.getBoolean("airplane_by_tether", false)) bg { airplaneFailSafe(true) }
         // Call events go out from the Telecom callback itself, ahead of anything queued (ring latency).
