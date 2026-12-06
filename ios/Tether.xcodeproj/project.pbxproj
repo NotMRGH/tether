@@ -24,6 +24,7 @@
 		54D0515C0A7A58779C5E47F5 /* SnapshotStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44EB8871E1AD4DF58F2C4C14 /* SnapshotStoreTests.swift */; };
 		57085CB17AE572C13A7581F0 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 8E8CD87AE84C4513E44FBE37 /* InfoPlist.strings */; };
 		57FF2B3E613740BE96639B0E /* CallControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23BD318D5A6CCF4E6B1A32F9 /* CallControllerTests.swift */; };
+		59CA95564E77122424FD3A5B /* ThreadEndTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA9C6AACFABF4EA19DBC8BFA /* ThreadEndTests.swift */; };
 		59E68ACF2F32F076A914B45E /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E080E7A804FAA834C5B422C /* Notifications.swift */; };
 		603FD7C492722E6BCC58DF92 /* TetherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59E78B07440A9F776F7720DC /* TetherApp.swift */; };
 		69CEAB8F7836904B56C3BB0E /* AppModelSendTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E35F2F4D12A4EAF7E4687F6A /* AppModelSendTests.swift */; };
@@ -154,6 +155,7 @@
 		E4EB3B6C93FA845AAA2D6E18 /* Microphone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Microphone.swift; sourceTree = "<group>"; };
 		ED513AF7B6843AB123F4342D /* ReactionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionsTests.swift; sourceTree = "<group>"; };
 		F5D29E8C8DEB93C464267273 /* RichTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichTextTests.swift; sourceTree = "<group>"; };
+		FA9C6AACFABF4EA19DBC8BFA /* ThreadEndTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreadEndTests.swift; sourceTree = "<group>"; };
 		FE2741A875314A0305E68074 /* MicrophoneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -234,6 +236,7 @@
 				6854E54209D961EA1D57080D /* RouterTests.swift */,
 				44EB8871E1AD4DF58F2C4C14 /* SnapshotStoreTests.swift */,
 				B322450F8CAE816DA2C624CA /* TestSupport.swift */,
+				FA9C6AACFABF4EA19DBC8BFA /* ThreadEndTests.swift */,
 				E502C28177DF1F09ED41D2F6 /* Fixtures */,
 			);
 			path = TetherTests;
@@ -511,6 +514,7 @@
 				BBA8E43F55388B4A3CC4527D /* RouterTests.swift in Sources */,
 				54D0515C0A7A58779C5E47F5 /* SnapshotStoreTests.swift in Sources */,
 				CDC5C5E97CB33E31B3A938AB /* TestSupport.swift in Sources */,
+				59CA95564E77122424FD3A5B /* ThreadEndTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
