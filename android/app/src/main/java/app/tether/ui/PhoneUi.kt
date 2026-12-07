@@ -2,7 +2,6 @@ package app.tether.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -34,8 +33,7 @@ internal class PhoneUi(private val context: Context) {
     }
 
     fun press(background: Drawable? = null, radius: Int = 12) = RippleDrawable(
-        ColorStateList.valueOf(0x302FD3BE), background,
-        GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(radius).toFloat() }
+        ColorStateList.valueOf(color(R.color.phone_ripple)), background, shape(R.color.phone_mask, radius)
     )
 
     fun column() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }

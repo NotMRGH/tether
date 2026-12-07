@@ -14,5 +14,7 @@
     <color name="phone_line">#273537</color>
     <color name="phone_selected">#1E3938</color>
     <color name="phone_avatar">#223637</color>
+    <color name="phone_ripple">#302FD3BE</color>
+    <color name="phone_mask">#FFFFFFFF</color>
     <bool name="light_bars">false</bool>
 </resources>
