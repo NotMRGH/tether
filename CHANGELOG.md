@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Call audio
+
+- On phones whose call capture also records what Tether puts into the call (Galaxy A05s, Snapdragon 680), the client
+  heard its own voice coming back. The Android phone now notices when the far end's audio follows the client's voice
+  at a fixed delay and turns those moments down by 20 dB; the far end talking over it still comes through. Phones
+  without that echo are not changed. The call figures say when it happened (#76).
+
 ## 1.3.5 — 2026-12-06
 
 ### Fixes

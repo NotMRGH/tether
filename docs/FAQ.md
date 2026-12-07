@@ -106,6 +106,12 @@ itself and its link log says which one it used and why. If calls dialed on the i
 silent both ways, iOS restarted its call service under Tether: with versions up to 1.2.4, swipe Tether away in the
 app switcher and open it again (1.2.5 and later recover by themselves). Full list: [TROUBLESHOOTING.md](TROUBLESHOOTING.md#the-other-side-cannot-hear-me).
 
+### I hear my own voice on the iPhone. What can I do?
+
+Update the Android app to 1.3.6 or later. On some phones (Galaxy A05s) the call capture records what Tether puts into
+the call, so your voice came back to you; the Android phone now finds that echo after a second or two of talking and
+turns it down. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md#you-hear-your-own-voice-on-the-iphone-or-the-client).
+
 ### The other side hears an echo of itself. What can I do?
 
 The Android phone's earpiece still plays the call and its microphone picks it up. Tether keeps the phone's call volume

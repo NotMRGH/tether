@@ -142,6 +142,8 @@ object HelperMain {
         @Volatile private lateinit var out: DataOutputStream
         /** The iPhone's voice on its way to the inject track (see UplinkBuffer); a new one per call. */
         @Volatile private var up = UplinkBuffer()
+        /** The client's own voice coming back in the capture (#76); a new one per inject track, made by the up thread. */
+        @Volatile private var echo: EchoGate? = null
         @Volatile private var capture: Capture? = null
         @Volatile private var inject: Inject? = null
         @Volatile private var running = false
@@ -370,6 +372,7 @@ object HelperMain {
             callActive = cfg.optBoolean("active", true)
             activeSinceMs = if (callActive) System.currentTimeMillis() else -1
             up = UplinkBuffer(frame = rate / 50, rate = rate)
+            echo = null
             running = true
             pathsOpen = false
             val gen = ++callGen
@@ -673,6 +676,8 @@ object HelperMain {
                         if (nz > 0 && CallAudio.rms(buf, n) >= UplinkCheck.SPEECH_RMS) stats.downSpeechSamples += n
                         stats.captureClock.mark(System.nanoTime(), c.capturedFrames())
                         val b = c.backlogFrames()
+                        // After the meters: they judge what the phone captured, the client gets it without its own echo.
+                        echo?.let { g -> inject?.let { g.process(buf, n, it.playedFrames()) } }
                         if (b >= 0) {
                             stats.backlog(b * 1000 / rate)
                             windowMin = minOf(windowMin, b)
@@ -715,8 +720,9 @@ object HelperMain {
                         if (s.isEmpty()) continue   // a quiet frame cut whole
                         // The track in use (switchInject may replace a dead one; none for a moment while it does).
                         val inj = inject ?: continue
-                        if (inj !== last) { if (last != null) { writes = 0; stats.injectClock.reset() }; last = inj }
+                        if (inj !== last) { if (last != null) { writes = 0; stats.injectClock.reset() }; last = inj; if (capture != null) echo = EchoGate(rate) }
                         try { inj.write(s) } catch (e: Exception) { if (inject === inj) break else continue }
+                        echo?.reference(s)
                         stats.upWrites++
                         val level = CallAudio.rms(s, s.size)
                         meter.add(level)
@@ -1131,7 +1137,8 @@ object HelperMain {
             if (running && pathsOpen) autoDiag("call-end")
             if (running) info(JSONObject().put("stats", stats.json(rate, up).put("injectUnderruns", inject?.underruns() ?: -1)
                 .put("injectBufferFrames", inject?.bufferFrames() ?: -1).put("uplink", uplinkJson()).put("mic", micJson())
-                .put("inject", inject?.name ?: JSONObject.NULL).put("injectWhy", injectWhy).apply { injectSwitched?.let { put("injectSwitched", it) } }))
+                .put("inject", inject?.name ?: JSONObject.NULL).put("injectWhy", injectWhy).apply { injectSwitched?.let { put("injectSwitched", it) } }
+                .apply { echo?.let { put("echo", it.json()) } }))
             running = false
             callGen++
             checkGen++

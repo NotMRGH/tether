@@ -58,6 +58,17 @@ object CallAudioReport {
             (stats.str("injectSwitched")?.let { "; switched $it" } ?: "")
     }
 
+    /**
+     * The client's own voice found coming back in the capture (#76) and cut, for the call's figures; empty when the
+     * helper found none (or is older).
+     */
+    fun echoSummary(stats: JSONObject): String {
+        val e = stats.optJSONObject("echo") ?: return ""
+        if (!e.optBoolean("found")) return ""
+        return "; echo of the client's voice in the capture (delay ${e.optInt("lagMs")} ms, ${e.optInt("levelDb")} dB, r ${e.optDouble("r")}): " +
+            "cut ${"%.1f".format(java.util.Locale.ROOT, e.optInt("cutMs") / 1000.0)} s"
+    }
+
     /** Whether and how the phone's own microphone is kept out of the call (a redirect mode, [mic]) or muted, and why. */
     fun micLine(u: JSONObject?, setting: Boolean, memory: LocalMutes.Memory?, mic: JSONObject? = null,
                 canMute: Boolean = true): String = when {

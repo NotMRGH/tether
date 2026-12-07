@@ -42,6 +42,14 @@ class CallAudioReportTest {
         assertEquals("an older helper says nothing", "", CallAudioReport.injectSummary(JSONObject()))
     }
 
+    @Test fun theCallFiguresSayWhenTheClientsOwnVoiceCameBack() {
+        // #76: the A05s's capture held the injected uplink; the helper cuts it and says so.
+        val found = JSONObject().put("echo", JSONObject().put("found", true).put("engaged", true).put("lagMs", 120).put("r", 0.93).put("levelDb", -3).put("cutMs", 8350))
+        assertEquals("; echo of the client's voice in the capture (delay 120 ms, -3 dB, r 0.93): cut 8.4 s", CallAudioReport.echoSummary(found))
+        assertEquals("no echo: nothing", "", CallAudioReport.echoSummary(JSONObject().put("echo", JSONObject().put("found", false))))
+        assertEquals("an older helper says nothing", "", CallAudioReport.echoSummary(JSONObject()))
+    }
+
     @Test fun thePathLineSaysWhyAndTheEarpieceVolume() {
         val info = JSONObject().put("capture", "intercept").put("inject", "telephony_tx").put("routed", "18:SM-A736B").put("routedToCall", true)
             .put("errors", JSONArray()).put("uplink", uplink("off", false)).put("earpiece", "voice stream muted")

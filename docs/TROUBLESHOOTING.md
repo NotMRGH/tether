@@ -174,6 +174,17 @@ With **On** the Android phone's own microphone stays in the call: the other side
 phone in the room hears you too), the bag's noise, and their own voice from the iPhone's speaker. **Off during
 calls** avoids that where the phone allows it.
 
+### You hear your own voice on the iPhone or the client
+
+On some phones the call capture also records what Tether puts into the call (seen on a Galaxy A05s, Snapdragon 680,
+with `capture intercept` and injection via `telephony_tx`), so your voice comes straight back to you about a tenth of
+a second later, even with the Android phone's microphone muted and the phone far away. Since 1.3.6 the Android phone
+notices when what it captures follows your voice at a fixed delay and turns those moments down by 20 dB; the other
+side talking over it still comes through. The call figures (`Android phone call audio:` on the iPhone, `call audio:`
+in the Android phone's Link log) then end with `echo of the client's voice in the capture (delay … ms, … dB, r …): cut
+… s`. It needs a second or two of you talking to find the echo, so the first words of a call may still come back. If
+you still hear yourself, send both problem reports right after such a call.
+
 ### The other side hears an echo of itself
 
 The Android phone's own earpiece still plays the call and its microphone, still in the call, picks it up. Samsung
