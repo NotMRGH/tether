@@ -309,6 +309,7 @@ struct SimPicker: View {
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(Color(.tertiarySystemFill), in: Capsule())
             }
+            .accessibilityIdentifier("sim.picker")
         }
     }
 

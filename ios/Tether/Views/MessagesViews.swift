@@ -456,6 +456,9 @@ struct ThreadView: View {
             }
             .onChangeCompat(of: msgs.count) { _ in
                 if model.appActive { model.markRead(thread: thread) }
+                // A text from the other side on another SIM: the reply goes out on that one (see TextSim).
+                let preferred = model.preferredSim(for: address)
+                if preferred != sub { sub = preferred }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -942,6 +945,8 @@ struct ComposeView: View {
     @State private var to = ""
     @State private var text = ""
     @State private var sub: Int?
+    /// The SIM button was used here: the number typed afterwards no longer changes the SIM.
+    @State private var simPicked = false
     private enum Field { case to, message }
     @FocusState private var field: Field?
 
@@ -968,11 +973,13 @@ struct ComposeView: View {
                 Section {
                     TextField("Message", text: $text, axis: .vertical).lineLimit(3...8).focused($field, equals: .message)
                         .accessibilityIdentifier("compose.body")
-                    SimPicker(sub: $sub)
+                    SimPicker(sub: Binding(get: { sub }, set: { sub = $0; simPicked = true }))
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .keyboardDoneButton()
+            // The number of an existing conversation starts on that conversation's SIM, any other on Link › SIM for texts.
+            .onChangeCompat(of: to) { n in if !simPicked { sub = model.preferredSim(for: n) } }
             .navigationTitle("New message")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -980,14 +987,16 @@ struct ComposeView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Send") {
                         model.sendSms(to: to, body: text, sub: sub)
+                        // The conversation keeps the SIM this first text used, as one chosen in the conversation does.
+                        if simPicked { model.setPreferredSim(sub, for: to) }
                         done(model.thread(for: to))
                     }
                     .disabled(to.isEmpty || text.isEmpty)
                 }
             }
             .onAppear {
-                sub = model.status?.defaultSub
                 if to.isEmpty { to = initialTo }
+                sub = model.preferredSim(for: to)
                 if text.isEmpty { text = initialBody }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { field = to.isEmpty ? .to : .message }
             }

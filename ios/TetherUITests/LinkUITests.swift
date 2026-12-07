@@ -41,6 +41,15 @@ final class LinkUITests: TetherUITestCase {
         XCTAssertTrue(row.label.contains("Phone's default") || (row.value as? String) == "Phone's default", "\(row.label)")
     }
 
+    /// SIM for texts: shown with two SIMs, the phone's default until the owner picks something else.
+    func testSimForTextsSetting() {
+        launch()
+        openTab("Link")
+        let row = scrollTo(element("link.textSim"))
+        XCTAssertTrue(row.isEnabled)
+        XCTAssertTrue(row.label.contains("Phone's default") || (row.value as? String) == "Phone's default", "\(row.label)")
+    }
+
     func testShareVPNShowsTheProxySteps() {
         launch()
         openTab("Link")

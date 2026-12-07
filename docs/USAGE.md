@@ -60,7 +60,10 @@ there is no way to put Tether in the button list of the Contacts app or to make 
 
 - All conversations, with new texts arriving live. Long texts, emoji and right-to-left text are shown as in
   Messages; links, phone numbers and one-time codes are recognised (codes get a Copy button in the notification).
-- **Send** from either SIM (the conversation remembers the last one used). A text that could not be confirmed shows
+- **Send** from either SIM. With two SIMs a conversation starts on the SIM its other side last wrote to, so a reply goes
+  out on the SIM the text came in on; the SIM button picks another one, which the conversation remembers until the
+  other side writes on a different SIM. A new message starts on **Link › Messages › SIM for texts** (*Phone's default*
+  until you pick a SIM). A text that could not be confirmed shows
   *Not Delivered* and is never sent twice by itself.
   For long texts split into several SMS parts, all parts must report success before the text is confirmed sent.
 - **Read state** is shared: reading on either phone marks the conversation read on both.
