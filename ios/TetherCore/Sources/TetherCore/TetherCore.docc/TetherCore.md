@@ -83,6 +83,7 @@ The wire format is specified in `protocol/PROTOCOL.md` in the repository; the ar
 - ``JitterBuffer``
 - ``DownlinkRate``
 - ``HangUpGuard``
+- ``AnswerGuard``
 - ``CallEndTone``
 - ``CallEndToneGenerator``
 - ``RingbackGate``

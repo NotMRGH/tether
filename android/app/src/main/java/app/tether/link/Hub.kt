@@ -952,6 +952,32 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         refresh()
     }
 
+    /** Links with a call-state resend after a lost record still to come ([onRecordsLost]): one at a time per link. */
+    private val lostRecordResends = ConcurrentHashMap.newKeySet<Connection>()
+    /** How long after a lost record the call states go out the second time. */
+    @Volatile internal var lostRecordResendMs = 3_000L
+
+    /**
+     * A record from this client was dropped or never arrived (protocol §4): it may have held a call command. Its calls'
+     * states go to it again now and once more [lostRecordResendMs] later (losses in between share that one), so a
+     * client that hung up or answered sees the call unchanged and asks again (HangUpGuard, AnswerGuard). Nothing is
+     * sent while there are no calls; nothing else is re-sent.
+     */
+    override fun onRecordsLost(c: Connection) {
+        if (!lostRecordResends.add(c)) return
+        bg { resendCalls(c) }
+        work.schedule({
+            lostRecordResends.remove(c)
+            runCatching { resendCalls(c) }.onFailure { Log.e(TAG, "call resend failed", it) }
+        }, lostRecordResendMs, TimeUnit.MILLISECONDS)
+    }
+
+    private fun resendCalls(c: Connection) {
+        if (!c.isUp) return
+        for (info in CallRegistry.list()) if (info.state != "ended" && c in callTargets(info.cid))
+            c.sendUrgent(Message(T.CALL_STATE, callJson(info, c)))
+    }
+
     /** Re-sends every call's state (after call audio moved between clients). */
     private fun broadcastCalls() {
         for (info in CallRegistry.list()) for (c in callTargets(info.cid)) c.sendUrgent(Message(T.CALL_STATE, callJson(info, c)))

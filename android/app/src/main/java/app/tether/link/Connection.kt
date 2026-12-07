@@ -22,6 +22,12 @@ interface ConnectionListener {
     fun onMessage(c: Connection, m: Message)
     fun onAudio(c: Connection, payload: ByteArray)
     fun onClosed(c: Connection)
+    /**
+     * A live session on a packet transport dropped a record or found records missing (protocol §4): a request from the
+     * client in it (call.answer, call.end…) may be lost. Called on the link's reader with the connection locked: only
+     * schedule work here.
+     */
+    fun onRecordsLost(c: Connection) {}
 }
 
 /** One link to the iPhone: handshake, then sealed records in both directions. */
@@ -173,6 +179,7 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
     private fun openLenient(r: Record): Boolean = when (val o = session!!.openLenient(r)) {
         is SecureSession.Opened.Ok -> {
             damage.ok(o.skipped)
+            if (o.skipped > 0) listener.onRecordsLost(this)
             // Rate-limited as the drops are: at ~11 a minute the link log (600 lines) would hold nothing else within the hour.
             if (o.skipped > 0 && damage.logsLoss()) LinkLog.add("link ($name, ${transport.label}): ${o.skipped} record(s) " +
                 "never arrived, session kept (${damage.lost} this session)")
@@ -196,6 +203,7 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
         if (log && damage.logs()) LinkLog.add("link ($name, ${transport.label}): dropped a record ($why), session kept " +
             "(${damage.dropped} dropped, ${damage.lost} never arrived this session)")
         if (!kept) close("session: too many damaged records (${damage.dropped} dropped, last: $why)")
+        else listener.onRecordsLost(this)
     }
 
     private fun dispatch(ch: Int, payload: ByteArray) {

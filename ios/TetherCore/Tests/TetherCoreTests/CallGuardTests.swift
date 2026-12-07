@@ -38,4 +38,33 @@ final class CallGuardTests: XCTestCase {
         g.hungUp("c1"); g.reset()
         XCTAssertEqual(g.check(cid: "c1", ended: false), .pass)
     }
+
+    /// A call.answer lost on the link (protocol §4): the Android phone re-sends "ringing", and the answer goes again.
+    func testAnAnswerIsSentAgainWhileTheCallStillRings() {
+        var g = AnswerGuard()
+        let t = Date()
+        g.answered("c1", at: t)
+        XCTAssertFalse(g.shouldResend(cid: "c1", stillRinging: true, now: t.addingTimeInterval(0.5)), "the answer is on its way")
+        XCTAssertTrue(g.shouldResend(cid: "c1", stillRinging: true, now: t.addingTimeInterval(2.5)))
+        XCTAssertFalse(g.shouldResend(cid: "c1", stillRinging: true, now: t.addingTimeInterval(3)), "re-armed")
+        XCTAssertTrue(g.shouldResend(cid: "c1", stillRinging: true, now: t.addingTimeInterval(4.6)))
+        XCTAssertFalse(g.shouldResend(cid: "c1", stillRinging: false, now: t.addingTimeInterval(5)), "connected")
+        XCTAssertFalse(g.contains("c1"))
+        XCTAssertFalse(g.shouldResend(cid: "c1", stillRinging: true, now: t.addingTimeInterval(9)), "never after that")
+    }
+
+    func testAnAnswerIsNeverSentForOtherCallsOrAfterAHangUpOrAReset() {
+        var g = AnswerGuard()
+        let t = Date()
+        XCTAssertFalse(g.shouldResend(cid: "c1", stillRinging: true, now: t), "not answered here")
+        g.answered("c1", at: t)
+        XCTAssertFalse(g.shouldResend(cid: "c2", stillRinging: true, now: t.addingTimeInterval(5)))
+        g.forget("c1")   // hung up here
+        XCTAssertFalse(g.shouldResend(cid: "c1", stillRinging: true, now: t.addingTimeInterval(5)))
+        g.answered("c3", at: t); g.reset()
+        XCTAssertFalse(g.shouldResend(cid: "c3", stillRinging: true, now: t.addingTimeInterval(5)))
+        g.answered("c4", at: t)
+        XCTAssertFalse(g.shouldResend(cid: "c4", stillRinging: true, now: t.addingTimeInterval(31)), "gave up")
+        XCTAssertFalse(g.contains("c4"))
+    }
 }

@@ -326,3 +326,27 @@ class HangUpGuard {
         return Verdict.DROP
     }
 }
+
+/**
+ * A call answered here that the Android phone still reports ringing: the call.answer may have been lost (on L2CAP the
+ * Android phone drops a damaged record and re-sends its calls' states afterwards, protocol §4). Ask again once the answer
+ * is more than 2 s old, at most every 2 s, for 30 s; any other state ends it. Port of TetherCore's AnswerGuard.
+ */
+class AnswerGuard {
+    private val answeredAt = HashMap<String, Long>()
+
+    fun answered(cid: String, at: Long = System.currentTimeMillis()) { answeredAt[cid] = at }
+    fun forget(cid: String) { answeredAt.remove(cid) }
+    fun reset() = answeredAt.clear()
+    operator fun contains(cid: String) = cid in answeredAt
+
+    /** Whether to send call.answer again, for a state of [cid] ([stillRinging]: ringing here, not elsewhere, not ended). */
+    fun shouldResend(cid: String, stillRinging: Boolean, now: Long = System.currentTimeMillis()): Boolean {
+        val t = answeredAt[cid] ?: return false
+        if (!stillRinging) { answeredAt.remove(cid); return false }
+        val age = now - t
+        if (age > 30_000) { answeredAt.remove(cid); return false }   // give up asking
+        if (age > 2_000) { answeredAt[cid] = now; return true }
+        return false
+    }
+}

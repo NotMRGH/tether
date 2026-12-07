@@ -387,7 +387,9 @@
       "tests": [
         {"file": "android/core/src/test/java/app/tether/core/LenientSessionTest.kt", "tests": ["LenientSessionTest"]},
         {"file": "android/app/src/test/java/app/tether/link/LinkDamageTest.kt", "tests": ["LinkDamageTest"]},
-        {"file": "android/app/src/test/java/app/tether/hub/HubLinkDamageTest.kt", "tests": ["HubLinkDamageTest"]}
+        {"file": "android/app/src/test/java/app/tether/hub/HubLinkDamageTest.kt", "tests": ["HubLinkDamageTest"]},
+        {"file": "ios/TetherCore/Tests/TetherCoreTests/CallGuardTests.swift", "tests": ["testAnAnswerIsSentAgainWhileTheCallStillRings"]},
+        {"file": "android/client/src/test/java/app/tether/client/CallTrackerTest.kt", "tests": ["anAnswerIsSentAgainWhileThePhoneStillReportsRinging"]}
       ]
     },
     {

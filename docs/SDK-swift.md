@@ -90,6 +90,10 @@ The iPhone app and the Android client follow these rules; a client of your own s
   call, once the far end is audible or the call connects: `RingbackGate` does all of it (feed it every `call.state`,
   your dial and the far end's audio). A ringback from the tap sounds fake, and one switched on again by a repeated
   "dialing" plays over the answer.
+- **Ask again when a call does not follow your command.** On L2CAP a phone after 1.3.5 drops a damaged record instead
+  of ending the session, and then re-sends the state of every live call (protocol §4), so a lost `call.end` or
+  `call.answer` shows up as a call that still rings or stays up: `HangUpGuard` sends the end again, `AnswerGuard` the
+  answer (each 2 s after the command at the earliest, for 30 s). Repeated identical states must change nothing else.
 - **Play the end tone.** An ended `call.state` may carry `tone` (phones after 1.2.6): play "busy" and "congestion"
   locally for about 3 s and show "Busy" / "Call failed" before the call screen goes; the user ending it stops the tone
   at once. "ended" may be ignored. Without it a busy or failed number just disappears.
@@ -146,7 +150,7 @@ In Xcode: Product › Build Documentation. The wire format itself is specified i
 | Records (§2, §4) | `Record`, `RecordKind`, `RecordReader` (reassembles a byte stream), `SecureSession` (AES-256-GCM, strict counters), `SessionError`, `FramingError`, `Proto` (channels, lengths) |
 | Control messages (§5) | `Control` (encode / decode the `{t, id, re, b}` envelope), `MessageHeader`, `MsgType` (every type name), one `Codable` struct per body: `StatusBody` (with `helper.audio` / `audioUnavailable` since 1.2), `SyncBody`, `Sms`, `SmsNew`, `SmsBatch`, `SmsSend`, `Contact`, `ContactsBatch`, `CallInfo`, `CallEntry`, `CallsBatch`, `NetState`, `BlockLists`, `SyncIds`, `UssdSend` / `UssdResult` (`session` after 1.3.0) / `UssdReply`, `SmsSchedule` / `SmsUnschedule` / `SmsScheduled` (after 1.3.0), … |
 | Call audio | `AudioFrame` (channel 1 payload), `AudioStart`, `LibOpusEncoder`, `LibOpusDecoder` (with packet-loss concealment), `G711`, `PlayoutBuffer` (stall backlog kept and drained in pauses since 1.2: `maxBacklogSeconds`, `speechTrimmed`), `SampleRing`, `JitterBuffer` |
-| Call rules | `HangUpGuard` (late call states after a local hang-up), `CallEndTone` / `CallEndToneGenerator` (the busy and failure tones of `call.state` `tone`), `RingbackGate` (when the local ringback plays, from `call.state` `alerting`; after 1.3.4), `DownlinkRate` (the rate a µ-law frame carries) |
+| Call rules | `HangUpGuard` (late call states after a local hang-up), `AnswerGuard` (a call still ringing after a local answer: answer again; after 1.3.5), `CallEndTone` / `CallEndToneGenerator` (the busy and failure tones of `call.state` `tone`), `RingbackGate` (when the local ringback plays, from `call.state` `alerting`; after 1.3.4), `DownlinkRate` (the rate a µ-law frame carries) |
 | Text | `MessageText` / `ParsedMessage` (links, numbers, e-mail, one-time codes, `*bold*`), `OTPExtractor`, `PhoneNumber`, `PhoneFormat` (grouping by country), `DialLink` (`tel:` links, numbers in free text), `NumberShape`, `SearchText`, `UssdCode` |
 | Bluetooth link (Apple) | `TetherLink`, `TetherLinkDelegate`, `IdentityStore`, `TetherUUID` |
 

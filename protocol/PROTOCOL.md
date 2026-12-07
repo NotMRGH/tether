@@ -174,7 +174,12 @@ one link-layer packet, the Android phone's receiver of an established session (A
 
 The counter only ever goes up and nothing unauthenticated is used, so no record is accepted twice and none can be
 forged: what this allows is losing records, which anyone in radio range could already cause by ending the link. A lost
-control message is lost as it was when the session ended. The wire format is unchanged; senders keep counting
+control message is lost as it was when the session ended, but no new session follows to put the clients' view right:
+so after any dropped or missing record the phone sends that client the `call.state` of every live call again, at once
+and once more about 3 s later (further losses in between share the second; nothing without calls). A client that hung
+up or answered a call it still sees ringing or up asks again (`HangUpGuard`, `AnswerGuard`: 2 s after its command at
+the earliest); Android ignores an answer for a call that no longer rings. Clients must treat a repeated, unchanged
+state as no change. The wire format is unchanged; senders keep counting
 contiguously. The handshake, the GATT fallback (which has no packet boundaries the receiver can use) and the clients'
 receivers stay strict (iOS hands L2CAP data over as a byte stream without its packet boundaries). The Android apps write
 one record per packet; the iPhone writes what it has queued in pieces of up to 2048 bytes, so after a damaged record

@@ -95,6 +95,44 @@ class HubLinkDamageTest {
         assertTrue(up())
     }
 
+    /** A ringing call the clients have seen; the count of call.state messages [c] got for it so far. */
+    private fun ringing(c: FakeClient): Int {
+        Phone.hubHearsCalls()
+        Phone.ring("+10000000001")
+        c.await(T.CALL_STATE) { it.b.optString("state") == "ringing" }
+        return c.all(T.CALL_STATE).size
+    }
+
+    @Test fun callStatesGoOutAgainAfterALostRecordNowAndOnceMoreLater() {
+        app.hub.lostRecordResendMs = 1_500   // room for the damaged record below to arrive before the second resend
+        val c = FakeClient(app, packets = true).connect()
+        val before = ringing(c)
+        val p1 = c.ping(); c.ping(); val p3 = c.ping(); val p4 = c.ping()   // the second (it could be a call.answer) is lost
+        c.answered(p1)
+        c.answered(p3)
+        waitFor { (c.all(T.CALL_STATE).size == before + 1).takeIf { it } }
+        assertEquals("ringing", c.all(T.CALL_STATE).last().b.getString("state"))
+        // A damaged record within the wait shares the second resend: one more, not two.
+        c.pipe.toPeerBytes(damagedCopy(p4.first))
+        waitFor { (c.all(T.CALL_STATE).size == before + 2).takeIf { it } }
+        Thread.sleep(600)
+        assertEquals("coalesced: no third", before + 2, c.all(T.CALL_STATE).size)
+        assertTrue(up())
+    }
+
+    @Test fun noCallStateGoesOutAgainWithoutALostRecordOrWithoutACall() {
+        app.hub.lostRecordResendMs = 300
+        val c = FakeClient(app, packets = true).connect()
+        val p1 = c.ping(); c.ping(); val p3 = c.ping()
+        c.answered(p1)
+        c.answered(p3)   // a lost record, but no call: nothing to re-send
+        assertTrue(c.none(T.CALL_STATE, 600))
+        val before = ringing(c)
+        c.answered(c.ping()); c.answered(c.ping())   // nothing lost
+        Thread.sleep(600)
+        assertEquals(before, c.all(T.CALL_STATE).size)
+    }
+
     @Test fun aLinkThatKeepsDamagingRecordsStillEnds() {
         val c = FakeClient(app, packets = true).connect()
         for (i in 0..BUDGET) { if (!up()) break; c.pipe.toPeerBytes(damagedCopy(c.ping().first)) }
