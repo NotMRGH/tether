@@ -25,13 +25,25 @@ class VendorKeysTest {
         assertEquals(listOf("Set_SpeechCall_DL_Mute=0", "Set_SpeechCall_UL_Mute=0"), CallAudio.localKeys(Silence.MEDIATEK, muted = false, mic = false))
     }
 
-    @Test fun samsungQualcommQualcommAndOthersNeverGetAVendorKeyInACall() {
-        for (s in listOf(Silence.SAMSUNG_QUALCOMM, Silence.QUALCOMM, Silence.OTHER)) {
+    @Test fun qualcommAndOthersNeverGetAVendorKeyInACall() {
+        for (s in listOf(Silence.QUALCOMM, Silence.OTHER)) {
             for (muted in listOf(true, false)) for (mic in listOf(true, false))
                 assertTrue("$s muted=$muted mic=$mic", CallAudio.localKeys(s, muted, mic).isEmpty())
             assertNull("$s has no microphone key", CallAudio.micKey(s, true))
             assertNull(CallAudio.micKey(s, false))
         }
+    }
+
+    @Test fun samsungQualcommMutesOnlyTheEarpieceThroughTheQualcommHal() {
+        // A Galaxy A73 (One UI 8, 2026-12-07): the earpiece went silent in a real bridged call and came back, the far end
+        // still reached the iPhone. Never Samsung's l_voice keys there (#13), and no mic key (the mic goes through Telecom).
+        for (mic in listOf(true, false)) {
+            assertEquals(listOf("device_mute=true;direction=rx"), CallAudio.localKeys(Silence.SAMSUNG_QUALCOMM, muted = true, mic = mic))
+            assertEquals(listOf("device_mute=false;direction=rx"), CallAudio.localKeys(Silence.SAMSUNG_QUALCOMM, muted = false, mic = mic))
+        }
+        for (muted in listOf(true, false)) for (mic in listOf(true, false))
+            assertTrue(CallAudio.localKeys(Silence.SAMSUNG_QUALCOMM, muted, mic).none { it.startsWith("l_voice") })
+        assertNull(CallAudio.micKey(Silence.SAMSUNG_QUALCOMM, true)); assertNull(CallAudio.micKey(Silence.SAMSUNG_QUALCOMM, false))
     }
 
     @Test fun theMicrophoneKeyAlone() {

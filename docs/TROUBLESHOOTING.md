@@ -82,7 +82,8 @@ card in the Android app says which case you are in, and so does Link › Call au
    to 1.2.4, which uses neither there, and restart the phone once.
 4. You hear the other side on the Android phone too: Tether silences the phone's own earpiece during a bridged call
    with each vendor's controls: Samsung (tested), Qualcomm and MediaTek (from their audio sources, untested), the
-   voice-call volume on other phones (on Samsung phones with a Qualcomm chip both). The phone's own microphone is
+   voice-call volume on other phones; on Samsung phones with a Qualcomm chip since 1.3.7 the audio system's call-output
+   mute (`device_mute`, tested on a Galaxy A73) plus the lowest call volume. The phone's own microphone is
    taken out of the call automatically where the phone allows it safely (see the next section). The Link tab shows it
    under **Call audio › Android phone silent**.
 5. The Link log says what the phone did not deliver: `the downlink capture … reads only zeros` or `delivered nothing`
@@ -211,9 +212,11 @@ phones with a Qualcomm chip (Galaxy A73, A52s, One UI 8) ignore the voice-call m
 Samsung's call keys there (they once left the phone's calls silent until a restart, 1.2.4). Tether keeps the phone's
 call volume at its lowest step for the whole bridged call (the `call audio path:` line shows `voice-call volume 1 of
 1–8`; before 1.2.8 the voice-call mute these phones ignore also hid the volume from that hold, so the earpiece
-stayed at your own level). If the echo stays, choose **Muted** in the Android app (Settings › This phone's microphone in calls): with the
-in-call music route (`telephony_tx`, which these phones use) Android's microphone mute keeps your voice in the call,
-and Tether checks that during the call. Keeping the Android phone in a bag or face down also helps.
+stayed at your own level). Since 1.3.7 these phones' earpiece is silent during the call (the `call audio path:` line
+says `earpiece: Rx device mute on`) and the default setting mutes their microphone through Android (with the in-call
+music route, `telephony_tx`, which these phones use, that keeps your voice in the call, and Tether checks it during the
+call). With older versions choose **Muted** in the Android app (Settings › This phone's microphone in calls). Keeping
+the Android phone in a bag or face down also helps.
 
 What to do:
 

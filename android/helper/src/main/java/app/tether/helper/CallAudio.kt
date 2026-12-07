@@ -646,7 +646,13 @@ object CallAudio {
      *   voice-call stream muted there (1.2.8): One UI 8 ignores that mute (the A73's earpiece kept playing at the
      *   user's level, issue #13), and a muted stream reads index 0, so the Android phone app's check that holds the call
      *   volume at its lowest step during a bridged call never saw the volume go back up when the call got its audio
-     *   mode. The earpiece is quieted by that volume hold alone; the microphone stays on unless the user chose Muted.
+     *   mode. Since 1.3.7 the earpiece is silenced with the Qualcomm HAL's own Rx device mute ([rxDeviceMute]:
+     *   `device_mute=true;direction=rx`, hardware/qcom/audio voice.c voice_set_device_mute, the "Voice Rx Device Mute"
+     *   control in the A73's mixer_paths.xml), which Samsung's HAL passes through: on a friend's Galaxy A73 (One UI 8,
+     *   2026-12-07) the earpiece went silent at once in a real bridged call and came back with `false`, while the
+     *   downlink capture kept the far end (2740 frames, nothing concealed) and the injected uplink was unchanged. It mutes
+     *   the Rx device after the voice stream, where the call capture taps it. The volume hold stays as a second layer;
+     *   the microphone is muted through Telecom (LocalMutes.autoTelecom).
      * - Qualcomm: the voice-call stream is NOT muted (issue #37): in a call Android's audio policy caps every other
      *   stream by the voice-call volume (AudioPolicyManager::computeVolume, "in-call: always cap volume by voice
      *   volume"), and a muted stream sets that volume to 0 on every device, Telephony Tx included, so each injection
@@ -739,7 +745,13 @@ object CallAudio {
                     if (!muted) VendorKeys.cleared()
                     Local("mediatek dl=$v ul=$m", true)
                 }
-                Silence.SAMSUNG_QUALCOMM, Silence.QUALCOMM, Silence.OTHER -> {
+                Silence.SAMSUNG_QUALCOMM -> {
+                    // Not Samsung's call keys (#13): the Qualcomm HAL's Rx device mute, and no stream mute (see Silence).
+                    if (streamMuted || am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) muteVoiceStream(false)
+                    localKeys(mode, muted, mic).forEach { am.setParameters(it) }
+                    Local(if (muted) "earpiece: Rx device mute on, call volume held at its lowest step" else "earpiece: Rx device mute off", true)
+                }
+                Silence.QUALCOMM, Silence.OTHER -> {
                     // Never muted (see Silence: on Samsung One UI ignores it, elsewhere it silenced the injected voice
                     // too); undo a mute left by an older version or a crashed helper (nobody else mutes this stream).
                     if (streamMuted || am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) muteVoiceStream(false)
@@ -776,8 +788,8 @@ object CallAudio {
 
     /**
      * The vendor call keys [localCallAudio] writes for [silence], in order: the earpiece ([muted]) and the microphone
-     * ([mic], only with [muted]). None on Samsung's Qualcomm phones, Qualcomm and the others: see [Silence] (on a
-     * Galaxy A73 the Samsung keys left the voice PCM busy, issue #13).
+     * ([mic], only with [muted]). On Samsung's Qualcomm phones only the Qualcomm HAL's Rx device mute ([rxDeviceMute]),
+     * never Samsung's keys (on a Galaxy A73 they left the voice PCM busy, issue #13); none on Qualcomm and the others.
      */
     fun localKeys(silence: Silence, muted: Boolean, mic: Boolean): List<String> {
         val v = if (muted) "1" else "0"
@@ -785,9 +797,17 @@ object CallAudio {
         return when (silence) {
             Silence.SAMSUNG -> listOf("l_voice_rx_control_mode=$v", "l_voice_tx_control_mode=$m")
             Silence.MEDIATEK -> listOf("Set_SpeechCall_DL_Mute=$v", "Set_SpeechCall_UL_Mute=$m")
-            Silence.SAMSUNG_QUALCOMM, Silence.QUALCOMM, Silence.OTHER -> emptyList()
+            Silence.SAMSUNG_QUALCOMM -> listOf(rxDeviceMute(muted))
+            Silence.QUALCOMM, Silence.OTHER -> emptyList()
         }
     }
+
+    /**
+     * The Qualcomm audio HAL's mute of the call's Rx device (the earpiece) only: the voice stream, the call capture and
+     * the injected uplink are untouched. Used on Samsung's Qualcomm phones ([Silence]); writing it outside a call is
+     * harmless (the A73's HAL takes it and returns 0), so a starting helper always writes it back ([restoreLocalCallAudio]).
+     */
+    fun rxDeviceMute(on: Boolean): String = "device_mute=$on;direction=rx"
 
     /** The microphone key alone ([vendorMicMute]): only Samsung (Exynos) and MediaTek have one; null elsewhere. */
     fun micKey(silence: Silence, on: Boolean): String? {
@@ -908,6 +928,8 @@ object CallAudio {
             VendorKeys.cleared()
         }
         runCatching { if (am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) { streamMuted = true; muteVoiceStream(false) } }
+        // A helper that died in a bridged call would leave the earpiece muted for the phone's own calls.
+        if (silence == Silence.SAMSUNG_QUALCOMM) runCatching { am.setParameters(rxDeviceMute(false)) }
     }
 
     /**

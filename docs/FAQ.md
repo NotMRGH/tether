@@ -117,8 +117,8 @@ turns it down. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md#you-hear-your-own-voi
 ### The other side hears an echo of itself. What can I do?
 
 The Android phone's earpiece still plays the call and its microphone picks it up. Tether keeps the phone's call volume
-at its lowest step during a bridged call. On Samsung phones with a Qualcomm chip (Galaxy A73, A52s) the earpiece cannot
-be muted fully; since 1.3.7 the default setting mutes their microphone (with the in-call music route these phones use,
+at its lowest step during a bridged call. On Samsung phones with a Qualcomm chip (Galaxy A73, A52s) 1.3.7 and later
+silence the earpiece completely and the default setting mutes their microphone (with the in-call music route these phones use,
 Android's microphone mute keeps your voice in the call, checked during the call). With older versions choose **Muted**
 under Settings › "This phone's microphone in calls". See
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md#the-other-side-hears-an-echo-of-itself).

@@ -9,7 +9,12 @@
   music path (`telephony_tx`) it uses Android's microphone mute, which on these phones leaves your voice in the call; it
   checks that during the first call and turns the mute off for good if your voice does not get through. Until now only
   **Muted** did this, and Auto left the microphone on, so the far end heard the room around the phone (seen on a
-  Galaxy A73 with One UI 8). The earpiece still only goes down to its lowest call volume on these phones.
+  Galaxy A73 with One UI 8).
+- Android phone, Samsung phones with a Qualcomm chip: the phone's own earpiece is now silent during a bridged call
+  (One UI 8 ignored the voice-call mute, so it only went down to its lowest call volume and could still be heard, #13).
+  Tether mutes the earpiece at the audio system's call output (`device_mute`), which leaves the far end's voice to the
+  iPhone and your voice to the far end untouched, and switches it back on when the call ends or the helper restarts.
+  Verified on a Galaxy A73 in a real call.
 
 ## 1.3.6 — 2026-12-07
 
