@@ -153,6 +153,10 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   instead; the `call audio path:` line then says `via telephony_tx (… not via intercept: this phone's audio
   configuration has no afe-proxy-playback path …)`. The self-test cannot see this case: put the Android phone in
   another room and check that the other side still hears you.
+  Where the phone's audio policy does not route in-call music to the call either (seen on a Xiaomi Mi 8 with a custom
+  Android 13; never assumed on a Samsung), no route reaches the call: Tether opens none, the link log says
+  `inject NONE (this phone's audio configuration wires no route into the call's uplink …)`, the phone's own
+  microphone stays on so the other side still hears you through it, and the iPhone stops sending its microphone.
 - **The Android phone's microphone mute** (only with **Muted**). On several phones (MediaTek for certain, Qualcomm
   audio systems) muting the phone's microphone also mutes the injected voice. Where the phone maker has its own
   microphone switch Tether uses that; on Qualcomm phones without one (Xiaomi, Redmi, Poco, OnePlus, Samsung with a

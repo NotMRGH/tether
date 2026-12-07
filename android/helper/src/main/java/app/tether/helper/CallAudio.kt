@@ -97,12 +97,27 @@ object CallAudio {
      * No inject method reaches the call on this phone: the interception API's route is not wired ([interceptInjectDead])
      * and the audio policy does not route in-call music to Telephony Tx ([UplinkRoutes.incallMusicUnrouted]), so
      * `telephony_tx` and `policy_mix` end on the same unwired AFE proxy. Read once from the vendor's configuration.
+     * Never on a Samsung ([UplinkRoutes.unwired]).
      */
-    val uplinkUnwired: Boolean by lazy { interceptInjectDead && UplinkRoutes.incallMusicUnrouted(readAudioConfig { it.contains("audio_policy_configuration") }) }
+    val uplinkUnwired: Boolean by lazy { UplinkRoutes.unwired(silence == Silence.QUALCOMM, interceptInjectDead) { readAudioPolicies() } }
 
-    private fun readMixerPaths(): List<String> = readAudioConfig { it.startsWith("mixer_paths") }
+    private val audioConfigDirs = listOf("/vendor/etc", "/vendor/etc/audio", "/odm/etc", "/odm/etc/audio")
 
-    private fun readAudioConfig(name: (String) -> Boolean): List<String> = listOf("/vendor/etc", "/vendor/etc/audio", "/odm/etc", "/odm/etc/audio")
+    private fun readMixerPaths(): List<String> = readAudioConfig(audioConfigDirs) { it.startsWith("mixer_paths") }
+
+    /**
+     * Every audio policy configuration Android may load: besides [audioConfigDirs], the per-SKU folders
+     * (`/vendor/etc/audio/sku_<sku>`, searched first on many newer Qualcomm phones) and `/system/etc`. More files can only
+     * keep the inject methods ([UplinkRoutes.incallMusicUnrouted] is false as soon as one of them routes in-call music).
+     */
+    private fun readAudioPolicies(): List<String> {
+        val sku = listOf("/vendor/etc/audio", "/odm/etc/audio").flatMap { d ->
+            java.io.File(d).listFiles { f -> f.isDirectory && f.name.startsWith("sku_") }?.map { it.path }.orEmpty()
+        }
+        return readAudioConfig(audioConfigDirs + sku + "/system/etc") { it.contains("audio_policy_configuration") }
+    }
+
+    private fun readAudioConfig(dirs: List<String>, name: (String) -> Boolean): List<String> = dirs
         .flatMap { d -> java.io.File(d).listFiles { f -> name(f.name) && f.name.endsWith(".xml") }?.toList().orEmpty() }
         .mapNotNull { f -> runCatching { f.readText() }.getOrNull() }
 

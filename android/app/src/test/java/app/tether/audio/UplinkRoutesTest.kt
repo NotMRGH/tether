@@ -95,6 +95,18 @@ class UplinkRoutesTest {
         assertEquals("a wired interception route keeps everything", all, UplinkRoutes.injectOrder(all, interceptDead = false, incallMusicDead = true))
     }
 
+    @Test fun onlyANonSamsungQualcommWithNeitherRouteCountsAsUnwired() {
+        assertTrue(UplinkRoutes.unwired(legacyQualcomm = true, interceptDead = true) { listOf(mi8Policy) })
+        // A Samsung with a Qualcomm chip (Galaxy A05s: no afe-proxy-playback path, telephony_tx heard by the far end)
+        // keeps its methods whatever its policy says; the policy is not even read.
+        assertFalse(UplinkRoutes.unwired(legacyQualcomm = false, interceptDead = true) { error("not read on a Samsung") })
+        assertFalse("a wired interception route: the policy is not read",
+            UplinkRoutes.unwired(legacyQualcomm = true, interceptDead = false) { error("not read") })
+        assertFalse("a per-SKU policy that routes in-call music keeps the methods",
+            UplinkRoutes.unwired(legacyQualcomm = true, interceptDead = true) { listOf(mi8Policy, mi8Patched) })
+        assertFalse("nothing readable", UplinkRoutes.unwired(legacyQualcomm = true, interceptDead = true) { emptyList() })
+    }
+
     @Test fun aSavedInterceptChoiceIsIgnoredWhereItGoesNowhere() {
         // The self-test used to choose intercept here (its check reads the same proxy) and the app kept that choice.
         val live = UplinkRoutes.injectOrder(all, interceptDead = true)

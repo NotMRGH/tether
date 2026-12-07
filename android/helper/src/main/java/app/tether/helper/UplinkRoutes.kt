@@ -57,6 +57,17 @@ object UplinkRoutes {
     }
 
     /**
+     * True when no inject method reaches the call on this phone: a Qualcomm phone that is not a Samsung
+     * ([legacyQualcomm]), whose interception route is not wired ([interceptDead]: [afeProxyMissing]) and whose audio
+     * [policies] route no in-call music to Telephony Tx ([incallMusicUnrouted]; read only then). Samsung's Qualcomm
+     * phones keep their methods: their audio HAL is Samsung's own, and on a Galaxy A05s (Snapdragon 680) with no
+     * `afe-proxy-playback` path `telephony_tx` does reach the far end, so this rule, learnt on one Xiaomi with a custom
+     * ROM, is not applied to them.
+     */
+    fun unwired(legacyQualcomm: Boolean, interceptDead: Boolean, policies: () -> List<String>): Boolean =
+        legacyQualcomm && interceptDead && incallMusicUnrouted(policies())
+
+    /**
      * The inject methods to try, in order: the interception API is left out where its route is not wired, and every
      * method where in-call music is not routed either ([incallMusicUnrouted]): `telephony_tx` and `policy_mix` then
      * reach Telephony Tx only through the same unwired AFE proxy, and the far end would hear nothing of the iPhone.
