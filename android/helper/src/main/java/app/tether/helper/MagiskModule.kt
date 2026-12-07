@@ -85,6 +85,9 @@ object MagiskModule {
     /** The user tapped one of the card's buttons: `su` may be asked from now on (best effort: else the next tap again). */
     private fun markAsked() { runCatching { File(ASKED).writeText("1") } }
 
+    /** The user has tapped one of the card's root buttons: from then on other root uses ([CodecMic]) may ask `su` too. */
+    fun asked(): Boolean = runCatching { File(ASKED).exists() }.getOrDefault(false)
+
     /** `/vendor/etc/<prefix>*.xml` by path without the leading slash (`vendor/etc/mixer_paths_tavil.xml`). */
     private fun vendorFiles(prefix: String): Map<String, String> =
         File("/vendor/etc").listFiles { f -> f.name.startsWith(prefix) && f.name.endsWith(".xml") }.orEmpty()

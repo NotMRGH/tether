@@ -702,7 +702,7 @@ object CallAudio {
 
     /** Decides [codecMic] (a few seconds at most: asks `su` once, only where the codec controls exist). */
     fun probeCodecMic() {
-        CodecMic.probe(silence) { readMixerPaths() }
+        CodecMic.probe(silence, mixerPaths = { readMixerPaths() })
         ShellEnv.log("codec: mic ${if (CodecMic.ready) "ready" else "off"}, earpiece ${if (CodecMic.earpieceReady) "ready" else "off"} (${CodecMic.note})")
     }
 

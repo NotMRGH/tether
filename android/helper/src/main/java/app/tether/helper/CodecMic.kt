@@ -15,7 +15,8 @@ import java.util.concurrent.TimeUnit
  *
  * The mixer controls need root (the shell user cannot open /dev/snd): one root shell ([script]) holds them at `ZERO`
  * while a flag file exists (the HAL sets them again whenever it re-applies the mic path, e.g. a switch to the speaker),
- * then puts back the last value the HAL had set. Used only where `su` answers as root without asking.
+ * then puts back the last value the HAL had set. Used only where `su` answers as root without asking, and only once the
+ * user has tapped a root button in Settings › Call audio fix (root) ([MagiskModule.asked]): never a Magisk prompt unasked.
  */
 object CodecMic {
     /** A codec's microphone source mux: `DMIC MUX7`, `AMIC MUX8`, `TX DMIC MUX0`, `TX SMIC MUX1`. */
@@ -132,12 +133,15 @@ object CodecMic {
      * mixer configuration, tinymix, and `su` answering as root within a few seconds (Magisk: Shell allowed; a phone
      * without `su` is never asked).
      */
-    fun probe(silence: CallAudio.Silence, mixerPaths: () -> List<String>) {
+    fun probe(silence: CallAudio.Silence, mixerPaths: () -> List<String>, rootAsked: () -> Boolean = { MagiskModule.asked() }) {
         ready = false; earpieceReady = false
         if (silence != CallAudio.Silence.QUALCOMM) { note = "not a Qualcomm phone without a vendor mic key"; return }
         val xml = mixerPaths()
         val mics = controls(xml); val ears = earpieceControls(xml)
         if (mics.isEmpty() && ears.isEmpty()) { note = "no microphone or earpiece mux in the mixer configuration"; return }
+        // `su` only after the user tapped a root button in Settings › Call audio fix (root) (MagiskModule): a helper start
+        // must never bring up Magisk's root prompt by itself.
+        if (!rootAsked()) { note = "root not asked for: no root button tapped in Settings › Call audio fix (root)"; return }
         if (listOf("/system/bin/tinymix", "/vendor/bin/tinymix").none { File(it).exists() }) { note = "no tinymix"; return }
         if (!Root.ok()) { note = "no root for the shell"; return }
         mic.ctls = mics; ear.ctls = ears

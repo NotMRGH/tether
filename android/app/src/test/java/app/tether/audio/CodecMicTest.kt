@@ -1,7 +1,9 @@
 package app.tether.audio
 
+import app.tether.helper.CallAudio
 import app.tether.helper.CodecMic
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -92,5 +94,13 @@ class CodecMicTest {
     @Test fun theEarpieceNoteTakesTheMicMuteToo() {
         assertEquals("codec earpiece=off mic=1 (root)", app.tether.helper.CallAudio.mergeLocal("codec earpiece=off mic=0 (root)", "codec mic=1"))
         assertEquals("codec earpiece=off mic=0 (root)", app.tether.helper.CallAudio.mergeLocal("codec earpiece=off mic=1 (root)", "codec mic=0"))
+    }
+
+    @Test fun rootIsNeverAskedBeforeTheUserTappedARootButton() {
+        // #96's rule: a helper start must never bring up Magisk's prompt by itself.
+        val xml = """<mixer><path name="handset-mic"><ctl name="DMIC MUX7" value="DMIC2" /></path></mixer>"""
+        CodecMic.probe(CallAudio.Silence.QUALCOMM, { listOf(xml) }, rootAsked = { false })
+        assertFalse(CodecMic.ready); assertFalse(CodecMic.earpieceReady)
+        assertTrue(CodecMic.note, CodecMic.note.startsWith("root not asked for"))
     }
 }
