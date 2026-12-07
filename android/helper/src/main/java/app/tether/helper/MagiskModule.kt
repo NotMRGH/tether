@@ -13,10 +13,32 @@ import java.io.File
  * for: `why`), `available`, `pending` (installed, active after a reboot), `active` (on, and the phone's files show it),
  * `inactive` (installed but its files do not show: disabled in Magisk, or not mounted), `removing` (removed at the next
  * reboot).
+ *
+ * `su` is never run until the user taps Install, Remove or Restart in the card ([ASKED] remembers that tap): before it,
+ * the state comes from files any shell can read ([preRootState]), so opening Settings never brings up Magisk's root
+ * prompt, and a phone where a route into the call works ([CallAudio.uplinkUnwired] false, every Samsung) is never
+ * offered the module.
  */
 object MagiskModule {
     private const val ID = IncallMusicModule.ID
     private const val ZIP = "/data/local/tmp/$ID.zip"
+    /** Written when the user first taps Install, Remove or Restart: from then on the state may ask `su`. */
+    private const val ASKED = "/data/local/tmp/$ID.asked"
+    /** In the mixer paths the module writes ([IncallMusicModule.build]): its files are mounted. */
+    private const val MARK = "Tether (IncallMusicModule)"
+
+    /**
+     * The state without `su` (pure: tested), or null when `su` may be asked: [needed] (nothing reaches the call on this
+     * phone, [CallAudio.uplinkUnwired]), [ours] (the module's files are mounted), [asked] (the user has tapped one of the
+     * card's buttons on this phone), [suFound] (an `su` on the shell's PATH).
+     */
+    fun preRootState(needed: Boolean, ours: Boolean, asked: Boolean, suFound: Boolean): String? = when {
+        !needed && !ours -> "not-needed"
+        asked -> null
+        ours -> "active"
+        !suFound -> "no-root"
+        else -> "available"
+    }
 
     /** The state from what was found (pure: tested). */
     fun stateOf(root: Boolean, magisk: Boolean, update: Boolean, installed: Boolean, remove: Boolean, disable: Boolean,
@@ -32,11 +54,14 @@ object MagiskModule {
         else -> "available" to null
     }
 
-    fun state(): JSONObject {
+    fun state(full: Boolean = File(ASKED).exists()): JSONObject {
         val qualcomm = CallAudio.silence == CallAudio.Silence.QUALCOMM || CallAudio.silence == CallAudio.Silence.SAMSUNG_QUALCOMM
         if (!qualcomm) return JSONObject().put("state", "not-needed")
-        val missing = UplinkRoutes.afeProxyMissing(vendorFiles("mixer_paths").values.toList())
-        val root = Root.ok()
+        val mixer = vendorFiles("mixer_paths").values.toList()
+        preRootState(CallAudio.uplinkUnwired, mixer.any { MARK in it }, full, suFound())?.let { return JSONObject().put("state", it) }
+        val missing = UplinkRoutes.afeProxyMissing(mixer)
+        // The first time, Magisk asks the user to allow root for Shell: time to answer its prompt.
+        val root = Root.ok(waitS = 30)
         val magisk = root && Root.run("magisk -V")?.trim()?.toIntOrNull() != null
         val flags = if (magisk) Root.run("for f in /data/adb/modules_update/$ID /data/adb/modules/$ID /data/adb/modules/$ID/remove " +
             "/data/adb/modules/$ID/disable; do [ -e \$f ] && echo \$f; done; true").orEmpty() else ""
@@ -53,6 +78,13 @@ object MagiskModule {
         return IncallMusicModule.build(vendorFiles("mixer_paths"), vendorFiles("audio_platform_info"), pcm, card)
     }
 
+    /** An `su` the helper could start (`Root` runs it from the PATH), looked for without running it. */
+    private fun suFound(): Boolean = (System.getenv("PATH").orEmpty().split(':') + listOf("/system/bin", "/system/xbin", "/sbin"))
+        .filter { it.isNotEmpty() }.any { runCatching { File(it, "su").exists() }.getOrDefault(false) }
+
+    /** The user tapped one of the card's buttons: `su` may be asked from now on (best effort: else the next tap again). */
+    private fun markAsked() { runCatching { File(ASKED).writeText("1") } }
+
     /** `/vendor/etc/<prefix>*.xml` by path without the leading slash (`vendor/etc/mixer_paths_tavil.xml`). */
     private fun vendorFiles(prefix: String): Map<String, String> =
         File("/vendor/etc").listFiles { f -> f.name.startsWith(prefix) && f.name.endsWith(".xml") }.orEmpty()
@@ -60,29 +92,31 @@ object MagiskModule {
 
     /** Builds the module from this phone's files and installs it with Magisk; then the state (`pending` when it worked). */
     fun install(): JSONObject {
-        val s = state()
+        markAsked()
+        val s = state(full = true)
         if (s.optString("state") != "available") return s.put("error", "not available: ${s.optString("state")}")
         return try {
             val b = built()
             File(ZIP).writeBytes(IncallMusicModule.zip(b))
             val out = Root.run("magisk --install-module $ZIP && echo TETHER_INSTALL_OK", waitS = 90)
             ShellEnv.log("module install: ${out?.lines()?.lastOrNull { it.isNotBlank() } ?: "no answer"}")
-            val r = state()
+            val r = state(full = true)
             if (out?.contains("TETHER_INSTALL_OK") != true) r.put("error", "Magisk did not install it" + (out?.let { ": " + it.trim().lines().takeLast(3).joinToString(" / ") } ?: ""))
             r.put("notes", JSONArray(b.notes))
         } catch (e: IncallMusicModule.NotFor) {
-            state().put("error", e.message)
+            state(full = true).put("error", e.message)
         } finally { File(ZIP).delete() }
     }
 
     /** Marks it for removal (a pending install is dropped at once); the phone's own files are back after a reboot. */
     fun remove(): JSONObject {
+        markAsked()
         Root.run("rm -rf /data/adb/modules_update/$ID; [ -d /data/adb/modules/$ID ] && touch /data/adb/modules/$ID/remove; true")
-        return state()
+        return state(full = true)
     }
 
     /** Reboots the phone (the user asked, in the app). */
-    fun reboot() { Root.run("svc power reboot || reboot", waitS = 10) }
+    fun reboot() { markAsked(); Root.run("svc power reboot || reboot", waitS = 10) }
 
     /** MODULE `{do: state|install|remove|reboot}` → INFO `{module: …}`. */
     fun handle(req: JSONObject): JSONObject = when (req.optString("do", "state")) {

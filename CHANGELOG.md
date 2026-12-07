@@ -20,18 +20,14 @@
   and Tether Client stop sending their microphone over the link. Nothing changes on phones that have such a route, nor
   on any Samsung (their audio system is Samsung's own; a Galaxy A05s without that path is heard through `telephony_tx`).
   Thanks @arefbhrn.
-- On Qualcomm phones whose audio configuration has no `afe-proxy-playback` mixer path and does not route in-call music
-  to the call (seen on a Xiaomi Mi 8 with a custom Android 13), the iPhone's voice never reached the call: the phone's
-  audio HAL played it on a bare AFE proxy port (its log: `unable to find path 'afe-proxy-playback afe-proxy'`) and the
-  far end heard only the phone's own microphone. On such a phone rooted with Magisk, the Android app's Settings › Call
-  audio fix (root) builds a module from the phone's own files that adds the missing path through the in-call music
-  mixer and installs it through Magisk (**Install fix**, then a restart), says when it is on, and removes it again
-  (**Remove fix**). It overlays two vendor audio files, each the phone's own with one change; removing the module and
-  rebooting restores them. With it the Mi 8 has two-way call audio. Other root tools are not offered it.
-- The call-audio module (Settings › Call audio fix) also adds the second SIM's in-call music where the phone lacks it:
-  the N100's audio configuration had none, so on SIM 2 every write of the iPhone's voice failed and the far end heard
-  nothing (on SIM 1 it did). The module adds an `incall_music_uplink2` path on the card's own second-SIM mixer and its
-  PCM device (verified on the N100: two-way call audio on both SIMs).
+- On such a phone (nothing reaches the call; never a Samsung) rooted with Magisk, the Android app's Settings › Call
+  audio fix (root) builds a module from the phone's own files that adds the missing `afe-proxy-playback` path through
+  the in-call music mixer (and the second SIM's in-call music where the phone lacks it, as a OnePlus Nord N100 did) and
+  installs it through Magisk (**Install fix**, then a restart), says when it is on, and removes it again
+  (**Remove fix**). It overlays two vendor audio files, each the phone's own with one change; nothing on the vendor
+  partition is written, and removing the module and restarting restores them. `su` is asked only once you tap a button
+  in the card; Magisk then asks you to allow root for Shell. With it the Mi 8 has two-way call audio. Other root tools
+  are not offered it. Thanks @arefbhrn.
 
 ## 1.3.5 — 2026-12-06
 

@@ -14,6 +14,6 @@ object Root {
         out.toString().takeIf { p.exitValue() == 0 }
     }.getOrNull()
 
-    /** Whether `su` answers as root. */
-    fun ok(): Boolean = run("id")?.contains("uid=0") == true
+    /** Whether `su` answers as root within [waitS] seconds (the first time, Magisk waits for the user to allow it). */
+    fun ok(waitS: Long = 5): Boolean = run("id", waitS)?.contains("uid=0") == true
 }

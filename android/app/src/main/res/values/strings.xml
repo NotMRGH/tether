@@ -334,10 +334,11 @@
     <string name="fix_title">Call audio fix (root)</string>
     <string name="fix_available">This phone\'s audio configuration has no route for your iPhone\'s voice into calls: the other side hears this phone\'s own microphone instead. Tether can add the route with a Magisk module built from this phone\'s own audio files. A restart finishes it; you can remove it here or in Magisk.</string>
     <string name="fix_install">Install fix</string>
-    <string name="fix_confirm">Install the call audio module? Through Magisk it overlays two of this phone\'s audio configuration files, each with one change. At your own risk: removing it and restarting brings the original files back.</string>
+    <string name="fix_confirm">Install the call audio module? Magisk asks you to allow root for Shell: Tether\'s helper runs as Shell, and allowing it lets anything that uses this phone\'s ADB act as root. Through Magisk the module overlays two of this phone\'s audio configuration files, each with one change; nothing is written to the vendor partition. At your own risk: removing it and restarting brings the original files back.</string>
     <string name="fix_installing">Installing…</string>
     <string name="fix_pending">Installed. Restart the phone to finish.</string>
     <string name="fix_reboot">Restart now</string>
+    <string name="fix_reboot_confirm">Restart the phone now? A call in progress ends.</string>
     <string name="fix_active">On: your iPhone\'s voice goes into calls through this phone\'s in-call music route.</string>
     <string name="fix_inactive">Installed but not in effect: %1$s</string>
     <string name="fix_removing">Removed: this phone\'s own audio files are back after a restart.</string>

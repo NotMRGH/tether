@@ -325,10 +325,11 @@
     <string name="fix_title">Arama sesi düzeltmesi (root)</string>
     <string name="fix_available">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok: karşı taraf bunun yerine bu telefonun kendi mikrofonunu duyuyor. Tether bu yolu, bu telefonun kendi ses dosyalarından oluşturulan bir Magisk modülüyle ekleyebilir. Yeniden başlatma işlemi tamamlar; buradan veya Magisk\'ten kaldırabilirsiniz.</string>
     <string name="fix_install">Düzeltmeyi yükle</string>
-    <string name="fix_confirm">Arama sesi modülü yüklensin mi? Magisk aracılığıyla bu telefonun iki ses yapılandırma dosyasını, her birinde tek bir değişiklikle değiştirir. Sorumluluk sizde: kaldırıp yeniden başlatmak orijinal dosyaları geri getirir.</string>
+    <string name="fix_confirm">Arama sesi modülü yüklensin mi? Magisk sizden Shell\'e root izni vermenizi ister: Tether\'in yardımcısı Shell olarak çalışır ve bu izin, bu telefonun ADB\'sini kullanan her şeyin root olarak çalışmasına olanak tanır. Modül, Magisk aracılığıyla bu telefonun iki ses yapılandırma dosyasının yerine, her birinde tek bir değişiklik olan kopyalarını koyar; vendor bölümüne hiçbir şey yazılmaz. Sorumluluk sizde: kaldırıp yeniden başlatmak orijinal dosyaları geri getirir.</string>
     <string name="fix_installing">Yükleniyor…</string>
     <string name="fix_pending">Yüklendi. Tamamlamak için telefonu yeniden başlatın.</string>
     <string name="fix_reboot">Şimdi yeniden başlat</string>
+    <string name="fix_reboot_confirm">Telefon şimdi yeniden başlatılsın mı? Devam eden bir arama sona erer.</string>
     <string name="fix_active">Açık: iPhone\'unuzun sesi, bu telefonun arama içi müzik yolu üzerinden aramaya gidiyor.</string>
     <string name="fix_inactive">Yüklü ama etkin değil: %1$s</string>
     <string name="fix_removing">Kaldırıldı: bu telefonun kendi ses dosyaları yeniden başlatmadan sonra geri gelir.</string>

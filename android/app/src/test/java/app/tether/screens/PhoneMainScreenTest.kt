@@ -192,6 +192,10 @@ class PhoneMainScreenTest {
             app.hub.helper.module = org.json.JSONObject().put("state", "pending")
             val pending = PhoneFixture.open(SettingsActivity::class.java).get()
             assertTrue(has(pending, s(R.string.fix_pending))); assertTrue(has(pending, s(R.string.fix_reboot))); assertTrue(has(pending, s(R.string.fix_remove)))
+            tap(pending, s(R.string.fix_reboot))
+            val r = alert()!!
+            assertTrue("a restart is confirmed first", dialogTexts(r).contains(s(R.string.fix_reboot_confirm)))
+            r.getButton(AlertDialog.BUTTON_NEGATIVE).performClick(); Screens.idle()
 
             app.hub.helper.module = org.json.JSONObject().put("state", "active")
             val on = PhoneFixture.open(SettingsActivity::class.java).get()

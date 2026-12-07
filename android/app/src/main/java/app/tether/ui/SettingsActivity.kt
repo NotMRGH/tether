@@ -190,7 +190,7 @@ class SettingsActivity : Screen() {
         val actions = ArrayList<android.view.View>()
         when (state) {
             "available" -> actions += chip(getString(R.string.fix_install)) { ask(R.string.fix_confirm, R.string.fix_install) { act("install") } }
-            "pending", "removing" -> actions += chip(getString(R.string.fix_reboot)) { act("reboot") }
+            "pending", "removing" -> actions += chip(getString(R.string.fix_reboot)) { ask(R.string.fix_reboot_confirm, R.string.fix_reboot) { act("reboot") } }
         }
         if (state == "pending" || state == "active" || state == "inactive")
             actions += chip(getString(R.string.fix_remove)) { ask(R.string.fix_remove_confirm, R.string.fix_remove) { act("remove") } }

@@ -3,6 +3,7 @@ package app.tether.audio
 import app.tether.helper.IncallMusicModule
 import app.tether.helper.IncallMusicModule.NotFor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -98,6 +99,22 @@ class IncallMusicModuleTest {
         assertEquals("inactive", st(installed = true, missing = true))
         assertEquals("inactive", st(installed = true, disable = true, missing = true))
         assertEquals("removing", st(installed = true, remove = true, missing = false))
+    }
+
+    @Test fun suIsNeverAskedBeforeTheUsersTapNorOnAPhoneWhereARouteWorks() {
+        fun pre(needed: Boolean = true, ours: Boolean = false, asked: Boolean = false, su: Boolean = true) =
+            app.tether.helper.MagiskModule.preRootState(needed, ours, asked, su)
+        // A phone where a route into the call works (every Samsung, the Redmi Note 8, the Galaxy A05s): never offered,
+        // never su, even after a tap on another phone's card or from adb.
+        assertEquals("not-needed", pre(needed = false))
+        assertEquals("not-needed", pre(needed = false, asked = true))
+        // Needed, before any tap: what the files say, without su.
+        assertEquals("available", pre())
+        assertEquals("no-root", pre(su = false))
+        assertEquals("active", pre(needed = false, ours = true))
+        // After the user's tap (or with the module's files mounted and a tap): su may answer the rest.
+        assertNull(pre(asked = true))
+        assertNull(pre(needed = false, ours = true, asked = true))
     }
 
     // The OnePlus Nord N100 (bengal, Android 11): in-call music for SIM 1 only, on MultiMedia9 (pcm 23).

@@ -62,7 +62,7 @@ class HelperBridge(private val ctx: Context) {
 
     /** Asks the helper about the module ([action]: state, install, remove, reboot) and keeps its answer in [module]. */
     fun module(action: String): JSONObject? =
-        request("module", if (action == "install") 150 else 30, JSONObject().put("do", action))?.also { module = it; onChange?.invoke() }
+        request("module", if (action == "install") 150 else 60, JSONObject().put("do", action))?.also { module = it; onChange?.invoke() }
 
     /** Standing-delay figures of the last bridged call (capture backlog, inject queue, drops). */
     @Volatile var lastStats: JSONObject? = null; private set
