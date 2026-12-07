@@ -66,7 +66,8 @@ there is no way to put Tether in the button list of the Contacts app or to make 
 - **Read state** is shared: reading on either phone marks the conversation read on both.
 - **Swipe** a conversation to delete, mute (no notifications) or block the sender; swiping it the other way marks it
   read. Deleting removes it from the Android phone too.
-- **Edit** (iPhone): *Select Messages* picks several conversations (or all) to mark them read or delete them;
+- **Edit** (iPhone): *Select Messages* picks several conversations (or all) to mark them read or delete them
+  (or swipe down over them with two fingers, as in Apple's Messages);
   *Read All* marks every conversation read (missed calls keep their badge); *Unread* shows only unread ones.
 - **Read All in one tap**: while texts are unread, the top of the Messages list shows how many with a **Read All**
   button (iPhone), and Tether Client shows a **Read all** icon beside the search field. Both ask first, then mark every

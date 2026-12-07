@@ -37,6 +37,29 @@ struct MessagesView: View {
         withAnimation { editMode = .inactive }
     }
 
+    /**
+     * The list always has a selection, so it offers the two-finger swipe that selects several conversations at once, as
+     * Messages does (#93). Outside selecting, a row the list selects by a tap is opened and not kept (since 1.3.1 a tap
+     * must open the conversation); several rows (the two-finger swipe) start selecting with them. A search hit's tag is
+     * a message id, never kept as a conversation: its conversation opens.
+     */
+    private var listSelection: Binding<Set<Int64>> {
+        Binding(get: { selecting ? selection : [] }, set: { new in
+            if selecting { selection = new; return }
+            if !search.isEmpty {
+                if let id = new.first, let hit = searchHits.first(where: { $0.id == id }) { path = [hit.thread] }
+                return
+            }
+            if new.count > 1 {
+                hideKeyboard()
+                selection = new
+                withAnimation { editMode = .active }
+            } else if let t = new.first {
+                path = [t]
+            }
+        })
+    }
+
     @ViewBuilder private func muteButton(_ c: Conversation) -> some View {
         let muted = model.isMuted(c.thread)
         Button { model.setMuted(c.thread, !muted) } label: {
@@ -58,9 +81,8 @@ struct MessagesView: View {
 
     @ViewBuilder private var bodyContent: some View {
         NavigationStack(path: $path) {
-            // The selection binding only while selecting: with it, a tap on a row selects the conversation instead of
-            // opening it (iOS treats the row's tag, the thread id, as a selection). Opening a conversation broke in 1.3.1.
-            List(selection: selecting ? $selection : nil) {
+            // A tap on a row opens it, two fingers swiped down the rows select them (listSelection).
+            List(selection: listSelection) {
                 // Search hits are messages, whose ids must not mix with the selected conversations' ids.
                 if !search.isEmpty && !selecting {
                     let hits = searchHits
@@ -107,7 +129,6 @@ struct MessagesView: View {
             }
             .listStyle(.plain)
             .accessibilityIdentifier("messages.list")
-            .id(selecting)
             .environment(\.editMode, $editMode)
             .overlay {
                 if model.conversations.isEmpty && search.isEmpty {

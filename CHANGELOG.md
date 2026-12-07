@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### iPhone
+
+- Messages: swipe down over the conversations with two fingers to select several at once, as in Apple's Messages; a
+  tap still opens a conversation (#93). Tether Client already selects conversations with a long press and then taps.
+
 ### Call audio
 
 - On phones whose call capture also records what Tether puts into the call (Galaxy A05s, Snapdragon 680), the client
