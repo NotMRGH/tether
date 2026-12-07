@@ -19,7 +19,7 @@
   link log and the self-test say why, the phone's own microphone stays on (you are heard through it), and the iPhone
   and Tether Client stop sending their microphone over the link. Nothing changes on phones that have such a route, nor
   on any Samsung (their audio system is Samsung's own; a Galaxy A05s without that path is heard through `telephony_tx`).
-  Thanks @arefbhrn.
+  (#94, thanks @arefbhrn)
 - On such a phone (nothing reaches the call; never a Samsung) rooted with Magisk, the Android app's Settings › Call
   audio fix (root) builds a module from the phone's own files that adds the missing `afe-proxy-playback` path through
   the in-call music mixer (and the second SIM's in-call music where the phone lacks it, as a OnePlus Nord N100 did) and
@@ -27,7 +27,7 @@
   (**Remove fix**). It overlays two vendor audio files, each the phone's own with one change; nothing on the vendor
   partition is written, and removing the module and restarting restores them. `su` is asked only once you tap a button
   in the card; Magisk then asks you to allow root for Shell. With it the Mi 8 has two-way call audio. Other root tools
-  are not offered it. Thanks @arefbhrn.
+  are not offered it (#96, thanks @arefbhrn).
 
 ### SIM for texts
 
@@ -45,10 +45,6 @@
 - A conversation that is open follows a text that arrives on the other SIM, and *New message* starts on the SIM of the
   number's conversation once its number is typed (until the SIM button is used there). In Tether Client a new message
   opens the number's conversation, which starts on its SIM in the same way.
-
-### Link stability
-
-
 
 ### Android phone
 
