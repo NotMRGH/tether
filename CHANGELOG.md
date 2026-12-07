@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.6 — 2026-12-07
+
 ### iPhone
 
 - Messages: swipe down over the conversations with two fingers to select several at once, as in Apple's Messages; a
