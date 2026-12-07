@@ -115,7 +115,7 @@ class HelperFramesTest {
         assertEquals(listOf("mute", "redirect"), UplinkCheck.Mitigation.entries.map { it.wire })
         assertEquals(listOf("down-nothing", "down-zeros", "up-stuck"), PathWatch.Event.entries.map { it.wire })
         assertEquals(listOf("waiting", "on", "reverted", "stopped"), RedirectGuard.State.entries.map { it.wire })
-        assertEquals(listOf("redirect", "vendor-mute", "open"), MicPath.Layer.entries.map { it.wire })
+        assertEquals(listOf("redirect", "vendor-mute", "android-mute", "open"), MicPath.Layer.entries.map { it.wire })
         for (v in MicPath.Verdict.entries) assertEquals(v, MicPath.Verdict.of(v.wire))
         for (r in MicPath.Redirect.entries) assertEquals(r, MicPath.Redirect.of(r.wire))
         assertNull(MicPath.Verdict.of(null)); assertNull(MicPath.Redirect.of("CALL_REDIRECT"))

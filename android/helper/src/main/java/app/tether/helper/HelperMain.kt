@@ -843,6 +843,7 @@ object HelperMain {
                 if (mic == MicPath.Setting.AUTO) put("layer", when {
                     g != null && (g.state == RedirectGuard.State.ON || g.state == RedirectGuard.State.WAITING || fallbackPending) -> MicPath.Layer.REDIRECT.wire
                     plan.vendorMic -> MicPath.Layer.VENDOR_MUTE.wire
+                    plan.telecomMic -> MicPath.Layer.ANDROID_MUTE.wire
                     else -> MicPath.Layer.OPEN.wire
                 })
                 if (g != null) {
@@ -881,7 +882,7 @@ object HelperMain {
                         samsung = CallAudio.hasSamsungCallMute)
                     if (r != null) { startRedirect(rate, r); fallbackPending = true; LocalMutes.Plan.NONE }
                     else {
-                        val p = LocalMutes.autoPlan(CallAudio.silence, muteMemory, injecting = inject != null)
+                        val p = LocalMutes.autoPlan(CallAudio.silence, muteMemory, injecting = inject != null, inject = inject?.name)
                         autoNote = MicPath.noRedirectWhy(android.os.Build.VERSION.SDK_INT, inject?.name, callMode, redirectMemory, CallAudio.hasSamsungCallMute) + "; " + autoMuteNote(p)
                         p
                     }
@@ -895,6 +896,7 @@ object HelperMain {
         private fun autoMuteNote(p: LocalMutes.Plan): String = when {
             inject == null && !p.micMuted -> "no uplink injection opened: mic open, so the far end hears this phone's own mic rather than nothing"
             p.vendorMic -> "the vendor's mic key mutes the mic at its source" + if (p.check) " (uplink checked)" else ""
+            p.telecomMic -> "Android's mic mute (in-call music: the audio HAL mutes only the mic device)" + if (p.check) " (uplink checked)" else ""
             !CallAudio.silence.vendorMicKeys -> "no mic-source key known for this phone (${CallAudio.silence.name.lowercase()}): mic open"
             muteMemory == LocalMutes.Memory.BREAKS_UPLINK -> "the vendor's mic key silenced the uplink on this phone before: mic open"
             else -> "the vendor's mic key cannot be checked on this phone and is not known to keep the injected voice: mic open"
@@ -906,7 +908,7 @@ object HelperMain {
             fallbackPending = false
             // This call showed VOICE_UPLINK blind: a check of the mute would only undo it, as it did the mode.
             val mem = if (g.blindUplink && muteMemory == null) LocalMutes.Memory.UNVERIFIED else muteMemory
-            val p = LocalMutes.autoPlan(CallAudio.silence, mem, injecting = inject != null)
+            val p = LocalMutes.autoPlan(CallAudio.silence, mem, injecting = inject != null, inject = inject?.name)
             val errs = JSONArray()
             if (p.vendorMic) CallAudio.vendorMicMute(true, errs)?.let { localNote = CallAudio.mergeLocal(localNote, it) }
             plan = p

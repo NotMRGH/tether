@@ -109,11 +109,15 @@ class SettingsActivity : Screen() {
         val inCallMusic = unsupported && LocalMutes.canMute(CallAudio.silence, "telephony_tx")
         // Without a redirect mode the default setting's next step: the maker's own mic switch, where this phone has one that holds.
         val vendor = autoFailed && LocalMutes.autoPlan(CallAudio.silence, app.hub.audio.memory()).vendorMic
+        // Samsung with a Qualcomm chip: no redirect mode and no maker's switch, Android's own mute with in-call music (checked).
+        val autoAndroid = mic == MicPath.Setting.AUTO && LocalMutes.autoTelecom(CallAudio.silence, "telephony_tx") &&
+            app.hub.audio.memory().let { it != LocalMutes.Memory.BREAKS_UPLINK && it != LocalMutes.Memory.UNVERIFIED }
         // Samsung's call-forwarding mode takes the mic out of every bridged call, whatever the setting.
         val callFwd = app.hub.audio.callFwdAllowed && app.hub.audio.callFwdMemory() == CallForwardMemory.Value.OK
         val note = getString(when {
             callFwd -> R.string.mic_callfwd_note
             vendor -> R.string.mic_auto_vendor
+            autoAndroid -> R.string.mic_auto_android
             autoFailed -> R.string.mic_auto_unavailable
             mic == MicPath.Setting.AUTO -> R.string.mic_auto_note
             inCallMusic -> R.string.mic_mute_incall_music

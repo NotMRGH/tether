@@ -23,8 +23,9 @@ import org.json.JSONObject
  *
  * [Setting.AUTO] is a chain, each layer tried where this phone has it and has not shown it to fail, the first that
  * holds is kept for the call ([Layer]): a redirect mode (CALL_REDIRECT, then CALL_SCREENING where declared) → the
- * vendor's microphone-source key ([LocalMutes.autoPlan]: Samsung's tx control, MediaTek's UL mute; never Android's mic
- * mute, which silences the injected voice on several HALs) → the phone's mic open. [Setting.MUTE] and [Setting.OPEN]
+ * vendor's microphone-source key ([LocalMutes.autoPlan]: Samsung's tx control, MediaTek's UL mute; Android's mic mute
+ * only on Samsung's Qualcomm phones with in-call music injection, [LocalMutes.autoTelecom], as it silences the injected
+ * voice on several HALs) → the phone's mic open. [Setting.MUTE] and [Setting.OPEN]
  * are the user's own choice and override the chain.
  */
 object MicPath {
@@ -141,7 +142,7 @@ object MicPath {
     fun wantSpeechCheck(v: Verdict?): Boolean = v == null
 
     /** The layers of [Setting.AUTO], best first; `wire` as INFO `mic.layer`. */
-    enum class Layer(val wire: String) { REDIRECT("redirect"), VENDOR_MUTE("vendor-mute"), OPEN("open") }
+    enum class Layer(val wire: String) { REDIRECT("redirect"), VENDOR_MUTE("vendor-mute"), ANDROID_MUTE("android-mute"), OPEN("open") }
 
     /**
      * Why [Setting.AUTO] has no redirect mode for this call (INFO `mic.note`), from what [choose] was given.

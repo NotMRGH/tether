@@ -5,8 +5,9 @@ package app.tether.helper
  * of the iPhone while the downlink was fine).
  *
  * The earpiece is always silenced: that never touches the uplink. The phone's own microphone is muted automatically
- * ([autoPlan], the default setting when no redirect mode keeps the mic out, see [MicPath]) only with the vendor's own
- * microphone-source key, never with Android's mic mute: on several audio HALs that also silences the audio injected
+ * ([autoPlan], the default setting when no redirect mode keeps the mic out, see [MicPath]) with the vendor's own
+ * microphone-source key, and with Android's mic mute only on Samsung's Qualcomm phones while the voice goes in as
+ * in-call music ([autoTelecom]); otherwise never with Android's mic mute: on several audio HALs that also silences the audio injected
  * into the uplink (MediaTek for certain, Qualcomm whenever the injection is not their in-call music use case, and a
  * Galaxy Z Fold 6 with it and Samsung's tx key together, issue #2). With the user's "mute" setting ([manualPlan]) the
  * vendor key where there is one, else Android's mic mute.
@@ -81,19 +82,34 @@ object LocalMutes {
 
     /**
      * The automatic layer ([MicPath.Setting.AUTO] without a redirect mode): the vendor's microphone-source key, checked
-     * until this phone gave an answer; nothing where the vendor has no such key, where it silenced the uplink, or where
+     * until this phone gave an answer (on Samsung's Qualcomm phones, which have none, Android's mic mute with in-call
+     * music: [autoTelecom]); nothing where the vendor has no such key, where it silenced the uplink, or where
      * the uplink cannot be checked and the key is not known to keep the injected voice. Nothing either while no uplink
      * injection is open ([injecting] false): the client's voice cannot reach the call then, and a muted mic left the far
      * end hearing nothing at all (issue #34: a Galaxy A14 4G, Exynos 850, has no Telephony Tx device and no
      * interception API, and 1.2.6–1.3.0 muted its mic through Samsung's tx key anyway); the phone's own mic is all the
      * call has then.
      */
-    fun autoPlan(silence: CallAudio.Silence, memory: Memory?, injecting: Boolean = true): Plan = when {
-        !injecting -> Plan.NONE
-        !silence.vendorMicKeys || memory == Memory.BREAKS_UPLINK -> Plan.NONE
-        memory == Memory.UNVERIFIED && !silence.blindSafe -> Plan.NONE
-        else -> Plan(vendorMic = true, telecomMic = false, check = memory == null)
+    fun autoPlan(silence: CallAudio.Silence, memory: Memory?, injecting: Boolean = true, inject: String? = null): Plan = when {
+        !injecting || memory == Memory.BREAKS_UPLINK -> Plan.NONE
+        silence.vendorMicKeys ->
+            if (memory == Memory.UNVERIFIED && !silence.blindSafe) Plan.NONE
+            else Plan(vendorMic = true, telecomMic = false, check = memory == null)
+        autoTelecom(silence, inject) && memory != Memory.UNVERIFIED -> Plan(vendorMic = false, telecomMic = true, check = memory == null)
+        else -> Plan.NONE
     }
+
+    /**
+     * The automatic layer's mute on a Samsung phone with a Qualcomm chip, which has no microphone-source key Tether may
+     * touch (its keys left the A73's PCM device busy, issue #13): Android's mic mute while the iPhone's voice goes in as
+     * in-call music ([telecomKeepsInCallMusic]), checked during the call until it held once, undone and never tried again
+     * on this phone when the check hears the voice leave the uplink. On a friend's Galaxy A73 (2026-12-07, One UI 8,
+     * `telephony_tx`) the check heard the iPhone with the mute on in the first call, while Auto had left the phone's mic
+     * open: the far end heard the room. Other Qualcomm phones keep the choice to the user's **Muted** (PR #18: the mute
+     * silenced the voice where it went in another way, and no other model has shown the check on a real call yet).
+     */
+    fun autoTelecom(silence: CallAudio.Silence, inject: String?): Boolean =
+        silence == CallAudio.Silence.SAMSUNG_QUALCOMM && telecomKeepsInCallMusic(silence, inject)
 
     /** The user's "mute" setting: as [plan], checked until this phone gave an answer that holds for this mute. */
     fun manualPlan(silence: CallAudio.Silence, memory: Memory?, inject: String? = null): Plan {

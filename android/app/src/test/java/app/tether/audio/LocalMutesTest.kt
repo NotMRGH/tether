@@ -98,6 +98,23 @@ class LocalMutesTest {
         for (s in listOf(Silence.SAMSUNG_QUALCOMM, Silence.QUALCOMM, Silence.OTHER)) assertEquals("$s: no key used, open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(s, null))
     }
 
+    @Test fun samsungQualcommAutoMutesThroughAndroidWithInCallMusic() {
+        // A Galaxy A73 (SM7325, One UI 8) on 2026-12-07: Auto left its mic open (no Samsung key may be used there, #13),
+        // while Muted's check heard the iPhone with Android's mic mute on via telephony_tx. Auto now does the same, checked.
+        val first = LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, inject = "telephony_tx")
+        assertTrue(first.telecomMic); assertFalse("never Samsung's keys there", first.vendorMic); assertTrue("checked", first.check)
+        assertFalse("seen working: no more checks", LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.OK, inject = "telephony_tx").check)
+        assertEquals("silenced the uplink once: open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.BREAKS_UPLINK, inject = "telephony_tx"))
+        assertEquals("a blind uplink cannot watch Android's mute", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.UNVERIFIED, inject = "telephony_tx"))
+        assertEquals("the interception track is not in-call music", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, inject = "intercept"))
+        assertEquals("no injection: open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, injecting = false, inject = "telephony_tx"))
+        // Other Qualcomm phones keep it to the user's Muted (PR #18), and the vendors with keys are unchanged.
+        assertEquals(LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.QUALCOMM, null, inject = "telephony_tx"))
+        assertEquals(LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.OTHER, null, inject = "telephony_tx"))
+        val a54 = LocalMutes.autoPlan(Silence.SAMSUNG, null, inject = "telephony_tx")
+        assertTrue(a54.vendorMic); assertFalse(a54.telecomMic)
+    }
+
     @Test fun noInjectionLeavesTheMicOpen() {
         // Issue #34: a Galaxy A14 4G (Exynos 850) opens no inject method (no Telephony Tx device, no interception API).
         // Samsung's tx key muted its mic anyway, so the far end heard nothing at all instead of the phone's own mic.

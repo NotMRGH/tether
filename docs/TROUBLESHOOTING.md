@@ -171,7 +171,8 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   intercept` (verified on the Mi 8: the far end hears the iPhone). It overlays two vendor audio files, at your own
   risk; nothing on the vendor partition is written, and **Remove fix** in the same place (or Magisk itself) and a
   restart bring the originals back. Other root tools are not offered it.
-- **The Android phone's microphone mute** (only with **Muted**). On several phones (MediaTek for certain, Qualcomm
+- **The Android phone's microphone mute** (with **Muted**, and since 1.3.7 with **Auto** on Samsung phones with a
+  Qualcomm chip). On several phones (MediaTek for certain, Qualcomm
   audio systems) muting the phone's microphone also mutes the injected voice. Where the phone maker has its own
   microphone switch Tether uses that; on Qualcomm phones without one (Xiaomi, Redmi, Poco, OnePlus, Samsung with a
   Qualcomm chip and others) Android's microphone mute is used only while your voice goes in through the in-call music

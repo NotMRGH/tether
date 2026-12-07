@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Call audio
+
+- Android phone, Samsung phones with a Qualcomm chip (Galaxy A73, A52s and others): the default microphone setting
+  (Auto) now keeps the phone's own microphone out of bridged calls too. While your voice goes in through the in-call
+  music path (`telephony_tx`) it uses Android's microphone mute, which on these phones leaves your voice in the call; it
+  checks that during the first call and turns the mute off for good if your voice does not get through. Until now only
+  **Muted** did this, and Auto left the microphone on, so the far end heard the room around the phone (seen on a
+  Galaxy A73 with One UI 8). The earpiece still only goes down to its lowest call volume on these phones.
+
 ## 1.3.6 — 2026-12-07
 
 ### iPhone

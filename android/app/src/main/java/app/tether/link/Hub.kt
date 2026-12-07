@@ -1702,8 +1702,9 @@ class Hub(private val app: TetherApp) : ConnectionListener {
 
         /**
          * Android's mic mute (Telecom) for a bridged call, only where the helper's plan says so: the user turned the
-         * phone's mic mute on, the vendor has no key of its own, and the uplink check has not undone it. On several HALs
-         * this mute also silences the injected uplink (issue #2), so it is never on by default. The iPhone's mute button
+         * phone's mic mute on, the vendor has no key of its own, and the uplink check has not undone it; by default only on
+         * Samsung's Qualcomm phones while the voice goes in as in-call music (LocalMutes.autoTelecom). On several HALs
+         * this mute also silences the injected uplink (issue #2), so it is not on by default elsewhere. The iPhone's mute button
          * is separate (it silences the injected uplink).
          */
         private fun muteLocalMic(on: Boolean) {
