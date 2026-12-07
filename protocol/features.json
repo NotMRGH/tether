@@ -516,7 +516,10 @@
       "tests": [
         {"file": "ios/TetherTests/TextSimTests.swift", "tests": ["TextSimTests", "TextSimModelTests"]},
         {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testSimForTextsSetting"]},
-        {"file": "ios/TetherUITests/MessagesUITests.swift", "tests": ["testAConversationStartsOnTheSimTheLastTextCameIn", "testNewMessageStartsOnTheSimForTextsOrTheConversationsSim"]}
+        {"file": "ios/TetherUITests/MessagesUITests.swift", "tests": ["testAConversationStartsOnTheSimTheLastTextCameIn", "testNewMessageStartsOnTheSimForTextsOrTheConversationsSim"]},
+        {"file": "android/client/src/test/java/app/tether/client/TextSimTest.kt", "tests": ["TextSimTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/MainScreenTest.kt", "tests": ["simForTextsIsChosenFromTheSims"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/ThreadScreenTest.kt", "tests": ["aTextOnTheOtherSimMovesTheSimButton"]}
       ]
     },
     {

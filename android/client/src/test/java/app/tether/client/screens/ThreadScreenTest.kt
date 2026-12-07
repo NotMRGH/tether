@@ -24,6 +24,8 @@ import app.tether.client.screens.Screens.rows
 import app.tether.client.screens.Screens.tap
 import app.tether.client.screens.Screens.texts
 import app.tether.client.ui.ThreadActivity
+import app.tether.core.T
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -110,6 +112,16 @@ class ThreadScreenTest {
         d.listView.performItemClick(d.listView.adapter.getView(1, null, d.listView), 1, 1); Screens.idle()
         assertEquals("the choice is kept for this conversation", 3, app.state.preferredSim(ADA))
         assertTrue(texts(a).toString(), has(a, "Line B"))
+    }
+
+    /** A text from the other side on the other SIM moves the SIM button: the reply goes out on it (#97). */
+    @Test fun aTextOnTheOtherSimMovesTheSimButton() {
+        fun simButton() = Screens.all(Screens.root(a)).filterIsInstance<app.tether.client.ui.ButtonView>().map { Screens.plain(it.text) }
+        assertTrue(simButton().toString(), "Line A" in simButton())
+        ClientFixture.receive(T.SMS_NEW, JSONObject().put("item", JSONObject().put("id", 30).put("thread", ADA_THREAD).put("addr", ADA)
+            .put("body", "Now on my other line").put("date", System.currentTimeMillis()).put("box", 1).put("read", false).put("sub", 3)))
+        assertEquals(3, app.state.preferredSim(ADA))
+        assertTrue(simButton().toString(), "Line B" in simButton())
     }
 
     @Test fun theMenuMutesBlocksOrDeletes() {

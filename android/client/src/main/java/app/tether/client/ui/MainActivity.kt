@@ -1092,6 +1092,7 @@ class MainActivity : Activity() {
             box.addView(card)
         }
         box.addView(callsCard())
+        textSimCard()?.let { box.addView(it) }
         showLinkPage(box, keepScroll)
     }
 

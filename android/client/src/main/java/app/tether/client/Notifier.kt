@@ -19,6 +19,7 @@ import android.os.Build
 import app.tether.client.ui.CallActivity
 import app.tether.client.ui.MainActivity
 import app.tether.client.ui.ThreadActivity
+import app.tether.client.ui.textSim
 import app.tether.core.CallEntry
 import app.tether.core.Sms
 
@@ -305,7 +306,7 @@ class NotificationActions : BroadcastReceiver() {
             Notifier.ACTION_REPLY -> {
                 val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Notifier.KEY_REPLY)?.toString() ?: return
                 val number = intent.getStringExtra(Notifier.EXTRA_NUMBER) ?: return
-                app.state.sendSms(number, text, sub ?: app.state.preferredSim(number))
+                app.state.sendSms(number, text, sub ?: app.state.preferredSim(number, app.textSim))
                 app.state.markRead(intent.getLongExtra(Notifier.EXTRA_THREAD, -1))
                 app.notifier.clearSms(intent.getLongExtra(Notifier.EXTRA_THREAD, -1))
             }

@@ -59,7 +59,7 @@ class ThreadActivity : Activity() {
         super.onCreate(savedInstanceState)
         address = intent.getStringExtra(EXTRA_ADDRESS) ?: run { finish(); return }
         thread = intent.getLongExtra(EXTRA_THREAD, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE } ?: app.state.threadFor(address) ?: Long.MIN_VALUE
-        sub = app.state.preferredSim(address)
+        sub = app.state.preferredSim(address, app.textSim)
         focus = intent.getLongExtra(EXTRA_FOCUS, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
         // A text sent into a new conversation gets its real thread id with the provider row: follow it.
         app.state.onThreadMoved = { from, to -> if (from == thread) thread = to }
@@ -137,6 +137,9 @@ class ThreadActivity : Activity() {
         s.openThread = thread
         title.text = app.displayName(address)
         val sims = s.sims
+        // A text from the other side on another SIM moves the conversation, so the reply goes out on it (TextSim);
+        // a SIM picked with the button is the conversation's until then.
+        sub = s.preferredSim(address, app.textSim)
         simButton.visibility = if (sims.size > 1) View.VISIBLE else View.GONE
         simButton.text = sims.firstOrNull { it.sub == sub }?.let { it.name.ifEmpty { getString(R.string.sim_n, it.slot + 1) } } ?: getString(R.string.sim)
         val msgs = if (thread == Long.MIN_VALUE) emptyList() else s.messages(thread)

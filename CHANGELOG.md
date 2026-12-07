@@ -29,11 +29,12 @@
   in the card; Magisk then asks you to allow root for Shell. With it the Mi 8 has two-way call audio. Other root tools
   are not offered it. Thanks @arefbhrn.
 
-### SIM for texts (iPhone)
+### SIM for texts
 
-- **SIM for texts** (Link › Messages, with two SIMs): the SIM a *new* message starts on. *Phone's default* (as before,
-  and still the default) or one of the SIMs by name; a SIM no longer in the Android phone falls back to the phone's
-  default. It is also where a new message to a number you have no conversation with starts (#97, thanks @ppouria).
+- **SIM for texts** (Link › Messages on the iPhone and in Tether Client, with two SIMs): the SIM a *new* message
+  starts on. *Phone's default* (as before, and still the default) or one of the SIMs by name; a SIM no longer in the
+  Android phone falls back to the phone's default. It is also where a new message to a number you have no
+  conversation with starts (#97, thanks @ppouria).
 - **A reply goes out on the SIM the text came in on.** A conversation starts on the SIM its other side last wrote
   to (a text from the other side moves it, also over a SIM you had chosen; your own texts do not), and still
   remembers the SIM you pick with the SIM button. It wins over *SIM for texts*, which only decides where a
@@ -42,8 +43,8 @@
 - Calls do not follow texts: with *SIM for calls* on *Phone's default* a call still takes the SIM you picked in the
   conversation with that number, else the Android phone's default, as in 1.3.5.
 - A conversation that is open follows a text that arrives on the other SIM, and *New message* starts on the SIM of the
-  number's conversation once its number is typed (until the SIM button is used there). iPhone only: Tether Client keeps
-  choosing the SIM per conversation as before.
+  number's conversation once its number is typed (until the SIM button is used there). In Tether Client a new message
+  opens the number's conversation, which starts on its SIM in the same way.
 
 ## 1.3.5 — 2026-12-06
 
