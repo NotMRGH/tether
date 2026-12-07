@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.7 — 2026-12-07
+
 ### Call audio
 
 - Android phone, Samsung phones with a Qualcomm chip (Galaxy A73, A52s and others): the default microphone setting
