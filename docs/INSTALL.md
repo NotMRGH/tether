@@ -151,10 +151,21 @@ On a second Android phone: open Tether Client and scan the same QR code ([ANDROI
 
 ## 6. First call
 
-1. Ask someone to call one of your SIM numbers: the iPhone rings with its own call screen. Answer there.
-2. Place a call from the Keypad tab and choose the SIM.
-3. On the Android phone, **Run the self-test** in Help and diagnostics during a call shows which audio paths
-   work on that phone.
+1. Open **Link › Test your first call** on the iPhone or Android Client. It shows whether the SIM phone is linked,
+   whether its audio helper is running, and any known audio limitation.
+2. Ask someone you know to call one of your SIM numbers while the client is locked. Answer on the client. Keep the
+   SIM phone within Bluetooth range and out of earshot so its microphone cannot pick up your voice.
+3. Mark what worked on the client: the device rang while locked, you heard the caller, and the caller heard you.
+   The checks are saved on the client for the current pairing. You can clear them and test again.
+4. If audio fails, run the existing call-audio self-test during a call. On iPhone it is in **Link › Call audio**.
+   On Android Client it is in **Link › Diagnostics**. The SIM phone also has it in **Help and diagnostics**.
+
+<img src="images/first-call-en.png" width="250" alt="First-call guide on iPhone showing all three checks confirmed (demo data)">
+
+To test outgoing calls, place a call from **Keypad** and choose the SIM.
+To check everyday reliability, repeat after restarting the SIM phone, switching or leaving Wi-Fi, and reconnecting
+after a brief Bluetooth interruption. Add the results and the SIM phone's model and firmware version to a
+[device report](https://github.com/amirwmr/tether/issues/new?template=device_report.yml).
 
 ## 7. Bluetooth tethering and internet
 

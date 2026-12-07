@@ -122,6 +122,13 @@ jobs:
       - name: Swift package TetherCore builds at this tag
         working-directory: ios/TetherCore
         run: swift build -c release
+      # An app linked against an older iOS SDK keeps that SDK's look on newer systems (iOS 18's on iOS 26 and 27),
+      # whatever its deployment target. The IPA is built with the newest Xcode the runner has: the same file still
+      # installs on iOS 16 and later, and each iOS version shows its own look.
+      - name: Newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
       - name: XcodeGen
         run: brew install xcodegen && cd ios && xcodegen generate --quiet
       - name: iPhone app (Release, unsigned)
@@ -135,7 +142,9 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           app=$(find ios/build-release/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
-          /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' -c 'Print CFBundleVersion' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' -c 'Print CFBundleVersion' -c 'Print DTSDKName' "$app/Info.plist"
+          sdk=$(/usr/libexec/PlistBuddy -c 'Print DTPlatformVersion' "$app/Info.plist")
+          [ "${sdk%%.*}" -ge 26 ] || { echo "Built with the iOS $sdk SDK: iOS 26 and 27 would show the old look"; exit 1; }
           mkdir -p work/Payload dist
           cp -R "$app" work/Payload/
           (cd work && zip -qry "../dist/Tether-$VERSION-unsigned.ipa" Payload)

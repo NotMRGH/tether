@@ -3,8 +3,6 @@ package app.tether.client.ui
 import app.tether.client.model.NumberShape
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.util.Linkify
@@ -14,9 +12,11 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
 import app.tether.client.R
+import app.tether.client.copyText
 import app.tether.client.model.ScheduleTimes
 import app.tether.client.model.ScheduledText
 import app.tether.client.model.ThreadLayout
+import app.tether.client.model.verificationCode
 import app.tether.core.Sms
 
 /**
@@ -35,6 +35,8 @@ class ThreadActivity : Activity() {
     private lateinit var sendButton: View
     private var sub: Int? = null
     private var lastCount = -1
+    /** The next render scrolls to the end (a text was just sent). */
+    private var toEnd = false
     /** The first text that was unread when the conversation opened (the "Unread messages" line goes above it). */
     private var unreadFrom: Long? = null
     private var unreadChecked = false
@@ -65,7 +67,7 @@ class ThreadActivity : Activity() {
         header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(12), dp(8), dp(8)) }
         title = label(app.displayName(address), size = 19f, bold = true).apply { setSingleLine() }
         header.addView(title.weight())
-        header.addView(iconButton(R.drawable.ic_call, getString(R.string.call), R.color.accent) { app.dial(address, sub) })
+        header.addView(iconButton(R.drawable.ic_call, getString(R.string.call), R.color.accent) { callChoosingSim(address, rememberedFor = address) })
         header.addView(iconButton(R.drawable.ic_more_vert, getString(R.string.more_options)) { menu() })
         root.addView(header)
         selBar = LinearLayout(this).apply {
@@ -144,7 +146,10 @@ class ThreadActivity : Activity() {
         s.markRead(thread)
         showSim = s.sims.size > 1 && msgs.mapTo(HashSet()) { it.sub }.size > 1
         val items = ThreadLayout.build(msgs, ::dayStart, unreadFrom).also { items = it }
-        val atEnd = list.lastVisiblePosition >= list.count - 2
+        val atEnd = list.count == 0 || list.lastVisiblePosition >= list.count - 2
+        // Where the reader is, kept when the rows are rebuilt (a new adapter starts at the end of a bottom-stacked list).
+        val keepAt = list.firstVisiblePosition
+        val keepTop = list.getChildAt(0)?.top ?: 0
         // The texts waiting to be sent by the Android phone come last, as dashed bubbles.
         val waiting = s.scheduledFor(address)
         val rows: List<Any> = items + waiting
@@ -168,7 +173,12 @@ class ThreadActivity : Activity() {
             // Lit for a moment, then as the others.
             list.postDelayed({ focus = null; render() }, 1600)
         } else if (first && unreadAt >= 0) list.setSelectionFromTop(unreadAt, dp(8))
-        else if (atEnd || msgs.size + waiting.size != lastCount) list.setSelection(rows.size - 1)
+        else if (atEnd || toEnd || msgs.size + waiting.size != lastCount) {
+            // After the rows are laid out, so the newest text (and the space under it) is fully in view.
+            list.setSelection(rows.size - 1)
+            list.post { list.setSelection(list.count - 1) }
+        } else list.setSelectionFromTop(keepAt, keepTop)
+        toEnd = false
         lastCount = msgs.size + waiting.size
         list.post { updatePinned() }
     }
@@ -302,7 +312,15 @@ class ThreadActivity : Activity() {
         if (mine) side?.let { wrap.addView(it) }
         wrap.addView(body, LinearLayout.LayoutParams(-2, -2))
         if (!mine) side?.let { wrap.addView(it) }
-        return wrap
+        val code = if (picking) null else m.verificationCode()
+        if (code == null) return wrap
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(wrap, LinearLayout.LayoutParams(-1, -2))
+            addView(button(getString(R.string.copy_code), Look.TEXT, iconId = R.drawable.ic_copy) {
+                copyText(code, sensitive = true)
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
+        }
     }
 
     /**
@@ -352,18 +370,12 @@ class ThreadActivity : Activity() {
             s.deleteMessages(listOf(m.id)); s.sendSms(address, m.body, sub); stopPicking() } }
         act(if (allStarred) R.drawable.ic_star else R.drawable.ic_star_border, getString(if (allStarred) R.string.unstar else R.string.star),
             if (allStarred) R.color.warn else R.color.text) { s.setStarred(sel.map { it.id }, !allStarred); stopPicking() }
-        act(R.drawable.ic_copy, getString(R.string.copy)) { copy(sel.joinToString("\n\n") { it.body }); stopPicking() }
+        act(R.drawable.ic_copy, getString(R.string.copy)) { copyText(sel.joinToString("\n\n") { it.body }); stopPicking() }
         act(R.drawable.ic_delete, getString(R.string.delete), R.color.bad) {
             AlertDialog.Builder(this).setMessage(getString(R.string.delete_texts_confirm, sel.size))
                 .setPositiveButton(R.string.delete) { _, _ -> s.deleteMessages(sel.map { it.id }); stopPicking() }
                 .setNegativeButton(android.R.string.cancel, null).show()
         }
-    }
-
-    private fun copy(text: String) {
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("text", text))
-        // Android 13+ shows its own "copied" confirmation.
-        if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(this, R.string.copied, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /** Part of a text: the text, selectable (hold a word, drag the handles, Copy), or Copy all. */
@@ -378,7 +390,7 @@ class ThreadActivity : Activity() {
             addView(android.widget.ScrollView(context).apply { addView(tv) })
         }
         AlertDialog.Builder(this).setTitle(R.string.select_text).setView(box)
-            .setPositiveButton(R.string.copy_all) { _, _ -> copy(m.body); stopPicking() }
+            .setPositiveButton(R.string.copy_all) { _, _ -> copyText(m.body); stopPicking() }
             .setNegativeButton(R.string.done_selecting, null).show()
     }
 
@@ -447,6 +459,7 @@ class ThreadActivity : Activity() {
         val text = input.text.toString()
         if (text.isBlank()) return
         app.state.sendSms(address, text, sub)
+        toEnd = true   // what you send is always shown, also when you had scrolled up to read
         if (thread == Long.MIN_VALUE) thread = app.state.threadFor(address) ?: thread
         input.setText("")
         render()

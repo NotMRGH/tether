@@ -27,9 +27,4 @@ class GattChunkTest {
     @Test fun emptyWriteSendsNothing() {
         assertEquals(0, GattTransport.chunk(ByteArray(0), 23).size)
     }
-
-    @Test fun backPressureLimitAllowsAFullRecord() {
-        // A 65 000-byte message must still fit after the queue drains below the limit.
-        assertTrue(GattTransport.MAX_QUEUED >= 16 * 1024)
-    }
 }

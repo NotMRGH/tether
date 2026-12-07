@@ -85,6 +85,11 @@ The iPhone app and the Android client follow these rules; a client of your own s
   adb, and so the helper, when its USB cable is pulled out, and off Wi-Fi it cannot come back) and, during a call that
   has no call audio for that reason, `noCallAudio` "wifi": show "No call audio: turn on Wi-Fi on the Android phone
   for a moment" on the call screen.
+- **Ring back when the far end rings.** A dialing `call.state` may carry `alerting` (phones after 1.3.4): stay silent
+  while it is `false`, play your ringback from `true`; without it, start 3 s after the dial. Stop for good, for that
+  call, once the far end is audible or the call connects: `RingbackGate` does all of it (feed it every `call.state`,
+  your dial and the far end's audio). A ringback from the tap sounds fake, and one switched on again by a repeated
+  "dialing" plays over the answer.
 - **Play the end tone.** An ended `call.state` may carry `tone` (phones after 1.2.6): play "busy" and "congestion"
   locally for about 3 s and show "Busy" / "Call failed" before the call screen goes; the user ending it stops the tone
   at once. "ended" may be ignored. Without it a busy or failed number just disappears.
@@ -141,7 +146,7 @@ In Xcode: Product › Build Documentation. The wire format itself is specified i
 | Records (§2, §4) | `Record`, `RecordKind`, `RecordReader` (reassembles a byte stream), `SecureSession` (AES-256-GCM, strict counters), `SessionError`, `FramingError`, `Proto` (channels, lengths) |
 | Control messages (§5) | `Control` (encode / decode the `{t, id, re, b}` envelope), `MessageHeader`, `MsgType` (every type name), one `Codable` struct per body: `StatusBody` (with `helper.audio` / `audioUnavailable` since 1.2), `SyncBody`, `Sms`, `SmsNew`, `SmsBatch`, `SmsSend`, `Contact`, `ContactsBatch`, `CallInfo`, `CallEntry`, `CallsBatch`, `NetState`, `BlockLists`, `SyncIds`, `UssdSend` / `UssdResult` (`session` after 1.3.0) / `UssdReply`, `SmsSchedule` / `SmsUnschedule` / `SmsScheduled` (after 1.3.0), … |
 | Call audio | `AudioFrame` (channel 1 payload), `AudioStart`, `LibOpusEncoder`, `LibOpusDecoder` (with packet-loss concealment), `G711`, `PlayoutBuffer` (stall backlog kept and drained in pauses since 1.2: `maxBacklogSeconds`, `speechTrimmed`), `SampleRing`, `JitterBuffer` |
-| Call rules | `HangUpGuard` (late call states after a local hang-up), `CallEndTone` / `CallEndToneGenerator` (the busy and failure tones of `call.state` `tone`), `DownlinkRate` (the rate a µ-law frame carries) |
+| Call rules | `HangUpGuard` (late call states after a local hang-up), `CallEndTone` / `CallEndToneGenerator` (the busy and failure tones of `call.state` `tone`), `RingbackGate` (when the local ringback plays, from `call.state` `alerting`; after 1.3.4), `DownlinkRate` (the rate a µ-law frame carries) |
 | Text | `MessageText` / `ParsedMessage` (links, numbers, e-mail, one-time codes, `*bold*`), `OTPExtractor`, `PhoneNumber`, `PhoneFormat` (grouping by country), `DialLink` (`tel:` links, numbers in free text), `NumberShape`, `SearchText`, `UssdCode` |
 | Bluetooth link (Apple) | `TetherLink`, `TetherLinkDelegate`, `IdentityStore`, `TetherUUID` |
 

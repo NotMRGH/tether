@@ -257,6 +257,85 @@
       },
       "wifi": false,
       "adbWifi": true
+    },
+    "callfwd": {
+      "device": "Test Phone",
+      "battery": 81,
+      "charging": true,
+      "sims": [
+        {
+          "slot": 0,
+          "sub": 3,
+          "name": "SIM 1",
+          "carrier": "Test Carrier",
+          "number": "+10000000001",
+          "signal": 3,
+          "net": "LTE",
+          "service": "in",
+          "roaming": false,
+          "country": "us"
+        },
+        {
+          "slot": 1,
+          "sub": 2,
+          "name": "SIM 2",
+          "carrier": "Test Carrier",
+          "signal": 0,
+          "net": "5G",
+          "service": "none",
+          "roaming": true
+        }
+      ],
+      "defaultSub": 2,
+      "dialer": true,
+      "helper": {
+        "state": "running",
+        "method": "callfwd",
+        "capture": "callfwd",
+        "up": true,
+        "down": true,
+        "silent": "full",
+        "micMute": false,
+        "uplink": "ok",
+        "mic": "auto",
+        "micPath": "off",
+        "audio": "full",
+        "needsWifi": true
+      },
+      "wifi": true,
+      "adbWifi": true,
+      "clients": [
+        {
+          "name": "Test iPhone",
+          "kind": "iphone",
+          "self": true,
+          "audio": true
+        },
+        {
+          "name": "Test Android",
+          "kind": "android",
+          "self": false,
+          "audio": false
+        }
+      ],
+      "tools": {
+        "ussd": true,
+        "find": true,
+        "ringer": true
+      },
+      "ringer": "vibrate",
+      "dnd": false,
+      "caps": [
+        "x.tether.echo/1",
+        "x.com.example.battery/1",
+        "x.com.example.battery/2"
+      ],
+      "ext": {
+        "x.com.example.battery": {
+          "low": false,
+          "at": 15
+        }
+      }
     }
   }
 }

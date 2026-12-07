@@ -88,6 +88,10 @@ class AudioOwnerTest {
         assertFalse(AudioOwner.showsPhoneScreen(false, owner = iphone, blocked = false))
         assertTrue("answered on the phone itself", AudioOwner.showsPhoneScreen(false, owner = null as Client?, blocked = false))
         assertTrue("the phone gives no call audio", AudioOwner.showsPhoneScreen(false, owner = iphone, blocked = true))
+        // #59, #75: switched off, a call ringing while a client is linked opens no screen on the phone either.
+        assertFalse("ringing, a client linked", AudioOwner.showsPhoneScreen(false, owner = null as Client?, blocked = false, ringingWithClient = true))
+        assertTrue("ringing, setting on", AudioOwner.showsPhoneScreen(true, owner = null as Client?, blocked = false, ringingWithClient = true))
+        assertTrue("ringing on a phone with no call audio: its screen shows", AudioOwner.showsPhoneScreen(false, owner = null as Client?, blocked = true, ringingWithClient = true))
     }
 
     @Test fun blockedIsRememberedPerFirmware() {

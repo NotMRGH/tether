@@ -19,6 +19,38 @@ import org.junit.Test
 
 /** When the helper opens a call's audio (OpenGate), what it reports about dead paths (PathWatch), when the app restarts it. */
 class CallPathTest {
+    @Test fun telephonyTrackCanMoveFromSpeakerToCallBeforeRoutingSettles() {
+        var now = 0L
+        val route = InjectChoice.awaitRoute("telephony_tx", { now }, { now += it }) {
+            if (now < 80) 2 else InjectChoice.TYPE_TELEPHONY
+        }
+        assertEquals(InjectChoice.TYPE_TELEPHONY, route)
+        assertEquals(80L, now)
+    }
+
+    @Test fun aReportedTelephonyMisrouteDoesNotBecomeAnUnknownRoute() {
+        var now = 0L
+        val route = InjectChoice.awaitRoute("telephony_tx", { now }, { now += it }) {
+            if (now < 30) 2 else -1
+        }
+        assertEquals(2, route)
+        assertEquals(120L, now)
+    }
+
+    @Test fun routeWaitingKeepsTheExistingDeadlineAndOtherMethodsReturnImmediately() {
+        var now = 0L
+        assertEquals(2, InjectChoice.awaitRoute("intercept", { now }, { now += it }) { 2 })
+        assertEquals(0L, now)
+        assertEquals(InjectChoice.TYPE_TELEPHONY, InjectChoice.awaitRoute("telephony_tx", { now }, { now += it }) {
+            InjectChoice.TYPE_TELEPHONY
+        })
+        assertEquals(0L, now)
+        assertEquals(2, InjectChoice.awaitRoute("telephony_tx", { now }, { now += it }) { if (now < 460) -1 else 2 })
+        assertEquals(500L, now)
+        assertEquals(-1, InjectChoice.awaitRoute("telephony_tx", { now }, { now += it }) { -1 })
+        assertEquals(1000L, now)
+    }
+
     private val refused = "IllegalStateException:  not available in mode MODE_NORMAL"
 
     @Test fun nothingOpensWhileTheCallHasNoAudioMode() {

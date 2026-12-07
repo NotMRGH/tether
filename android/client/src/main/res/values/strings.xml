@@ -50,6 +50,7 @@
     <string name="clear_recents_confirm">Clear all recent calls on the Android phone?</string>
     <string name="clients">Devices: %1$s</string>
     <string name="copy">Copy</string>
+    <string name="copy_code">Copy code</string>
     <string name="copy_number">Copy number</string>
     <string name="data_sim">Mobile data SIM</string>
     <string name="decline">Decline</string>
@@ -319,4 +320,33 @@
     <string name="chip_down">Move down</string>
     <string name="chips_some">%1$s (some of them)</string>
     <string name="chip_drag">Drag to move</string>
+
+    <!-- Guided first call -->
+    <string name="first_call_title">Test your first call</string>
+    <string name="first_call_subtitle">Check locked-screen ringing and two-way audio</string>
+    <string name="first_call_setup">Call setup</string>
+    <string name="first_call_disconnected">Reconnect to the SIM phone to check call setup.</string>
+    <string name="first_call_waiting">Waiting for call setup from the SIM phone.</string>
+    <string name="first_call_default_dialer">Set Tether as the default phone app on the SIM phone before testing.</string>
+    <string name="first_call_audio_on_sim">You can control calls here. Call audio stays on the SIM phone.</string>
+    <string name="first_call_helper_wifi">Connect the SIM phone to Wi-Fi to start the audio helper.</string>
+    <string name="first_call_helper_stopped">Start the audio helper on the SIM phone to test call audio here.</string>
+    <string name="first_call_mic_permission">Allow microphone access on this device to test whether the caller can hear you.</string>
+    <string name="first_call_helper_running">The audio helper is running. Try a call to check audio in both directions.</string>
+    <string name="first_call_ring_instructions">Ask someone you know to call the SIM number while this device is locked. Answer here when it rings.</string>
+    <string name="first_call_audio_instructions">Keep the SIM phone within Bluetooth range but far enough away that its microphone cannot pick up your voice. Confirm that you can hear each other on this device.</string>
+    <string name="first_call_results">Your results</string>
+    <string name="first_call_ring">This device rang while locked</string>
+    <string name="first_call_hear">I heard the caller on this device</string>
+    <string name="first_call_heard">The caller heard me through this device</string>
+    <string name="first_call_confirmed">Locked-screen ringing and two-way audio confirmed in your test.</string>
+    <string name="first_call_unconfirmed">Mark each check that worked in your call.</string>
+    <string name="first_call_clear">Clear test results</string>
+    <string name="first_call_diagnostics_help">If either direction fails, run the call-audio self-test from Diagnostics during a call.</string>
+    <!-- Link › Calls › SIM for calls (#81) -->
+    <string name="call_sim">SIM for calls</string>
+    <string name="call_sim_default">Phone\'s default</string>
+    <string name="call_sim_ask">Ask every time</string>
+    <string name="sim_n_name">SIM %1$d · %2$s</string>
+    <string name="call_sim_help">Calls from Contacts, Messages and conversations go out on this SIM; with Ask every time, a call from another app opens the keypad, which has a button per SIM. Recents calls back on the SIM the call used. Phone\'s default: the SIM chosen in your conversation with that number, else the Android phone\'s default for calls.</string>
 </resources>

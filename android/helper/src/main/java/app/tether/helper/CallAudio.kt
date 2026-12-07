@@ -9,6 +9,7 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.PI
@@ -135,8 +136,13 @@ object CallAudio {
                 val dev = telephonyDevice(false) ?: run { r.release(); error("no telephony input device") }
                 r.preferredDevice = dev
             }
+            // Samsung's call-forwarding mode (CallForward): the far end arrives on the microphone input.
+            "callfwd" -> callFwdRecord(rate)
             else -> error("unknown capture method $method")
         }
+        // Samsung's call-forwarding mode: the caller's level differs from call to call, so a fresh adaptive gain per call.
+        val agc = if (method == "callfwd") CallForward.Agc() else null
+        if (agc != null) CallFwdLevel.reset()
         if (rec.state != AudioRecord.STATE_INITIALIZED) {
             rec.release(); error("AudioRecord not initialized")
         }
@@ -148,7 +154,9 @@ object CallAudio {
             override val name = method
             private var readFrames = 0L
             private val ts = android.media.AudioTimestamp()
-            override fun read(buf: ShortArray) = rec.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING).also { if (it > 0) readFrames += it }
+            override fun read(buf: ShortArray) = rec.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING).also {
+                if (it > 0) { readFrames += it; if (agc != null) { agc.process(buf, it); CallFwdLevel.add(buf, it) } }
+            }
             override fun bufferFrames() = rec.bufferSizeInFrames
             override fun capturedFrames(): Long = if (rec.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_MONOTONIC) != AudioRecord.SUCCESS) -1
                 else ts.framePosition + (System.nanoTime() - ts.nanoTime) * rec.sampleRate / 1_000_000_000L
@@ -173,6 +181,76 @@ object CallAudio {
         }
     }
 
+    /** The call-forwarding capture: the microphone input, else voice recognition, else unprocessed. */
+    private fun callFwdRecord(rate: Int): AudioRecord {
+        val tried = ArrayList<String>()
+        for (src in listOf(MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.UNPROCESSED)) {
+            val r = try { buildRecord(src, rate) } catch (t: Throwable) { tried.add("$src: ${t.message}"); continue }
+            if (r.state == AudioRecord.STATE_INITIALIZED) return r
+            r.release(); tried.add("$src: not initialized")
+        }
+        error("no call-forwarding capture (${tried.joinToString("; ")})")
+    }
+
+    /** The far end's level on the call-forwarding capture after the gain: speech frames only, for INFO and reports. */
+    object CallFwdLevel {
+        private val h = CallForward.LevelHistogram()
+        fun reset() = h.reset()
+        fun add(buf: ShortArray, n: Int) = h.add(CallForward.rmsDb(buf, n))
+        /** Active speech level in dBFS (CallForward.LevelHistogram), NaN before any speech. */
+        fun db(): Double = h.activeDb()
+        fun speechFrames(): Int = h.frames()
+    }
+
+    // ---------------------------------------------------------------- call-forwarding switches (CallForward)
+
+    fun callFwdRead(s: CallForward.Switch): CallForward.State =
+        runCatching { CallForward.parse(s.key, am.getParameters(s.key)) }.getOrDefault(CallForward.State.ABSENT)
+
+    fun callFwdSet(s: CallForward.Switch, on: Boolean) { runCatching { am.setParameters("${s.key}=$on") } }
+
+    /**
+     * Switches the mode on for [callId] (marker first, so a crash still leaves a trace); null when no switch took. Never
+     * without the marker: a mode on that no marker records could never be switched off again by a starting helper.
+     */
+    fun callFwdOn(callId: String): CallForward.Switch? {
+        CallFwdMarker.write(CallForward.Marker(CallForward.Switch.FIRST, callId))
+        if (CallFwdMarker.read() == null) { ShellEnv.log("call forwarding not used: its marker could not be written"); return null }
+        val s = CallForward.switchOn(::callFwdRead, ::callFwdSet)
+        if (s == null) { if (callFwdOff()) CallFwdMarker.clear() } else CallFwdMarker.write(CallForward.Marker(s, callId))
+        return s
+    }
+
+    /** Switches both off; the marker goes only once both read off (else the next start tries again). */
+    fun callFwdOff(): Boolean = CallForward.switchOff(::callFwdRead, ::callFwdSet).also { if (it) CallFwdMarker.clear() }
+
+    /**
+     * A starting helper's (and the app's `callfwd off` without a helper's) clean-up: both switches off only when Tether's
+     * marker says Tether switched the mode on; a switch on without it is Samsung's own and is left alone. True when
+     * nothing of Tether's is left on.
+     */
+    fun callFwdOffLeftover(): Boolean =
+        if (!CallForward.isLeftover(CallFwdMarker.read(), resuming = null)) true
+        else callFwdOff().also { ShellEnv.log("call forwarding leftover switched off: $it") }
+
+    /** `callfwd` CLI and problem reports: both switches and the marker. */
+    fun callFwdState(): JSONObject = JSONObject()
+        .put("first", callFwdRead(CallForward.Switch.FIRST).name.lowercase())
+        .put("second", callFwdRead(CallForward.Switch.SECOND).name.lowercase())
+        .put("marker", CallFwdMarker.read()?.text() ?: JSONObject.NULL)
+
+    /** Whether a headset is connected: then the call goes there and the mode is never used. */
+    fun headsetConnected(): Boolean = runCatching {
+        CallForward.isHeadset(am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type })
+    }.getOrDefault(false)
+
+    object CallFwdMarker {
+        private val file = java.io.File("/data/local/tmp/tether-callfwd")
+        fun write(m: CallForward.Marker) { runCatching { file.writeText(m.text()) } }
+        fun read(): CallForward.Marker? = runCatching { if (file.exists()) CallForward.Marker.parse(file.readText()) else null }.getOrNull()
+        fun clear() { runCatching { file.delete() } }
+    }
+
     private fun buildRecord(source: Int, rate: Int): AudioRecord {
         val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val b = AudioRecord.Builder()
@@ -187,7 +265,7 @@ object CallAudio {
 
     /**
      * Opens an uplink injection; [bufferMs] caps the playback buffer (what the uplink waits in it at most). The track is
-     * playing when this returns, and Android has had [ROUTE_WAIT_MS] to report its route ([Inject.routedType]: the
+     * playing when this returns, and Android has had time to report its route ([Inject.routedType]: the
      * caller judges it, see [InjectChoice]). A `telephony_tx` track routed anywhere but Telephony Tx is never returned.
      */
     fun openInject(method: String, rate: Int, bufferMs: Int = 40): Inject {
@@ -210,9 +288,6 @@ object CallAudio {
     /** A `telephony_tx` track that Android routed somewhere other than the call's uplink (already released). */
     class MisroutedException(msg: String) : IllegalStateException(msg)
 
-    /** How long a just-started track may take before Android reports its route. */
-    const val ROUTE_WAIT_MS = 500L
-
     private fun openInjectOnce(method: String, rate: Int, bufferMs: Int, lowLatency: Boolean): Inject {
         var policy: Any? = null
         val track: AudioTrack = when (method) {
@@ -223,6 +298,9 @@ object CallAudio {
                 val dev = telephonyDevice(true) ?: run { t.release(); error("no telephony output device") }
                 if (!t.setPreferredDevice(dev)) { t.release(); error("setPreferredDevice refused") }
             }
+            // Samsung's call-forwarding mode (CallForward): voice-communication audio goes to the far end. Android still
+            // reports the earpiece as its route, so the telephony_tx route check below never applies to it.
+            "callfwd" -> buildTrack(rate, AudioAttributes.USAGE_VOICE_COMMUNICATION, lowLatency = false)
             "policy_mix" -> {
                 val dev = telephonyDevice(true) ?: error("no telephony output device")
                 policy = registerUplinkPolicy(dev, rate)
@@ -242,9 +320,11 @@ object CallAudio {
         // The track is routed once it plays: Telephony Tx asked for and anything else granted means the iPhone's voice
         // would play on this phone instead of going into the call. No route reported (issue #14) is not refused here:
         // the caller uses such a track only when no other method is routed to the call.
-        val type = awaitRoute(track)
+        val type = InjectChoice.awaitRoute(method, SystemClock::elapsedRealtime, Thread::sleep) {
+            track.routedDevice?.type ?: -1
+        }
         if (method == "telephony_tx" && type >= 0 && type != AudioDeviceInfo.TYPE_TELEPHONY) {
-            val to = track.routedDevice?.let { "${it.type}:${it.productName}" } ?: "nothing"
+            val to = track.routedDevice?.takeIf { it.type == type }?.let { "${it.type}:${it.productName}" } ?: type.toString()
             runCatching { track.stop() }; track.release()
             throw MisroutedException("routed to $to, not to the call (Telephony Tx)${if (lowLatency) " (low-latency track)" else ""}")
         }
@@ -254,7 +334,10 @@ object CallAudio {
             override fun write(buf: ShortArray, n: Int) { val w = track.write(buf, 0, n, AudioTrack.WRITE_BLOCKING); if (w > 0) { written += w; writes++ } }
             override fun queuedFrames(): Int = (written - (track.playbackHeadPosition.toLong() and 0xffffffffL)).toInt()
             private val ts = android.media.AudioTimestamp()
-            @Synchronized override fun playedFrames(): Long = if (!track.getTimestamp(ts)) -1 else ts.framePosition + (System.nanoTime() - ts.nanoTime) * track.sampleRate / 1_000_000_000L
+            /** In the call-forwarding mode the timestamp runs slow (CallForward.trustsTimestamp): the play head counts there. */
+            private val trustTs = CallForward.trustsTimestamp(method)
+            @Synchronized override fun playedFrames(): Long = if (!trustTs) track.playbackHeadPosition.toLong() and 0xffffffffL
+                else if (!track.getTimestamp(ts)) -1 else ts.framePosition + (System.nanoTime() - ts.nanoTime) * track.sampleRate / 1_000_000_000L
             @Volatile private var writes = 0
             @Volatile private var timed = false
             override fun pendingFrames(): Int {
@@ -292,16 +375,6 @@ object CallAudio {
             .setTransferMode(AudioTrack.MODE_STREAM)
             .setPerformanceMode(if (lowLatency) AudioTrack.PERFORMANCE_MODE_LOW_LATENCY else AudioTrack.PERFORMANCE_MODE_NONE)
             .build()
-    }
-
-    /** The device type a just-started track is routed to, waiting up to [ms] for the policy to route it (-1: none). */
-    private fun awaitRoute(track: AudioTrack, ms: Long = ROUTE_WAIT_MS): Int {
-        val end = System.currentTimeMillis() + ms
-        while (true) {
-            val t = track.routedDevice?.type
-            if (t != null || System.currentTimeMillis() > end) return t ?: -1
-            Thread.sleep(10)
-        }
     }
 
     /** Whether a track routed to device [type] feeds the call's uplink ([testLine]: the VoIP test line's remote submix). */
@@ -445,6 +518,53 @@ object CallAudio {
             res.put(r)
         }
         return JSONObject().put("methods", res).apply { chosen?.let { put("chosen", it) } }
+    }
+
+    /**
+     * The self-test's `inject:callfwd` row on Samsung phones. If a switch answers, the test runs with the
+     * mode on, a 1 kHz tone played, the uplink listened to where the phone lets us (else the microphone input leaving the
+     * room counts, as an unverified sign), the mode always off at the end.
+     */
+    fun callFwdSelfTest(rate: Int = 16000): JSONObject? {
+        if (!Build.MANUFACTURER.equals("samsung", ignoreCase = true)) return null
+        CallForward.unavailableSelfTestRow(callFwdRead(CallForward.Switch.FIRST), callFwdRead(CallForward.Switch.SECOND))
+            ?.let { return it }
+        val frame = rate / 50
+        val buf = ShortArray(frame)
+        var mic: AudioRecord? = null; var up: Capture? = null; var inj: Inject? = null
+        var sw: CallForward.Switch? = null
+        var played = false; var heard: Boolean? = null; var left = false
+        fun micDb(): Double {
+            val m = mic ?: return -99.0
+            var sum = 0.0; var k = 0
+            repeat(10) { val n = m.read(buf, 0, frame); if (n > 0) { sum += CallForward.rmsDb(buf, n); k++ } }
+            return if (k == 0) -99.0 else sum / k
+        }
+        try {
+            mic = runCatching { callFwdRecord(rate).also { it.startRecording() } }.getOrNull()
+            val room = micDb()
+            sw = callFwdOn("selftest") ?: return CallForward.selfTestRow(null, played = false, uplinkHeard = null, micLeftRoom = false)
+            val i = openInject("callfwd", rate).also { inj = it }
+            up = runCatching { openCapture("voice_uplink", rate) }.getOrNull()
+            val tone = tone(1000.0, rate, frame, amp = 8000.0)
+            var base = 0.0; var hit = 0.0
+            up?.let { u -> repeat(10) { val n = u.read(buf); if (n > 0) base += goertzel(buf, n, 1000.0, rate) } }
+            val before = i.playedFrames()
+            repeat(40) { k -> i.write(tone); up?.let { u -> val n = u.read(buf); if (k >= 25 && n > 0) hit += goertzel(buf, n, 1000.0, rate) } }
+            val after = i.playedFrames()
+            played = after < 0 || after > before   // no timestamp: the writes went through, which is all we can know
+            if (up != null && (hit > 0 || base > 0)) heard = (hit / 15) / (base / 10 + 1e-3) > 20
+            val call = micDb()
+            left = room > -99 && call < room - 10
+        } catch (t: Throwable) {
+            return CallForward.selfTestRow(sw, played = false, uplinkHeard = null, micLeftRoom = false)
+                .put("note", "${sw?.label ?: "no"} switch; ${describe(t)}")
+        } finally {
+            inj?.stop(); up?.stop()
+            runCatching { mic?.stop() }; runCatching { mic?.release() }
+            if (sw != null) callFwdOff()
+        }
+        return CallForward.selfTestRow(sw, played, heard, left)
     }
 
     /** Milliseconds from [t0] to the read of the first frame whose level reaches [threshold] (null when none does). */
@@ -755,6 +875,8 @@ object CallAudio {
      * outside a call is not harmless on every phone (issue #13). A muted voice-call stream is always restored.
      */
     fun restoreLocalCallAudio() {
+        // A call-forwarding mode left on (helper crash, restart) silences every later call on this phone.
+        runCatching { callFwdOffLeftover() }
         if (VendorKeys.pending()) {
             runCatching { restoreKeys(silence).forEach { am.setParameters(it) } }
             VendorKeys.cleared()

@@ -7,6 +7,7 @@ import android.app.role.RoleManager
 import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.Settings
+import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.RadioButton
@@ -247,11 +248,30 @@ class PhoneMainScreenTest {
         dailySw.performClick(); Screens.idle()
         assertFalse(beforeDaily == dailySw.isChecked)
 
-        assertTrue(texts(set).toString(), has(set, s(R.string.ui_language)))
-        assertEquals(7, Screens.all(Screens.root(set)).filterIsInstance<RadioButton>().size)
+        val language = Screens.require(set, s(R.string.ui_language)).parent as View
+        assertEquals(Language.TAGS.size + 1, Screens.all(language).filterIsInstance<RadioButton>().size)
         for (tag in Language.TAGS) assertTrue(tag, has(set, Language.nativeName(tag)))
         tap(set, Language.nativeName("fa"))
         assertEquals("fa", Language.get(set))
+    }
+
+    @Test fun samsungCallForwardingIsOffByDefaultAndOnlyOnSamsung() {
+        // Other makers never see it (the mode is Samsung's own audio key).
+        val other = PhoneFixture.open(SettingsActivity::class.java).get()
+        assertFalse(texts(other).toString(), has(other, s(R.string.ui_callfwd_switch)))
+
+        org.robolectric.shadows.ShadowBuild.setManufacturer("samsung")
+        val set = PhoneFixture.open(SettingsActivity::class.java).get()
+        val sw = byDesc(set, s(R.string.ui_callfwd_switch)) as Switch
+        assertFalse("off by default", sw.isChecked)
+        assertFalse(app.hub.audio.callFwdAllowed)
+        app.prefs.edit().putString("call_fwd:" + android.os.Build.MODEL, "failed").apply()
+        sw.performClick(); Screens.idle()
+        assertTrue(app.prefs.getBoolean(Hub.PREF_CALL_FWD, false))
+        assertTrue(app.hub.audio.callFwdAllowed)
+        assertEquals("turning it on tries it anew", null, app.hub.audio.callFwdMemory())
+        sw.performClick(); Screens.idle()
+        assertFalse(app.hub.audio.callFwdAllowed)
     }
 
     // ------------------------------------------------------------------ Help and diagnostics

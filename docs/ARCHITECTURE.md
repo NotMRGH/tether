@@ -32,7 +32,9 @@
 
 - **Sync**: on connect the iPhone asks for everything newer than its last completed sync; the Android phone sends
   pages of texts, calls and contacts, then the ids that still exist (rows deleted on either side disappear), the
-  block and mute lists, and which texts are unread. After that, changes are pushed live.
+  block and mute lists, and which texts are unread. The SIM phone skips deletion reconciliation when it cannot
+  read either history's IDs. It skips contact replacement when it cannot read the contact version or snapshot.
+  A later sync retries both. After the sync, changes are pushed live.
 - **Calls**: Telecom tells the app's InCallService about every call; the hub sends `call.state` to the iPhone, which
   reports it to CallKit. Answer, end, hold and keypad go back the same way. The call audio is captured and injected
   by the helper, Opus-encoded by the app and carried on the link's audio channel.
@@ -55,6 +57,11 @@ two GATT characteristics. Bluetooth link security is never used; security is end
 and L2CAP even when the phones are also connected over classic Bluetooth for tethering (iOS would otherwise move
 GATT between the links and drop the session). Between sessions it only pulses an LE link now and then, which lets
 a waiting iPhone app connect (see protocol/PROTOCOL.md §1).
+
+The SIM phone finishes each GATT record before choosing the next one, so pending call events and audio can go ahead of
+queued sync pages. The sync uses smaller pages for texts, calls, contacts and history IDs on GATT. New call states
+briefly defer unsent sync records while keeping the sync in order. An individual record already being sent, such as
+one with a large contact photo, still has to finish.
 
 ## Background behaviour
 

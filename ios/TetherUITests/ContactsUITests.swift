@@ -30,6 +30,23 @@ final class ContactsUITests: TetherUITestCase {
         wait(element("contacts.list"))
     }
 
+    /// Link › SIM for calls › Ask every time (#81): a contact's Call asks which SIM, by name, before the call starts;
+    /// Cancel calls nobody.
+    func testAskEveryTimeAsksForTheSimFirst() {
+        launch(["-callSim", "ask"])
+        openTab("Contacts")
+        tap(element("contact.0"))
+        wait(element("contact.detail"))
+        tap(button("Call"))
+        wait(text("Choose the SIM for this call."), "Ask every time did not ask")
+        XCTAssertFalse(element("incall.end").exists, "the call started before a SIM was chosen")
+        dismissDialog(button("SIM 2 · Work"))
+        XCTAssertFalse(element("incall.end").waitForExistence(timeout: 1.5), "Cancel started the call")
+        tap(button("Call"))
+        tap(wait(button("SIM 2 · Work")))
+        wait(element("incall.end"), "choosing a SIM did not start the call")
+    }
+
     func testFavouriteInfoOpensTheContact() {
         launch()
         openTab("Contacts")

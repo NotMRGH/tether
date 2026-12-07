@@ -2,13 +2,135 @@
 
 ## Unreleased
 
-## 1.3.4 — 2026-12-04
+## 1.3.5 — 2026-12-06
+
+### Fixes
+
+- Tether Client 1.3.4 no longer crashes when a conversation opens or a text arrives. Its one-time-code detection used
+  a pattern that Android's regex engine rejects (the host JVM of the unit tests accepts it); it now spells out the
+  Unicode digit and space classes and finds the same codes (all 63 shared examples). A unit test now fails on such
+  JVM-only patterns. The iPhone has its own extractor and was not affected. Fixes #79, #89 (#82, thanks @ashkanRmk).
+
+### Android phone
+
+- **Settings › Uplink method** chooses which way into the call (`intercept`, `telephony_tx`, `policy_mix`) a bridged
+  call tries first; the others are still tried after it. **Automatic**, the default, works as before (the last
+  self-test's choice first), and a self-test no longer replaces a manual choice (#80, #37, thanks @NotMRGH).
+
+### iPhone
+
+- A conversation shows the text you just sent all the way to the end, with its "Sending…" / "Sent" line, also when
+  the Android phone's copy replaces it, and keeps the end in view when the keyboard comes up. Tether Client keeps the
+  end in view after you send, and no longer jumps to the end while you read older texts and a status changes.
+- Another Android phone running Tether nearby no longer keeps the iPhone from its own phone: a phone that refuses this
+  iPhone is left alone for 10 minutes while the iPhone keeps waiting for the paired one, and pairing tries the next
+  phone before it says "Pairing code expired" (#88). Tether Client does the same.
+- The iPhone keeps a working link when the Android phone reports that its Bluetooth services changed: any app there
+  that adds or removes a Bluetooth service sends that, and the iPhone restarted the session each time (four times in
+  two days in the owner's log; in a call that cuts the audio). The session is now asked to answer and kept if it does;
+  over GATT, or when Tether restarted on the Android phone, a new session starts as before. Tether Client never
+  restarted for it.
+- While the iPhone looks for the Android phone (after scanning a pairing code, or when the phone is out of reach), the
+  status strip says "Searching…" in orange instead of a red "Out of reach", and Link says "Searching for Android
+  phone…" with what to check: Tether open on the Android phone, Bluetooth on in both (#77, #86, thanks @ashkanRmk).
+  Tether Client already says "Looking for the Android phone…" there.
+
+### Android client
+
+- A failed L2CAP write now ends the session at once and a new one starts; it used to close the channel silently, and
+  the link stayed dead until the 80 s silence check. After two established L2CAP sessions lost their stream (or a
+  framing error) within 15 minutes while Bluetooth stayed connected, Tether Client runs the next session on that
+  connection over GATT; the setup after that session prefers L2CAP again (#50, #87, thanks @ashkanRmk). Not on the
+  iPhone: its L2CAP streams already report a failed write themselves, and the repeated drops of #50 were seen only
+  between two Android phones.
+
+### Calls
+
+- A call you hang up on the iPhone or in Tether Client no longer comes back as "active elsewhere" a few seconds later.
+  When the network is slow to confirm a hang-up (5.2 s on a VoLTE call in the owner's test), Android shows the call
+  as active again for a moment before it ends; the clients now ignore that and ask the Android phone to hang up again.
+- The ringback of a call you dial now starts when the other phone really rings, as on a real phone: silence after the
+  tap until the network says the far end rings, then the tone. The Android phone reads that from the network (its
+  helper's precise call state) and tells the iPhone and Tether Client (`alerting`); with an older Android phone app, or
+  where that state is not available, the tone starts 3 s after the dial. Once the other side was heard or answered,
+  the tone never comes back for that call (it could start again over the far end's audio, #64).
+- **SIM for calls** on the iPhone (Link › Calls) and in Tether Client (Link › Calls), shown with two SIMs: *Phone's
+  default* (as before, and still the default), one of the SIMs by name, or *Ask every time*. Calls from Contacts,
+  Favourites, Messages, links, Shortcuts and Siri follow it; the Keypad's SIM choice and Recents calling back on the
+  SIM the call used still win, and the setting's SIM wins over the SIM chosen for texts in a conversation. *Ask every
+  time* lists the SIMs by name before the call; a SIM no longer in the phone falls back to the phone's default (#81).
+
+### Call audio
+
+- On Samsung phones with call forwarding enabled in Tether, the self-test and Android phone's link log report when
+  neither forwarding switch answers (#83, #64, thanks @ashkanRmk). The clients display the result reported by the
+  Android phone.
+- Give a newly started Telephony Tx track a brief chance to reach the call if Android initially reports another
+  device, still inside the same 500 ms route check (#84, #37, thanks @ashkanRmk). The SIM phone checks the route for
+  both clients.
+
+## 1.3.4 — 2026-12-05
+
+### NotMRGH fork release on 2026-12-04
 
 - The Android phone app has a redesigned keypad, contacts and recent calls interface.
 - The Android phone app has an **Uplink method** choice in Settings on Android 13 and later. It lets you
   try `telephony_tx` or another method on the next call directly from the phone. The self-test can still
   recommend a method for Automatic mode.
 - Both Android apps check for updates from the `NotMRGH/tether` GitHub releases.
+
+### Android phone
+
+- "Show the call screen on this phone" switched off now also keeps the Android phone's screen off while a call rings
+  and a client (iPhone, Tether Client) is linked: only its notification, with Answer and Decline, shows (#59, #75).
+  A call you answer or dial on the Android phone still shows its screen.
+- Sync on the SIM phone preserves the clients' existing texts, recents and contacts when Android temporarily
+  fails to read them. The next successful sync applies deletions normally (#67, thanks @ashkanRmk).
+- On the GATT fallback link, the SIM phone sends smaller sync pages and briefly defers bulk sync at call setup.
+  Ringing and call audio can go ahead as soon as the current record finishes (#69, thanks @ashkanRmk).
+
+### iPhone
+
+- A conversation no longer jitters while you type: the text field keeps its own state, so a keystroke no longer
+  redraws and measures the whole transcript (#78).
+
+### Call audio
+
+- **Samsung call forwarding** (Android phone › Settings, Samsung phones only, **off by default**; #34, thanks
+  @najjarimehran98): on Samsung phones where none of Android's ways into a call opens (Galaxy A14 / A22 class, #64),
+  the audio helper can use Samsung's own call-forwarding mode as a last resort: the phone's microphone and earpiece
+  leave the bridged call, the client's voice goes in, and the other side's voice comes back through the microphone
+  input, brought to speech level. Only when switched on, only after every usual method failed to open (or first, once
+  it carried a call on this phone; once it failed here it is not tried again until the setting is switched off and on),
+  never on the test line or with a headset. It is switched off at the end of every call, when a headset connects, when
+  the client's voice stops going in for 5 seconds (the call goes on as before), whenever the helper starts, and by the
+  app over adb when a call starts without a helper; the main screen says so when nothing could check it. Only what
+  Tether itself switched on is ever switched off (its marker in `/data/local/tmp`), as with Samsung's other keys.
+- The link log, the self-test (`inject:callfwd`, with the setting on), the problem report and the link status
+  (`helper.method` and `capture` `callfwd`) name the mode. No client change is needed: the iPhone and Tether Client
+  show the new method name as they get it, and `audio.uplink` keeps their microphone on while the mode carries the call.
+
+### Calls
+
+- **Link › Test your first call** on iPhone and Android Client shows the current call setup and guides you through
+  checking locked-screen ringing and audio in each direction. Confirmed checks stay on the client for the current pairing;
+  thanks @ashkanRmk.
+
+### Messages
+
+- Tether Client for Android detects one-time verification codes in incoming SMS (#51). Tap **Copy code** in a
+  conversation or from its notification to copy just the digits, including codes written with Persian or Arabic-Indic
+  digits; Android 13+ hides the copied code in its clipboard preview. It finds the same code as the iPhone (one set of
+  examples in `protocol/vectors.json` holds both); thanks @ashkanRmk.
+- One-time codes on both apps: "OTP:482913" (no space after the colon) is found, and an English keyword inside another
+  word ("pin" in "shipping", "code" in "postcode") or a number after a "+" or a currency sign no longer counts as a code.
+
+### The iPhone app's look on iOS 26 and 27
+
+- The iPhone app is built with the newest Xcode and iOS SDK (it was the iOS 18 SDK: an app linked against an older SDK
+  keeps that SDK's look on newer systems). On iOS 26 and 27 it now has the system's current look (the floating tab bar,
+  the glass buttons); iOS 16 to 25 look as before. It is still one IPA for iOS 16 and later. CI builds the app with the
+  runner's default Xcode and with the newest one, and the release fails if the IPA's SDK is older than iOS 26 (#73, thanks @ppouria).
 
 ## 1.3.3 — 2026-12-01
 

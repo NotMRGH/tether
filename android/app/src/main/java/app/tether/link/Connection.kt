@@ -29,7 +29,7 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
     private enum class State { HELLO, FINISH, UP, CLOSED }
 
     private val reader = RecordReader()
-    private var state = State.HELLO
+    @Volatile private var state = State.HELLO
     private var handshake: PeripheralHandshake? = null
     private var pendingStatic: ByteArray? = null
     private var pairing = false
@@ -37,6 +37,7 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
     /** Normal lane (sync pages, status…) and priority lane (handshake, call events, audio). */
     private val queue = LinkedBlockingDeque<Item>()
     private val prio = LinkedBlockingDeque<Item>()
+    private var bulkPausedUntil = 0L
     @Volatile var lastRx = SystemClock.elapsedRealtime(); private set
     /** When the hub last woke this client for being silent (see LinkPolicy.idle); 0: never. */
     @Volatile var wokeAt = 0L
@@ -55,7 +56,9 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
     @Volatile var lastAction = 0L
 
     private class Item(val channel: Int, val payload: ByteArray, val audio: Boolean,
-                       val raw: Record? = null, val at: Long = SystemClock.elapsedRealtime(), val atNs: Long = System.nanoTime())
+                       val raw: Record? = null, val bulk: Boolean = false, val pauseBulkAfter: Boolean = false,
+                       val at: Long = SystemClock.elapsedRealtime(),
+                       val atNs: Long = System.nanoTime())
 
     /** Audio records: queue → written delay, and frames dropped late or for overflow (call statistics). */
     val audioDelay = app.tether.audio.QueueDelay()
@@ -73,10 +76,10 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
     }
 
 
-    fun send(m: Message) {
+    fun send(m: Message, bulk: Boolean = false) {
         if (state != State.UP) return
         val b = fits(m) ?: return
-        queue.put(Item(Proto.CH_CONTROL, b, false))
+        queue.put(Item(Proto.CH_CONTROL, b, false, bulk = bulk))
     }
 
     /** A record body holds at most 65534 bytes: an oversized message is dropped with a log line, never sent
@@ -86,10 +89,10 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
 
     /** Call events jump ahead of normal messages (a big sync may be queued) but keep their own order:
      *  "ringing" then "ended" must never arrive as "ended" then "ringing". */
-    fun sendUrgent(m: Message) {
+    fun sendUrgent(m: Message, pauseBulkAfter: Boolean = false) {
         if (state != State.UP) return
         val b = fits(m) ?: return
-        prio.put(Item(Proto.CH_CONTROL, b, false))
+        prio.put(Item(Proto.CH_CONTROL, b, false, pauseBulkAfter = pauseBulkAfter && transport.label == "gatt"))
     }
 
     /** Audio is dropped when the link is backed up (> 60 ms old at send time). */
@@ -102,14 +105,23 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
 
     private fun sendRaw(r: Record) = prio.put(Item(0, ByteArray(0), false, raw = r))
 
+    private fun nextItem(): Item? {
+        prio.poll()?.let { return it }
+        val next = queue.peek()
+        if (next != null && (!next.bulk || SystemClock.elapsedRealtime() >= bulkPausedUntil)) return queue.poll()
+        return prio.poll(20, TimeUnit.MILLISECONDS)
+    }
+
     private fun writerLoop() {
         try {
             while (state != State.CLOSED) {
-                val it = prio.poll() ?: queue.poll() ?: prio.poll(20, TimeUnit.MILLISECONDS) ?: continue
+                val it = nextItem() ?: continue
                 if (it.raw != null) { transport.write(it.raw.encoded()); continue }
                 if (it.audio && SystemClock.elapsedRealtime() - it.at > 60) { audioDelay.droppedLate(); continue }
                 val s = session ?: continue
                 transport.write(s.seal(it.channel, it.payload).encoded())
+                // Start the pause after the call state goes out, even if a slow record held up the ring.
+                if (it.pauseBulkAfter) bulkPausedUntil = SystemClock.elapsedRealtime() + CALL_SETUP_BULK_PAUSE_MS
                 if (it.audio) audioDelay.written((System.nanoTime() - it.atNs) / 1e6)
             }
         } catch (e: Exception) {
@@ -218,5 +230,8 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
         listener.onClosed(this)
     }
 
-    companion object { const val TAG = "Tether" }
+    companion object {
+        const val TAG = "Tether"
+        private const val CALL_SETUP_BULK_PAUSE_MS = 750L
+    }
 }

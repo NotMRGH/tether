@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import app.tether.R
+import app.tether.audio.CallForwardMemory
 import app.tether.audio.UplinkPreference.Method
 import app.tether.helper.CallAudio
 import app.tether.helper.LocalMutes
@@ -112,7 +113,10 @@ class SettingsActivity : Screen() {
         val inCallMusic = unsupported && LocalMutes.canMute(CallAudio.silence, "telephony_tx")
         // Without a redirect mode the default setting's next step: the maker's own mic switch, where this phone has one that holds.
         val vendor = autoFailed && LocalMutes.autoPlan(CallAudio.silence, app.hub.audio.memory()).vendorMic
+        // Samsung's call-forwarding mode takes the mic out of every bridged call, whatever the setting.
+        val callFwd = app.hub.audio.callFwdAllowed && app.hub.audio.callFwdMemory() == CallForwardMemory.Value.OK
         val note = getString(when {
+            callFwd -> R.string.mic_callfwd_note
             vendor -> R.string.mic_auto_vendor
             autoFailed -> R.string.mic_auto_unavailable
             mic == MicPath.Setting.AUTO -> R.string.mic_auto_note
@@ -140,6 +144,18 @@ class SettingsActivity : Screen() {
                 else -> R.string.uplink_unverified
             }), 12f, if (u == "muted-locally-fixed") R.color.warn else R.color.muted).apply { setPadding(0, dp(4), 0, dp(4)) })
         }
+        callForwarding(c)
+    }
+
+    /**
+     * Samsung's call-forwarding mode (issue #34), on Samsung phones only and off by default: a last resort for phones
+     * where no Android way into the call opens. It writes Samsung audio keys that other phones never need, so it is the
+     * owner's choice, never automatic.
+     */
+    private fun callForwarding(c: LinearLayout) {
+        if (!Build.MANUFACTURER.equals("samsung", ignoreCase = true)) return
+        row(c, null, Tone.NEUTRAL, getString(R.string.ui_callfwd_switch), getString(R.string.ui_callfwd_switch_sub),
+            end = toggle(app.hub.audio.callFwdAllowed, getString(R.string.ui_callfwd_switch)) { on -> app.hub.audio.setCallFwdAllowed(on) })
     }
 
     /** Android's own radio button, in the accent; the row around it takes the tap. */

@@ -113,6 +113,18 @@ jobs:
         run: >
           xcodebuild -project Tether.xcodeproj -scheme Tether -configuration Release -destination 'generic/platform=iOS'
           -derivedDataPath build-gen -skipMacroValidation CODE_SIGNING_ALLOWED=NO build -quiet
+      # The release IPA is built with the newest Xcode on the runner (release.yml); the steps around this one use the
+      # runner's default Xcode (an older SDK), so the app is checked with both.
+      - name: iPhone app build with the newest Xcode (Release, unsigned)
+        working-directory: ios
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          export DEVELOPER_DIR="$x/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -project Tether.xcodeproj -scheme Tether -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build-newest -skipMacroValidation CODE_SIGNING_ALLOWED=NO build -quiet
+          sdk=$(/usr/libexec/PlistBuddy -c 'Print DTPlatformVersion' build-newest/Build/Products/Release-iphoneos/*.app/Info.plist)
+          [ "${sdk%%.*}" -ge 26 ] || { echo "Built with the iOS $sdk SDK: iOS 26 and 27 would show the old look"; exit 1; }
       - name: iPhone app unit tests
         working-directory: ios
         run: |

@@ -47,6 +47,14 @@ public final class TetherLink: NSObject {
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
     private var pairing: PairingCode?
+    /// Other Tether phones nearby that rejected this iPhone: ignored for a while ([ForeignPeripherals], #88).
+    private var foreign = ForeignPeripherals()
+    /// The characteristics are looked up again for a session kept across a services change (no new setup).
+    private var refreshingCharacteristics = false
+    /// Rejects seen in the current pairing attempt, and the timer that reports an expired code if no other phone
+    /// takes the pairing after the first one refused.
+    private var pairingRejects = 0
+    private var pairingRejectTimer: DispatchWorkItem?
     private var channel: CBL2CAPChannel?
     private var rxChar: CBCharacteristic?
     private var txChar: CBCharacteristic?
@@ -101,6 +109,9 @@ public final class TetherLink: NSObject {
         queue.async {
             self.log("pairing with \(code.deviceName)")
             self.pairing = code
+            self.foreign.clear()
+            self.pairingRejects = 0
+            self.pairingRejectTimer?.cancel(); self.pairingRejectTimer = nil
             self.store.peerKey = code.peripheralKey
             self.store.peerName = code.deviceName
             self.store.peripheralID = nil
@@ -265,6 +276,7 @@ public final class TetherLink: NSObject {
             sessionSince = nil
         }
         partialSince = nil
+        refreshingCharacteristics = false
         keepalive?.cancel(); keepalive = nil
         setupWatchdog?.cancel(); setupWatchdog = nil
         l2capTimer?.cancel(); l2capTimer = nil
@@ -371,6 +383,32 @@ public final class TetherLink: NSObject {
         queue.asyncAfter(deadline: .now() + 12, execute: item)
     }
 
+    /// A pairing attempt the phones refused: stop it and say so.
+    private func pairingExpired() {
+        pairingRejectTimer?.cancel(); pairingRejectTimer = nil
+        delegate?.link(self, didFail: "Pairing code expired. Show a new one on the Android phone.")
+        pairing = nil
+        store.peerKey = nil
+        disconnect(reason: "pairing rejected")
+        central.stopScan()
+        state = .unpaired
+    }
+
+    /// After the first phone refused a pairing (perhaps another Tether phone, #88): if no phone takes the code within
+    /// 15 s, the code itself was refused.
+    private func armPairingRejectTimer() {
+        guard pairingRejectTimer == nil else { return }
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pairingRejectTimer = nil
+            guard self.pairing != nil, self.session == nil, !self.settingUp else { return }
+            self.log("no other phone took the pairing code")
+            self.pairingExpired()
+        }
+        pairingRejectTimer = item
+        queue.asyncAfter(deadline: .now() + 15, execute: item)
+    }
+
     /// Exactly one pending retry at a time (stream end + disconnect + errors used to stack several).
     private var retryItem: DispatchWorkItem?
     private func scheduleRetry(after seconds: Double) {
@@ -444,15 +482,21 @@ public final class TetherLink: NSObject {
             if r.kind == RecordKind.reject.rawValue {
                 let reason = r.body.first ?? 0
                 log("rejected by peripheral: \(reason)")
+                if let p = peripheral, ForeignPeripherals.verdict(reason: reason, from: p.identifier, known: store.peripheralID,
+                                                                  pairing: pairing != nil, earlierPairingRejects: pairingRejects) == .stranger {
+                    // Another Tether phone that does not know this iPhone (#88): leave it alone and keep looking for ours.
+                    log("another Tether phone (\(p.identifier)) refused this iPhone: ignored for \(Int(ForeignPeripherals.ignoreFor / 60)) min")
+                    foreign.add(p.identifier, now: Date())
+                    if pairing != nil { pairingRejects += 1; armPairingRejectTimer() }
+                    disconnect(reason: "rejected \(reason) by another phone")
+                    state = .searching
+                    startIfReady()
+                    return
+                }
                 switch reason {
                 case 3 where pairing != nil:
                     // Pairing code expired or already used: stop this pairing attempt.
-                    delegate?.link(self, didFail: "Pairing code expired. Show a new one on the Android phone.")
-                    pairing = nil
-                    store.peerKey = nil
-                    disconnect(reason: "pairing rejected")
-                    central.stopScan()
-                    state = .unpaired
+                    pairingExpired()
                     return
                 case 2:
                     // The Android phone does not (currently) accept this iPhone. Keep our keys – the Android phone may only be
@@ -484,6 +528,7 @@ public final class TetherLink: NSObject {
             handshake = nil
             if pairing != nil {
                 pairing = nil
+                pairingRejectTimer?.cancel(); pairingRejectTimer = nil
                 log("paired")
             }
             if let p = peripheral { store.peripheralID = p.identifier }
@@ -584,6 +629,7 @@ extension TetherLink: CBCentralManagerDelegate {
     public func centralManager(_ central: CBCentralManager, didDiscover p: CBPeripheral,
                                advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard isPaired else { return }
+        if foreign.ignores(p.identifier, now: Date()) { return }
         if let cur = peripheral {
             if cur.state == .connected || cur.identifier == p.identifier && cur.state == .connecting { return }
             // The pending connect targets a stale identifier (Android phone Bluetooth reset / new address): switch.
@@ -638,21 +684,55 @@ extension TetherLink: CBPeripheralDelegate {
     public func peripheral(_ p: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
         guard invalidatedServices.contains(where: { $0.uuid == TetherUUID.service }) else { return }
         log("Android phone services changed")
-        if settingUp && channel == nil && transport == "none" { p.discoverServices([TetherUUID.service]); return }
-        // Tether restarted on the Android phone (an update, a restart): the session this app holds is gone, and while
-        // suspended it is not told that the channel closed. Start a new one on this connection (2026-11-25: 21 minutes
-        // without a session until the app was opened).
-        if session != nil || channel != nil || transport != "none" { failAndRetry("Android phone services changed") }
+        switch ServicesChanged.action(settingUp: settingUp && channel == nil, hasSession: session != nil, transport: transport) {
+        case .rediscover:
+            p.discoverServices([TetherUUID.service])
+        case .checkSession:
+            // Another app on the Android phone may have changed its GATT services; Tether restarting there closes the
+            // L2CAP channel too, but a suspended app is not told (2026-11-25: 21 minutes without a session). Ask the
+            // session to answer, as after a wake, and look the characteristics up again for the wake notification.
+            let now = Date()
+            refreshingCharacteristics = true
+            p.discoverServices([TetherUUID.service])
+            sendNow(MsgType.ping, PingBody(ts: Int64(now.timeIntervalSince1970 * 1000)))
+            queue.asyncAfter(deadline: .now() + WakeCheck.answerSeconds) { [weak self] in
+                guard let self, self.session != nil, self.transport == "l2cap" else { return }
+                if WakeCheck.stale(lastReceived: self.lastReceivedAt, wokenAt: now) {
+                    self.failAndRetry("Android phone services changed")
+                } else {
+                    self.log("the session still answers after the services change: kept")
+                }
+            }
+        case .restart:
+            // A GATT session uses the handles that changed; Tether restarted on the Android phone (an update): new session.
+            failAndRetry("Android phone services changed")
+        case .ignore:
+            break
+        }
     }
 
     public func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
         guard let s = p.services?.first(where: { $0.uuid == TetherUUID.service }) else {
+            if refreshingCharacteristics { refreshingCharacteristics = false; return }   // the session check decides
             failAndRetry("service not found"); return
         }
         p.discoverCharacteristics([TetherUUID.psm, TetherUUID.rx, TetherUUID.tx, TetherUUID.wake], for: s)
     }
 
     public func peripheral(_ p: CBPeripheral, didDiscoverCharacteristicsFor s: CBService, error: Error?) {
+        if refreshingCharacteristics {
+            // An L2CAP session kept across a services change: new handles for the wake notification, no new setup.
+            refreshingCharacteristics = false
+            for c in s.characteristics ?? [] {
+                switch c.uuid {
+                case TetherUUID.rx: rxChar = c
+                case TetherUUID.tx: txChar = c
+                case TetherUUID.wake: p.setNotifyValue(true, for: c)
+                default: break
+                }
+            }
+            return
+        }
         for c in s.characteristics ?? [] {
             switch c.uuid {
             // Nothing here needs link encryption: Tether's own pairing secures the link, never a Bluetooth bond.

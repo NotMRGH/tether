@@ -284,7 +284,6 @@ struct ConversationRow: View {
 struct ThreadView: View {
     @Environment(\.appModel) private var model
     let thread: Int64
-    @State private var text = ""
     @State private var sub: Int?
     @State private var confirmDelete = false
     @State private var confirmBlock = false
@@ -300,6 +299,15 @@ struct ThreadView: View {
     @FocusState private var focused: Bool
 
     private var address: String { model.messages(thread: thread).last?.addr ?? "" }
+
+    /// The id of the transcript's end, below the last bubble and its status line.
+    static let endID = "thread.end"
+    /// Changes when the transcript's end changes: a text added or removed, the newest one replaced (a sent text's
+    /// placeholder by the Android phone's row) or its state changing (sending, sent, not delivered).
+    static func tailKey(_ messages: [Sms]) -> String {
+        guard let last = messages.last else { return "0" }
+        return "\(messages.count)-\(last.id)-\(last.box)"
+    }
 
     /// One row of the transcript: the message plus what Messages derives from its neighbours.
     private struct Row: Identifiable {
@@ -406,21 +414,34 @@ struct ThreadView: View {
                                 .padding(.trailing, 6).padding(.top, -4).padding(.bottom, 8)
                         }
                     }
+                    // The very end of the transcript, below the last status line ("Sending…", "Sent as Text Message"):
+                    // scrolling to the last bubble left that line, and after a send the newest text, under the composer.
+                    Color.clear.frame(height: 1).id(ThreadView.endID)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
             .accessibilityIdentifier("thread.transcript")
-            .bottomAnchoredCompat(proxy, last: reacted.messages.last?.id)
+            .bottomAnchoredCompat(proxy, last: reacted.messages.isEmpty ? nil : ThreadView.endID)
             .scrollDismissesKeyboard(.interactively)
-            .onChangeCompat(of: reacted.messages.count) { _ in
-                if let last = reacted.messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+            // A new text, a sent text taking its place from the Android phone (same count, new id) or its status changing:
+            // to the end, after the layout has the new rows.
+            .onChangeCompat(of: ThreadView.tailKey(reacted.messages)) { _ in
+                DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(ThreadView.endID, anchor: .bottom) } }
+            }
+            // The keyboard coming up (the composer focused) shortens the transcript: keep its end in view, as Messages does.
+            .onChangeCompat(of: focused) { on in
+                guard on else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { withAnimation { proxy.scrollTo(ThreadView.endID, anchor: .bottom) } }
             }
             .onChangeCompat(of: msgs.count) { _ in
                 if model.appActive { model.markRead(thread: thread) }
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if selecting { selectionBar(chosen) } else { composer }
+            if selecting { selectionBar(chosen) } else {
+                ThreadComposer(address: address, focused: $focused,
+                               sub: Binding(get: { sub }, set: { sub = $0; model.setPreferredSim($0, for: address) }))
+            }
         }
         .navigationBarBackButtonHidden(selecting)
         // Like Messages: no tab bar inside a conversation (it sat under the composer and the keyboard).
@@ -449,7 +470,7 @@ struct ThreadView: View {
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 if !selecting {
-                    Button { model.dial(address, sub: sub) } label: { Image(systemName: "phone") }
+                    Button { model.call(address, rememberedFor: address) } label: { Image(systemName: "phone") }
                         .disabled(!model.linkState.isConnected || address.isEmpty)
                         .accessibilityIdentifier("thread.call")
                 }
@@ -524,18 +545,12 @@ struct ThreadView: View {
             #endif
             model.openThread = thread
             model.markRead(thread: thread)
-            text = model.draft(for: address)
             sub = model.preferredSim(for: address)
         }
         .onDisappear {
             // The view that replaced this one (the real thread after a first text) may already have set its own.
             if model.openThread == thread { model.openThread = nil }
-            model.setDraft(text, for: address)
         }
-    }
-
-    private var canSend: Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.linkState.isConnected && !address.isEmpty
     }
 
     private func selectionBar(_ chosen: [Sms]) -> some View {
@@ -563,34 +578,6 @@ struct ThreadView: View {
         .background(.bar)
     }
 
-    private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            SimPicker(sub: Binding(get: { sub }, set: { sub = $0; model.setPreferredSim($0, for: address) }))
-                .padding(.bottom, 3)
-            HStack(alignment: .bottom, spacing: 4) {
-                TextField("Text Message · SMS", text: $text, axis: .vertical)
-                    .lineLimit(1...6)
-                    .focused($focused)
-                    .accessibilityIdentifier("thread.composer")
-                    .padding(.leading, 12).padding(.vertical, 7)
-                Button {
-                    model.sendSms(to: address, body: text, sub: sub)
-                    text = ""
-                } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 28))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, canSend ? Color.green : Color(.systemGray3))
-                }
-                .disabled(!canSend)
-                .padding(.trailing, 3).padding(.bottom, 3)
-                .accessibilityLabel(Text("Send"))
-                .accessibilityIdentifier("thread.send")
-            }
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color(.separator), lineWidth: 1))
-        }
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(.bar)
-    }
 }
 
 /// "Today 13:20" / "Yesterday 09:05" / "Mon 13:20" / "12 Nov 2026 at 13:20", as Messages writes it.
@@ -754,7 +741,7 @@ struct Bubble: View {
         .confirmationDialog(phone ?? "", isPresented: Binding(get: { phone != nil }, set: { if !$0 { phone = nil } }),
                             titleVisibility: .visible) {
             if let n = phone {
-                Button("Call \(n)") { model.dial(n, sub: model.preferredSim(for: message.addr)) }
+                Button("Call \(n)") { model.call(n, rememberedFor: message.addr) }
                 Button("Send message") { Router.shared.compose(to: n) }
                 Button("Copy") { UIPasteboard.general.string = n; model.flash(String(localized: "Copied")) }
             }
@@ -791,7 +778,7 @@ struct Bubble: View {
                 Button { UIPasteboard.general.url = url } label: { Label("Copy link", systemImage: "link") }
                 ShareLink(item: url) { Label("Share link", systemImage: "square.and.arrow.up") }
             case .phone(let n):
-                Button { model.dial(n, sub: model.preferredSim(for: message.addr)) } label: { Label("Call \(n)", systemImage: "phone") }
+                Button { model.call(n, rememberedFor: message.addr) } label: { Label("Call \(n)", systemImage: "phone") }
                 Button { UIPasteboard.general.string = n } label: { Label("Copy \(n)", systemImage: "doc.on.doc") }
             case .email(let a):
                 Button { UIPasteboard.general.string = a } label: { Label("Copy \(a)", systemImage: "envelope") }
@@ -1002,4 +989,52 @@ enum ThreadWindow {
     static let page = 150
     /// The range of rows (oldest first) to draw out of [count], given how many are [shown].
     static func visible(_ count: Int, shown: Int) -> Range<Int> { max(0, count - max(shown, page))..<count }
+}
+
+/// The conversation's text field and Send button, with the typed text as its own state: typed into the conversation
+/// view itself, every keystroke rebuilt and measured up to 150 bubbles, and the transcript jittered while typing (#78).
+/// The draft is kept per address while the field is away (another screen, selecting) and restored when it comes back.
+struct ThreadComposer: View {
+    @Environment(\.appModel) private var model
+    let address: String
+    var focused: FocusState<Bool>.Binding
+    @Binding var sub: Int?
+    @State private var text = ""
+
+    private var canSend: Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.linkState.isConnected && !address.isEmpty
+    }
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    private var bodyContent: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            SimPicker(sub: $sub)
+                .padding(.bottom, 3)
+            HStack(alignment: .bottom, spacing: 4) {
+                TextField("Text Message · SMS", text: $text, axis: .vertical)
+                    .lineLimit(1...6)
+                    .focused(focused)
+                    .accessibilityIdentifier("thread.composer")
+                    .padding(.leading, 12).padding(.vertical, 7)
+                Button {
+                    model.sendSms(to: address, body: text, sub: sub)
+                    text = ""
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 28))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, canSend ? Color.green : Color(.systemGray3))
+                }
+                .disabled(!canSend)
+                .padding(.trailing, 3).padding(.bottom, 3)
+                .accessibilityLabel(Text("Send"))
+                .accessibilityIdentifier("thread.send")
+            }
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color(.separator), lineWidth: 1))
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(.bar)
+        .onAppear { text = model.draft(for: address) }
+        .onDisappear { model.setDraft(text, for: address) }
+    }
 }

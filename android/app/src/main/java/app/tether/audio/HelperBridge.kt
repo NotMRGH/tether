@@ -67,8 +67,14 @@ class HelperBridge(private val ctx: Context) {
     @Volatile var onInfo: ((JSONObject) -> Unit)? = null
     /** A path-watch finding during a call (INFO `path`: `event`, `note`). */
     @Volatile var onPath: ((JSONObject) -> Unit)? = null
+    /** Samsung's call-forwarding mode: the helper's last `callFwd` report (switched on, off and why, failed). */
+    @Volatile var lastCallFwd: JSONObject? = null; private set
+    /** Every `callFwd` report, from a start INFO or the one the helper sends when the mode goes off. */
+    @Volatile var onCallFwd: ((JSONObject) -> Unit)? = null
     /** A diagnostics snapshot the helper took by itself (INFO `{autodiag, trigger, testLine}`: a dead path, a call's end). */
     @Volatile var onDiag: ((JSONObject) -> Unit)? = null
+    /** A SIM's foreground call changed its precise state (INFO `{precise: {sub, fg, bg, ringing}}`: dialing, alerting, …). */
+    @Volatile var onPrecise: ((JSONObject) -> Unit)? = null
     /**
      * Id of the last START sent; its start INFO echoes it. [lastInfo] is cleared with every START, so until this call's
      * paths are open (the helper waits for the call's audio mode) nothing of the previous call is taken for this one's.
@@ -133,6 +139,8 @@ class HelperBridge(private val ctx: Context) {
                         if (o.has("autodiag")) {
                             Log.i(TAG, "helper diagnostics snapshot: ${o.optString("trigger")}")
                             onDiag?.invoke(o)
+                        } else if (o.has("precise")) {
+                            o.optJSONObject("precise")?.let { pc -> Log.i(TAG, "helper precise call state: $pc"); onPrecise?.invoke(pc) }
                         } else if (pend != null && o.has(pend.first)) {
                             pending = null
                             pend.second.complete(o.getJSONObject(pend.first))
@@ -149,7 +157,10 @@ class HelperBridge(private val ctx: Context) {
                             onInfo?.invoke(o)
                             lastUplink?.let { u -> onUplink?.invoke(u) }
                             lastMic?.let { m -> onMic?.invoke(m) }
+                            o.optJSONObject("callFwd")?.let { f -> lastCallFwd = f; onCallFwd?.invoke(f) }
                             onChange?.invoke()
+                        } else if (o.has("callFwd")) {
+                            o.optJSONObject("callFwd")?.let { f -> lastCallFwd = f; Log.i(TAG, "helper call forwarding: $f"); onCallFwd?.invoke(f) }
                         } else if (o.has("path")) {
                             o.optJSONObject("path")?.let { pth -> Log.i(TAG, "helper path: $pth"); onPath?.invoke(pth) }
                         } else if (o.has("uplink") || o.has("mic")) {
@@ -197,12 +208,13 @@ class HelperBridge(private val ctx: Context) {
      */
     fun start(rate: Int, capture: String = "auto", inject: String = "auto", injectMs: Int = 40, testLine: Boolean = false,
               mic: String = "auto", micMute: Boolean = false, micCheck: Boolean = true, redirect: JSONObject = JSONObject(),
-              muteMemory: String? = null, active: Boolean = true): Boolean {
+              muteMemory: String? = null, active: Boolean = true, callFwd: String? = null): Boolean {
         val id = ++startId
         lastInfo = null; lastUplink = null; lastMic = null
         return send(START, JSONObject().put("id", id).put("rate", rate).put("capture", capture).put("inject", inject).put("injectMs", injectMs)
             .put("testLine", testLine).put("mic", mic).put("micMute", micMute).put("micCheck", micCheck).put("redirect", redirect)
             .put("muteMemory", muteMemory ?: JSONObject.NULL).put("active", active)
+            .apply { callFwd?.let { put("callFwd", it) } }
             .toString().toByteArray())
     }
 
@@ -266,6 +278,16 @@ class HelperBridge(private val ctx: Context) {
             "(M=HelperMain; setsid sh -c \"CLASSPATH=$apk exec app_process / app.tether.helper.\$M serve $port $token\" " +
             "</dev/null >/data/local/tmp/tether-helper.log 2>&1 &); sleep 1; echo launched"
     }
+
+    /** Switches Samsung's call-forwarding mode off without the helper's server. */
+    fun callFwdOffCommand(): String =
+        "CLASSPATH=${ctx.applicationInfo.sourceDir} app_process / app.tether.helper.HelperMain callfwd off 2>&1"
+
+    /** Runs [callFwdOffCommand] over the app's adb connection: null when both switches read off, else why not. */
+    fun callFwdOffWithoutHelper(timeoutMs: Long = 15_000): String? = runCatching {
+        val out = pool.submit<String> { Adb.get(ctx).shell(callFwdOffCommand()) }.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        if (out.contains("off: true")) null else "the phone did not confirm it: ${out.trim().take(200)}"
+    }.getOrElse { (it.cause ?: it).message ?: it.javaClass.simpleName }
 
     /** A helper started from an older APK keeps running old code after an update: replace it. */
     val isStale: Boolean get() {

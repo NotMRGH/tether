@@ -21,7 +21,10 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   most), a 12 s setup watchdog, a 10 s connect watchdog, a stall check (a record half received for 10 s), back-off only
   when setup keeps failing (at most 30 s), REJECT 2 → retry after a minute, REJECT 4 → after 5 s, REJECT 3 while
   pairing → "code expired". It pings every 25 s; unlike an iPhone app it is never suspended, so 80 s of silence
-  (plus a ping and 10 s of grace) ends a dead session. A foreground service (connected device) keeps it running.
+  (plus a ping and 10 s of grace) ends a dead session. If two established L2CAP sessions lose their streams or
+  report a framing error within 15 minutes while the Bluetooth connection remains up, the client tries a session
+  over GATT on that connection (#50). The next ordinary setup prefers L2CAP again. A foreground service
+  (connected device) keeps it running.
 - **Calls** as self-managed Telecom calls: Telecom routes the audio (earpiece, speaker, wired and Bluetooth headsets,
   the car) and shows the calls to Bluetooth devices; the app rings through its own full-screen notification and has
   its own call screen (answer, decline, mute, audio route, hold, keypad, end; screen off at the ear). The rules of the
@@ -29,6 +32,11 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   a dial hung up before the phone reported it is ended as soon as it shows up, a dial the phone never reports fails
   after 30 s, mirrored answers and holds done on the SIM phone, `elsewhere` ends the local call ("answered
   elsewhere") with a **Move here** banner (`call.take`), and local calls end when the link goes.
+- **SIM for calls** (Link › Calls, with two SIMs; `model/CallSim.kt`, the iPhone's rules): *Phone's default* (the
+  conversation's SIM, else the SIM phone's default; the default), one SIM, or *Ask every time* (a list of the SIMs by
+  name). Contacts, Messages, a conversation's call button and links from other apps follow it; the keypad's per-SIM
+  buttons, Recents (the SIM the call used) and a missed call's Call back do not. With *Ask every time* a link from
+  another app opens the keypad, and a call started in the Phone app without a SIM account uses the phone's default.
 - **Calls in the Phone app** (Link › Calls, "Use the Phone app for calls", on by default): the SIM phone's SIMs become
   calling accounts of this phone (`CAPABILITY_CALL_PROVIDER`, one per SIM on a dual-SIM phone, served by
   `TetherPhoneConnectionService`). The Phone app rings, shows the call, dials out from its keypad, contacts and history,
@@ -41,7 +49,8 @@ and call history. The SIM phone stays in a bag; you use the other phone.
 - **Call audio** both ways: `AudioRecord` (VOICE_COMMUNICATION, with the platform's echo canceller, noise suppressor
   and gain control) → Opus (Concentus, the codec code shared with the SIM phone) → link; link → Opus → the playout
   buffer ported from TetherCore (same numbers, same tests) → `AudioTrack` (voice communication). A local ringback
-  plays while dialing until the far end is audible. The microphone is read but not sent until a call is connected (the iPhone's
+  plays from the moment the Android phone says the far end rings (`alerting`; 3 s after the dial when it never says)
+  until the far end is audible, by the rule of the iPhone's `RingbackGate` (`calls/RingbackGate.kt`, same tests). The microphone is read but not sent until a call is connected (the iPhone's
   rule); a refused microphone permission, a recorder that does not open, or 6 s of exact silence in a connected call (as on the iPhone) show a warning on the
   call screen and the main screen, with a `microphone:` line in the Link log, and the permission is asked for again when
   a call starts. Call statistics go to the Link log at the end of each call.
@@ -57,11 +66,17 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   this phone only. **Scheduled texts**: hold Send (`ui/ScheduleUi.kt`, `ui/ScheduledActivity.kt`, `model/Schedule.kt`);
   the SIM phone keeps them and sends them at their time (`sms.schedule` / `sms.unschedule` / `sms.scheduled`, only to
   SIM phones with `status.tools.schedule`); one that missed its time while the SIM phone was off shows "Not sent".
+  Incoming SMS with a recognised verification code offer **Copy code** below the message. Grouped codes and
+  codes written with Persian or Arabic-Indic digits are copied as plain digits for pasting into another app.
+  If version 1.3.4 crashes while opening a conversation or receiving a text, update Tether Client to a version
+  containing the fix for [#79](https://github.com/amirwmr/tether/issues/79).
 - **USSD codes** (Keypad › USSD codes, or a code such as *123# sent with a call button): choose the SIM, run the code on
   the SIM phone (`ussd.send` / `ussd.result`), answer a menu (open on the SIM phone: `ussd.reply` / `ussd.cancel`;
   else a new code that carries the choice, *123# then 2 sends *123*2#), and send recent codes again
   (`ui/UssdActivity.kt`, `model/Ussd.kt`). A code dialed in the Phone app with Tether's account opens this screen.
-- **Notifications** for texts (with reply and mark-read) and missed calls.
+- **Notifications** for texts (with reply and mark-read) and missed calls. When the newest text in a notification
+  has a recognised verification code, **Copy code** copies it without opening the conversation. Unlock the phone
+  to use the action.
 - **Link screen**: the SIM phone's battery (with a low-battery alert: a notification at a chosen level and every 5 % below it, in its own notification category; `model/BatteryAlert.kt`) and signal per SIM, the connected devices, the switches (mobile data,
   data SIM, hotspot, Bluetooth tethering, airplane mode, network mode per SIM, Share VPN), the audio self-test, the
   Link log, **Send a problem report** (one `.txt` file for an issue, numbers and names removed), pairing and unpairing.
@@ -75,8 +90,8 @@ and call history. The SIM phone stays in a bag; you use the other phone.
 
 ## Not done (yet)
 
-- No one-time-code detection or rich text in messages, no contact photos larger than the synced thumbnails, no
-  contact e-mail editing (e-mails are kept as synced).
+- No rich text in messages, no contact photos larger than the synced thumbnails, no contact e-mail editing
+  (e-mails are kept as synced).
 - No video, MMS, RCS or group messages (as on the iPhone).
 - A call answered on the SIM phone itself whose audio comes to this client while it is in the background may have a
   silent microphone: Android lets a background app start a microphone service only in some cases. Calls answered on
@@ -104,6 +119,8 @@ Same JDK, SDK, Maven mirror and optional signing key as the SIM phone's app (see
 2. Link › Pair: on the SIM phone open Tether and tap **Pair**, then point the camera at the code.
 3. Link › **Allow running in the background** (battery optimisation off), so the link survives Doze.
 4. Calls from Recents, Contacts or the Keypad go out through the SIM phone; incoming calls ring here.
+5. Open **Link › Test your first call** to check locked-screen ringing and audio in both directions on your pair.
+   The client saves the checks you confirm. See [First call](INSTALL.md#6-first-call).
 
 The SIM phone accepts the iPhone and this client at the same time (protocol §5.1). Call audio goes to the device that
 answered or dialed; the other one shows the call as "on …" with **Move here**.

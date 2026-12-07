@@ -49,6 +49,7 @@
     <string name="clear_recents_confirm">Android telefondaki tüm son aramalar temizlensin mi?</string>
     <string name="clients">Cihazlar: %1$s</string>
     <string name="copy">Kopyala</string>
+    <string name="copy_code">Kodu kopyala</string>
     <string name="copy_number">Numarayı kopyala</string>
     <string name="data_sim">Mobil veri SIM\'i</string>
     <string name="decline">Reddet</string>
@@ -314,4 +315,33 @@
     <string name="chip_down">Aşağı taşı</string>
     <string name="chips_some">%1$s (bazıları)</string>
     <string name="chip_drag">Taşımak için sürükleyin</string>
+
+    <!-- Guided first call -->
+    <string name="first_call_title">İlk aramanızı test edin</string>
+    <string name="first_call_subtitle">Kilitli ekranda çalmayı ve iki yönlü sesi kontrol edin</string>
+    <string name="first_call_setup">Arama kurulumu</string>
+    <string name="first_call_disconnected">Arama kurulumunu kontrol etmek için SIM telefonuna yeniden bağlanın.</string>
+    <string name="first_call_waiting">SIM telefonundan arama kurulumu bekleniyor.</string>
+    <string name="first_call_default_dialer">Test etmeden önce Tether\'i SIM telefonunda varsayılan telefon uygulaması yapın.</string>
+    <string name="first_call_audio_on_sim">Aramaları buradan yönetebilirsiniz. Arama sesi SIM telefonunda kalır.</string>
+    <string name="first_call_helper_wifi">Ses yardımcısını başlatmak için SIM telefonunu Wi-Fi\'a bağlayın.</string>
+    <string name="first_call_helper_stopped">Arama sesini burada test etmek için SIM telefonunda ses yardımcısını başlatın.</string>
+    <string name="first_call_mic_permission">Arayanın sizi duyup duymadığını test etmek için bu cihazda mikrofon erişimine izin verin.</string>
+    <string name="first_call_helper_running">Ses yardımcısı çalışıyor. Sesi iki yönde de kontrol etmek için bir arama deneyin.</string>
+    <string name="first_call_ring_instructions">Bu cihaz kilitliyken tanıdığınız birinden SIM numarasını aramasını isteyin. Çaldığında buradan cevaplayın.</string>
+    <string name="first_call_audio_instructions">SIM telefonunu Bluetooth menzilinde ama mikrofonunun sesinizi alamayacağı kadar uzakta tutun. Bu cihazda birbirinizi duyduğunuzu doğrulayın.</string>
+    <string name="first_call_results">Sonuçlarınız</string>
+    <string name="first_call_ring">Bu cihaz kilitliyken çaldı</string>
+    <string name="first_call_hear">Arayanı bu cihazda duydum</string>
+    <string name="first_call_heard">Arayan beni bu cihaz üzerinden duydu</string>
+    <string name="first_call_confirmed">Testinizde kilitli ekranda çalma ve iki yönlü ses doğrulandı.</string>
+    <string name="first_call_unconfirmed">Aramanızda çalışan her maddeyi işaretleyin.</string>
+    <string name="first_call_clear">Test sonuçlarını temizle</string>
+    <string name="first_call_diagnostics_help">Yönlerden biri çalışmazsa, arama sırasında Tanılama\'dan arama sesi öz testini çalıştırın.</string>
+    <!-- Link › Calls › SIM for calls (#81) -->
+    <string name="call_sim">Aramalar için SIM</string>
+    <string name="call_sim_default">Telefonun varsayılanı</string>
+    <string name="call_sim_ask">Her seferinde sor</string>
+    <string name="sim_n_name">SIM %1$d · %2$s</string>
+    <string name="call_sim_help">Kişiler, Mesajlar ve sohbetlerden yapılan aramalar bu SIM ile yapılır; Her seferinde sor seçiliyken başka bir uygulamadan gelen arama, her SIM için bir düğmesi olan tuş takımını açar. Son Aramalar, aramanın yapıldığı SIM ile geri arar. Telefonun varsayılanı: o numarayla olan sohbette seçilen SIM, yoksa Android telefonun aramalar için varsayılan SIM\'i.</string>
 </resources>

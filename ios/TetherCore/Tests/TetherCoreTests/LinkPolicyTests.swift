@@ -113,4 +113,38 @@ final class LinkStartTests: XCTestCase {
         XCTAssertFalse(L2capUpgrade.worthRetrying("L2CAP without streams"))
         XCTAssertEqual((0..<4).map { L2capUpgrade.delay(afterTries: $0) }, [60, 120, 300, nil])
     }
+
+    /// #88: another Tether phone nearby refused this iPhone; it is ignored for a while and the paired phone is reported.
+    func testAnotherTetherPhoneThatRefusesIsIgnoredNotReported() {
+        let ours = UUID(), stranger = UUID(), t0 = Date(timeIntervalSince1970: 1_000)
+        // Reconnecting: a reject 2 from a phone other than the paired one is a stranger; from the paired one it is reported.
+        XCTAssertEqual(ForeignPeripherals.verdict(reason: 2, from: stranger, known: ours, pairing: false, earlierPairingRejects: 0), .stranger)
+        XCTAssertEqual(ForeignPeripherals.verdict(reason: 2, from: ours, known: ours, pairing: false, earlierPairingRejects: 0), .report)
+        XCTAssertEqual(ForeignPeripherals.verdict(reason: 2, from: stranger, known: nil, pairing: false, earlierPairingRejects: 0), .report,
+                       "no session yet with any phone: nothing to compare with")
+        // Pairing: the first refusal may be a stranger, a second one means the code was refused.
+        XCTAssertEqual(ForeignPeripherals.verdict(reason: 3, from: stranger, known: nil, pairing: true, earlierPairingRejects: 0), .stranger)
+        XCTAssertEqual(ForeignPeripherals.verdict(reason: 3, from: ours, known: nil, pairing: true, earlierPairingRejects: 1), .report)
+        // Other reasons keep their own handling.
+        XCTAssertEqual(ForeignPeripherals.verdict(reason: 4, from: stranger, known: ours, pairing: false, earlierPairingRejects: 0), .report)
+        XCTAssertEqual(ForeignPeripherals.verdict(reason: 1, from: stranger, known: ours, pairing: false, earlierPairingRejects: 0), .report)
+
+        var f = ForeignPeripherals()
+        f.add(stranger, now: t0)
+        XCTAssertTrue(f.ignores(stranger, now: t0.addingTimeInterval(60)))
+        XCTAssertFalse(f.ignores(ours, now: t0.addingTimeInterval(60)))
+        XCTAssertFalse(f.ignores(stranger, now: t0.addingTimeInterval(ForeignPeripherals.ignoreFor + 1)), "tried again after 10 min")
+        f.add(stranger, now: t0)
+        f.clear()
+        XCTAssertFalse(f.ignores(stranger, now: t0), "a new pairing starts with a clean slate")
+    }
+
+    /// Android says "services changed" for any app's GATT change: an L2CAP session is checked, not restarted.
+    func testServicesChangedKeepsAnAnsweringL2capSession() {
+        XCTAssertEqual(ServicesChanged.action(settingUp: false, hasSession: true, transport: "l2cap"), .checkSession)
+        XCTAssertEqual(ServicesChanged.action(settingUp: false, hasSession: true, transport: "gatt"), .restart, "GATT uses the handles")
+        XCTAssertEqual(ServicesChanged.action(settingUp: false, hasSession: false, transport: "l2cap"), .restart, "handshaking")
+        XCTAssertEqual(ServicesChanged.action(settingUp: true, hasSession: false, transport: "none"), .rediscover)
+        XCTAssertEqual(ServicesChanged.action(settingUp: false, hasSession: false, transport: "none"), .ignore)
+    }
 }

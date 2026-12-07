@@ -2,6 +2,8 @@ package app.tether.client
 
 import app.tether.client.calls.nextAudioRoute
 import app.tether.client.link.ClientLinkPolicy
+import app.tether.client.link.ForeignPhones
+import app.tether.client.link.ForeignPhones.Verdict
 import app.tether.client.link.ClientLinkPolicy.Reject
 import app.tether.client.model.telNumber
 import android.telecom.CallAudioState.ROUTE_BLUETOOTH
@@ -40,6 +42,43 @@ class LinkRulesTest {
         assertEquals(0, p.restartsOnOpenConnection)
     }
 
+    @Test fun repeatedEstablishedL2capStreamLossTriesGattOnce() {
+        var now = 0L
+        val p = ClientLinkPolicy { now }
+        fun loss(reason: String = "L2CAP stream ended") =
+            p.failed(reason, connectionUp = true, pairing = false, establishedL2cap = true)
+
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss())
+        p.up()
+        p.forget()
+        now += 232_000
+        assertEquals(ClientLinkPolicy.Next.RestartOnGatt, loss("framing: zero-length record (diagnostic detail)"))
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection,
+            p.failed("GATT subscribe failed", connectionUp = true, pairing = false))
+        p.up()
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss())
+    }
+
+    @Test fun onlyRecentL2capStreamLossOnAnOpenConnectionCounts() {
+        var now = 0L
+        val p = ClientLinkPolicy { now }
+        fun loss(reason: String = "L2CAP stream ended", established: Boolean = true, up: Boolean = true, pairing: Boolean = false): ClientLinkPolicy.Next {
+            val next = p.failed(reason, connectionUp = up, pairing = pairing, establishedL2cap = established)
+            p.up()
+            return next
+        }
+
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss(established = false))
+        assertEquals(ClientLinkPolicy.Next.Reconnect(0), loss(up = false))
+        assertEquals(ClientLinkPolicy.Next.Reconnect(0), loss(pairing = true))
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss("session: authentication failed"))
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss())
+        now += 15 * 60_000L
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss())
+        p.forgetL2capFailures()
+        assertEquals(ClientLinkPolicy.Next.RestartOnConnection, loss())
+    }
+
     @Test fun foregroundForgetsTheBackOff() {
         val p = ClientLinkPolicy { 0 }
         repeat(6) { p.disconnected() }
@@ -67,5 +106,28 @@ class LinkRulesTest {
         assertEquals("not a hex escape", "+1", telNumber("%+1"))
         assertEquals("", telNumber(null))
         assertEquals("", telNumber("call me"))
+    }
+
+    /** #88: another Tether phone nearby refused this phone; it is ignored for a while, the paired phone is reported. */
+    @Test fun anotherTetherPhoneThatRefusesIsIgnoredNotReported() {
+        val ours = "ours"; val stranger = "stranger"
+        assertEquals(Verdict.STRANGER, ForeignPhones.verdict(2, stranger, ours, pairing = false, earlierPairingRejects = 0))
+        assertEquals(Verdict.REPORT, ForeignPhones.verdict(2, ours, ours, pairing = false, earlierPairingRejects = 0))
+        assertEquals("no phone known yet", Verdict.REPORT, ForeignPhones.verdict(2, stranger, null, pairing = false, earlierPairingRejects = 0))
+        assertEquals(Verdict.STRANGER, ForeignPhones.verdict(3, stranger, null, pairing = true, earlierPairingRejects = 0))
+        assertEquals("a second refusal: the code was refused", Verdict.REPORT, ForeignPhones.verdict(3, ours, null, pairing = true, earlierPairingRejects = 1))
+        assertEquals(Verdict.REPORT, ForeignPhones.verdict(4, stranger, ours, pairing = false, earlierPairingRejects = 0))
+        assertEquals(Verdict.REPORT, ForeignPhones.verdict(2, null, ours, pairing = false, earlierPairingRejects = 0))
+
+        var t = 1_000L
+        val f = ForeignPhones { t }
+        f.add(stranger)
+        t += 60_000
+        assertEquals(true, f.ignores(stranger))
+        assertEquals(false, f.ignores(ours))
+        t += ForeignPhones.IGNORE_MS
+        assertEquals("tried again after 10 min", false, f.ignores(stranger))
+        f.add(stranger); f.clear()
+        assertEquals("a new pairing starts clean", false, f.ignores(stranger))
     }
 }

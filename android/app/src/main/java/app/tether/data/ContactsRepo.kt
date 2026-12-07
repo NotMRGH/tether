@@ -24,21 +24,24 @@ import app.tether.core.Phone as PhoneEntry
 class ContactsRepo(private val ctx: Context) {
     private val cr get() = ctx.contentResolver
 
-    /** Hash of every raw contact's (id, version); changes whenever any contact changes. */
-    fun version(): String {
+    /** Hash of every raw contact's (id, version), or null if the provider could not be read. */
+    fun version(): String? {
         val md = MessageDigest.getInstance("SHA-1")
         try {
             cr.query(RawContacts.CONTENT_URI, arrayOf(RawContacts._ID, RawContacts.VERSION),
                 "${RawContacts.DELETED} = 0", null, RawContacts._ID)?.use { c ->
                 while (c.moveToNext()) md.update("${c.getLong(0)}:${c.getLong(1)};".toByteArray())
-            }
-        } catch (e: SecurityException) {
-            return ""
+            } ?: return null
+        } catch (e: RuntimeException) {
+            return null
         }
         return md.digest().joinToString("") { "%02x".format(it) }.take(16)
     }
 
-    fun all(withPhotos: Boolean = true): List<Contact> {
+    fun all(withPhotos: Boolean = true): List<Contact> = readAll(withPhotos).orEmpty()
+
+    /** A complete contacts snapshot, or null if the provider could not be read. */
+    fun readAll(withPhotos: Boolean = true): List<Contact>? {
         val byId = LinkedHashMap<Long, Builder>()
         try {
             cr.query(Data.CONTENT_URI,
@@ -59,9 +62,9 @@ class ContactsRepo(private val ctx: Context) {
                         Email.CONTENT_ITEM_TYPE -> c.getString(3)?.let { if (it !in b.emails) b.emails.add(it) }
                     }
                 }
-            }
-        } catch (e: SecurityException) {
-            Log.w(TAG, "no contacts permission")
+            } ?: return null
+        } catch (e: RuntimeException) {
+            return null
         }
         return byId.values.map { b ->
             Contact(b.id, b.name, b.phones, b.emails, if (withPhotos) b.photo?.let(::thumbnail) else null, b.starred)

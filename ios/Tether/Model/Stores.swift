@@ -68,6 +68,8 @@ struct Snapshot: Codable {
     var drafts: [String: String] = [:]           // address key → draft text
     var threadSim: [String: Int] = [:]           // address key → preferred subscription id
     var lastStatus: StatusBody?
+    /// The first-call checks confirmed on this client. Older snapshots have no results.
+    var firstCallChecks: Int?
     /// Blocked numbers / muted conversations as the Android phone last sent them (optional: older files lack it).
     var lists: BlockLists?
     /// Highest SMS id of the last *completed* sync (a live sms.new does not move it; nil in older files).

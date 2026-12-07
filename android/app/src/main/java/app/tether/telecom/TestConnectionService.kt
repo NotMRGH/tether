@@ -38,8 +38,15 @@ class TestConnectionService : ConnectionService() {
             track(this)
             // A fake busy / failed call (debug hook `fake_outgoing … busy`): it rings out a while, then ends with that tone.
             val end = CallTone.fakeEnd(nextOutgoingEnd.also { nextOutgoingEnd = null })
-            if (end != null) android.os.Handler(mainLooper).postDelayed({ if (state == Connection.STATE_DIALING) finish(end.first, end.second) }, 4000)
-            else android.os.Handler(mainLooper).postDelayed({ setActive() }, 1500)
+            val main = android.os.Handler(mainLooper)
+            // The network's progress as a SIM call's precise state would give it (`fake_outgoing … alerting [ms]` /
+            // `silent` / `none`); without one the test line reports none and is answered after 1.5 s as before.
+            val progress = FakeProgress.of(nextOutgoingProgress.also { nextOutgoingProgress = null })
+            progress?.dialingMs?.let { ms -> main.postDelayed({ if (state == Connection.STATE_DIALING) CallRegistry.testProgress("dialing") }, ms) }
+            progress?.alertingMs?.let { ms -> main.postDelayed({ if (state == Connection.STATE_DIALING) CallRegistry.testProgress("alerting") }, ms) }
+            if (end != null) main.postDelayed({ if (state == Connection.STATE_DIALING) finish(end.first, end.second) }, 4000)
+            else if (progress == null) main.postDelayed({ setActive() }, 1500)
+            else main.postDelayed({ if (state == Connection.STATE_DIALING) setActive() }, progress.answerMs)
         }
 
     class FakeConnection : Connection() {
@@ -72,6 +79,8 @@ class TestConnectionService : ConnectionService() {
         internal fun track(c: FakeConnection) { live.add(c) }
         /** The next test-line outgoing call ends with this tone instead of being answered ("busy", "congestion", "ended"). */
         @Volatile var nextOutgoingEnd: String? = null
+        /** The next test-line outgoing call's fake network progress ([FakeProgress.of]: "alerting:<ms>", "silent", "none"). */
+        @Volatile var nextOutgoingProgress: String? = null
 
         fun handle(ctx: Context) = PhoneAccountHandle(ComponentName(ctx, TestConnectionService::class.java), ID)
 
@@ -114,6 +123,30 @@ class TestConnectionService : ConnectionService() {
             register(ctx)
             val extras = Bundle().apply { putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle(ctx)) }
             ctx.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", num, null), extras)
+        }
+    }
+}
+
+/**
+ * A test-line outgoing call's fake network progress (debug hook `fake_outgoing … alerting [ms] | silent | none`), for
+ * the clients' ringback (`alerting`, protocol §5): the precise state "dialing" after [dialingMs], "alerting" after
+ * [alertingMs], answered after [answerMs]. `alerting <ms>`: the far end rings after ms (default 2000), answered 4 s
+ * later; `silent`: the network never says it rings (clients stay silent), answered after 6 s; `none`: no progress at all,
+ * as from a phone without precise call state (clients ring back after their fallback), answered after 6 s.
+ */
+data class FakeProgress(val dialingMs: Long?, val alertingMs: Long?, val answerMs: Long) {
+    companion object {
+        fun of(spec: String?): FakeProgress? {
+            val s = spec?.trim()?.lowercase() ?: return null
+            return when {
+                s == "silent" -> FakeProgress(300, null, 6000)
+                s == "none" -> FakeProgress(null, null, 6000)
+                s == "alerting" || s.startsWith("alerting:") -> {
+                    val ms = s.substringAfter(':', "").toLongOrNull()?.coerceIn(500, 20_000) ?: 2000
+                    FakeProgress(300, ms, ms + 4000)
+                }
+                else -> null
+            }
         }
     }
 }

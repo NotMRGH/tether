@@ -90,6 +90,15 @@ final class AppModel {
     private(set) var linkState: TetherLink.State = .unpaired
     private(set) var data: Snapshot
     var status: StatusBody? { data.lastStatus }
+    private var hasLiveStatus = false
+    var liveStatus: StatusBody? { hasLiveStatus || Self.demoLinked ? status : nil }
+    var firstCallChecks: Int {
+        get { data.firstCallChecks ?? 0 }
+        set {
+            data.firstCallChecks = newValue
+            persist()
+        }
+    }
     var lastError: String?
     /// Short confirmation ("Copied") shown for a moment at the bottom.
     var notice: String?
@@ -166,7 +175,14 @@ final class AppModel {
     func injectDemo(sms: [Sms], contacts: [Contact], recents: [CallEntry], status: StatusBody, lists: BlockLists? = nil) {
         data.sms = sms; data.contacts = contacts; data.recents = recents; data.lastStatus = status; data.lists = lists
         rebuildIndex()
-        if AppModel.demoLinked { linkState = .connected(transport: "l2cap") }
+        if AppModel.demoLinked {
+            if ProcessInfo.processInfo.arguments.contains("-TetherDemoSearching") {
+                data.lastStatus = nil
+                linkState = .searching
+            } else {
+                linkState = .connected(transport: "l2cap")
+            }
+        }
     }
     #endif
 
@@ -409,7 +425,7 @@ final class AppModel {
     func resetForTests(_ snapshot: Snapshot = Snapshot()) {
         precondition(AppModel.runningTests)
         if linkState.isConnected { linkChanged(.searching) }
-        linkState = .unpaired; sentForTests = nil; pendingRead = [:]
+        linkState = .unpaired; hasLiveStatus = false; sentForTests = nil; pendingRead = [:]
         activeCalls = [:]; remoteCalls = []; extensionPort.inCall = false
         data = snapshot
         pendingIds = SyncIds(sms: [], calls: []); incomingContacts = []; contactsPageStart = true
@@ -759,6 +775,7 @@ final class AppModel {
             Microphone.askIfNeeded(paired: isPaired, foreground: appActive)
         }
         if !s.isConnected && wasConnected {
+            hasLiveStatus = false
             extensionPort.isUp = false
             stopContactImport()
             extensions.linkDown()
@@ -786,6 +803,7 @@ final class AppModel {
             case MsgType.status:
                 // Kept in memory; saved with the next real change (a full snapshot write per status was wasted).
                 data.lastStatus = try Control.body(StatusBody.self, from: payload)
+                hasLiveStatus = true
                 extensions.peerCaps(data.lastStatus?.caps)   // absent (older Android builds): no extensions
             case MsgType.smsBatch:
                 let b = try Control.body(SmsBatch.self, from: payload)

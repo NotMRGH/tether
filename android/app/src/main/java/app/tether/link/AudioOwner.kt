@@ -42,11 +42,13 @@ object AudioOwner {
 
     /**
      * Whether the Android phone shows its own call screen (and full-screen call pop-up): always, unless the owner turned
-     * that off and the call's audio is with a client. A call answered or dialed on the phone itself ([owner] null), or
-     * kept on the phone because it gives no call audio ([blocked]), always shows its screen.
+     * that off and the call's audio is with a client, or a call rings while a client is linked ([ringingWithClient]: it
+     * rings there too, so the phone's screen stays off; #59, #75). A call answered or dialed on the phone itself
+     * ([owner] null, not ringing), or kept on the phone because it gives no call audio ([blocked]), always shows its
+     * screen. The call notification, with Answer and Decline, stays either way.
      */
-    fun <C> showsPhoneScreen(showWhenBridged: Boolean, owner: C?, blocked: Boolean): Boolean =
-        showWhenBridged || owner == null || blocked
+    fun <C> showsPhoneScreen(showWhenBridged: Boolean, owner: C?, blocked: Boolean, ringingWithClient: Boolean = false): Boolean =
+        showWhenBridged || blocked || (owner == null && !ringingWithClient)
 
     /**
      * Whether a call's audio is on the Android phone itself, so its own call screen offers everything a phone app does

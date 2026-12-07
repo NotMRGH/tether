@@ -49,6 +49,7 @@
     <string name="clear_recents_confirm">همه تماس‌های اخیر روی گوشی اندروید پاک شوند؟</string>
     <string name="clients">دستگاه‌ها: %1$s</string>
     <string name="copy">کپی</string>
+    <string name="copy_code">کپی کد</string>
     <string name="copy_number">کپی شماره</string>
     <string name="data_sim">سیم‌کارت داده</string>
     <string name="decline">رد کردن</string>
@@ -317,4 +318,33 @@
     <string name="chip_down">پایین‌تر</string>
     <string name="chips_some">%1$s (بعضی از آن‌ها)</string>
     <string name="chip_drag">برای جابه‌جایی بکشید</string>
+
+    <!-- Guided first call -->
+    <string name="first_call_title">آزمایش اولین تماس</string>
+    <string name="first_call_subtitle">آزمایش زنگ در حالت قفل و صدای دوطرفه</string>
+    <string name="first_call_setup">وضعیت تماس</string>
+    <string name="first_call_disconnected">برای بررسی وضعیت تماس، دوباره به گوشی سیم‌کارت‌دار وصل شوید.</string>
+    <string name="first_call_waiting">در انتظار دریافت وضعیت تماس از گوشی سیم‌کارت‌دار.</string>
+    <string name="first_call_default_dialer">پیش از آزمایش، تتر را به‌عنوان برنامهٔ تلفن پیش‌فرض گوشی سیم‌کارت‌دار انتخاب کنید.</string>
+    <string name="first_call_audio_on_sim">می‌توانید تماس را از این دستگاه کنترل کنید. صدا و میکروفن تماس روی گوشی سیم‌کارت‌دار می‌مانند.</string>
+    <string name="first_call_helper_wifi">برای راه‌اندازی ابزار کمکی صدا، گوشی سیم‌کارت‌دار را به وای‌فای وصل کنید.</string>
+    <string name="first_call_helper_stopped">برای آزمایش صدای تماس روی این دستگاه، ابزار کمکی صدا را روی گوشی سیم‌کارت‌دار راه‌اندازی کنید.</string>
+    <string name="first_call_mic_permission">به تتر اجازهٔ استفاده از میکروفن این دستگاه را بدهید تا بتوانید شنیده شدن صدایتان را آزمایش کنید.</string>
+    <string name="first_call_helper_running">ابزار کمکی صدا فعال است. با یک تماس، صدا را در هر دو جهت آزمایش کنید.</string>
+    <string name="first_call_ring_instructions">این دستگاه را قفل کنید و از یکی از آشنایان بخواهید به شمارهٔ سیم‌کارت زنگ بزند. وقتی این دستگاه زنگ خورد، همین‌جا جواب بدهید.</string>
+    <string name="first_call_audio_instructions">گوشی سیم‌کارت‌دار را در برد بلوتوث اما دور از صدای خودتان بگذارید تا میکروفن آن صدایتان را نگیرد. مطمئن شوید که هر دو از طریق همین دستگاه صدای هم را می‌شنوید.</string>
+    <string name="first_call_results">نتیجهٔ آزمایش شما</string>
+    <string name="first_call_ring">این دستگاه در حالت قفل زنگ خورد</string>
+    <string name="first_call_hear">صدای طرف مقابل را روی این دستگاه شنیدم</string>
+    <string name="first_call_heard">طرف مقابل صدایم را از میکروفن این دستگاه شنید</string>
+    <string name="first_call_confirmed">در آزمایش شما، زنگ خوردن در حالت قفل و صدای دوطرفه تأیید شد.</string>
+    <string name="first_call_unconfirmed">هر موردی را که در تماس آزمایشی کار کرد علامت بزنید.</string>
+    <string name="first_call_clear">پاک کردن نتیجهٔ آزمایش</string>
+    <string name="first_call_diagnostics_help">اگر صدا در یک جهت برقرار نبود، حین تماس از بخش عیب‌یابی آزمون صدای تماس را اجرا کنید.</string>
+    <!-- Link › Calls › SIM for calls (#81) -->
+    <string name="call_sim">سیم‌کارت تماس‌ها</string>
+    <string name="call_sim_default">پیش‌فرض گوشی</string>
+    <string name="call_sim_ask">هر بار بپرس</string>
+    <string name="sim_n_name">سیم‌کارت %1$d · %2$s</string>
+    <string name="call_sim_help">تماس‌هایی که از مخاطبین، پیام‌ها و گفتگوها گرفته می‌شوند با این سیم‌کارت برقرار می‌شوند؛ با «هر بار بپرس»، تماسی که از برنامهٔ دیگری بیاید صفحه‌کلید را باز می‌کند که برای هر سیم‌کارت یک دکمه دارد. تماس دوباره از «اخیر» با همان سیم‌کارتی گرفته می‌شود که آن تماس با آن بوده است. «پیش‌فرض گوشی» یعنی سیم‌کارتی که در گفتگو با آن شماره انتخاب کرده‌اید، و اگر نکرده‌اید سیم‌کارت پیش‌فرض تماس در گوشی اندروید.</string>
 </resources>

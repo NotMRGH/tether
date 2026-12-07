@@ -20,7 +20,12 @@ interface CallSink {
     fun setActive(local: String)
     fun setHeld(local: String, on: Boolean)
     fun ended(local: String, reason: EndReason)
-    fun ringback(on: Boolean)
+    /** The local ringback ([RingbackGate], played by the call audio): a call was placed on this phone. */
+    fun ringbackDialed()
+    /** Every update of a call (a call whose audio is on another client comes as "ended"). */
+    fun ringbackUpdate(c: Call)
+    /** The call ended or was hung up here: no ringback. */
+    fun ringbackStop()
     /** The other side answered a call placed here (once per call): a short vibration. */
     fun answered(local: String) {}
     /** The microphone may go to the Android phone ([CallUplink]): a call here is connected. Called on changes only. */
@@ -31,6 +36,8 @@ interface CallSink {
     fun idle()
     fun changed() {}
     fun log(line: String) {}
+    /** A copy of the ringback gate, for the log and the hang-up rule; null when there is none. */
+    fun ringbackGate(): RingbackGate? = null
 }
 
 /** What the call screen shows. */
@@ -106,6 +113,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         }
         val prev = lastState[c.cid]
         if (c.isEnded) lastState.remove(c.cid) else lastState[c.cid] = c.state
+        noteRingback(c)
 
         if (c.isEnded) remote.remove(c.cid)
         if (!c.isEnded && c.elsewhere) {
@@ -186,9 +194,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         if (fresh) sink.reportStarted(local, c) else sink.update(local, c)
 
         when (c.state) {
-            "dialing", "connecting" -> if (!c.isIncoming) sink.ringback(true)
             "active" -> {
-                sink.ringback(false)
                 if (connectedAt[local] == null) connectedAt[local] = c.since ?: now()
                 // Connected, answered on the Android phone (not here), or taken off hold there: the local call follows.
                 // (An answer or unhold done here already set it; setting it again changes nothing.)
@@ -218,6 +224,28 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         sink.changed()
     }
 
+    /**
+     * Every call update reaches the ringback gate (silent until the far end rings, never again for a call once its far
+     * end was heard or it connected): the iPhone's CallController.noteRingback. A call whose audio is on another client
+     * counts as over here.
+     */
+    private fun noteRingback(c: Call) {
+        val seen = if (c.elsewhere) c.copy(state = "ended") else c
+        val before = ringbackView()
+        sink.ringbackUpdate(seen)
+        val after = ringbackView() ?: return
+        if (after.cid != c.cid || !after.armed) return
+        if (before?.cid != c.cid && after.alerting == null)
+            sink.log("call ${c.cid}: no alerting from the Android phone yet: ringback ${RingbackGate.FALLBACK_SECONDS.toInt()} s after the dial unless it says")
+        else if (before?.alerting != after.alerting) after.alerting?.let { a ->
+            sink.log(if (a) "call ${c.cid}: the far end rings (alerting): ringback" else "call ${c.cid}: the Android phone follows the call's progress: silent until the far end rings")
+        }
+    }
+
+    /** What the sink's ringback gate says (for the log); null when the sink keeps none. */
+    private fun ringbackView(): RingbackView? = sink.ringbackGate()?.let { RingbackView(it.cid, it.armed, it.alerting) }
+    private data class RingbackView(val cid: String?, val armed: Boolean, val alerting: Boolean?)
+
     private fun updateUplink() {
         val open = CallUplink.open(info.values.map { it.state })
         if (open != uplinkOpen) { uplinkOpen = open; sink.uplink(open) }
@@ -232,7 +260,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         sink.log("call ended: ${tone.wire} tone for ${CallEndTone.SECONDS.toInt()} s")
         toneCall = call
         val token = ++toneToken
-        sink.ringback(false)
+        sink.ringbackStop()
         sink.endTone(tone)
         updateUplink()
         sink.changed()
@@ -254,7 +282,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         answeredHere.remove(local); holdRequested.remove(local); connectedAt.remove(local)
         placedHere.remove(local); answerCueGiven.remove(local)
         updateUplink()
-        if (!hasCalls) { sink.ringback(false); sink.idle() }
+        if (!hasCalls) { sink.ringbackStop(); sink.idle() }
     }
 
     /** After a reconnect (call.list): end local calls the Android phone no longer has. */
@@ -278,7 +306,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         pendingOutgoing = null; pendingNumber = ""; cancelledNumber = ""; cancelledDialAt = 0; dialToken++
         hungUp.reset(); answeredHere.clear(); holdRequested.clear(); placedHere.clear(); answerCueGiven.clear()
         updateUplink()
-        sink.ringback(false)
+        sink.ringbackStop()
         sink.idle()
         sink.changed()
     }
@@ -296,7 +324,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         val p = pendingOutgoing ?: return
         pendingOutgoing = null
         dialToken++
-        sink.ringback(false)   // another call may still be live: its audio must not carry our ringback
+        sink.ringbackStop()   // another call may still be live: its audio must not carry our ringback
         sink.ended(p, EndReason.FAILED)
         cleanup(p)
         sink.changed()
@@ -310,7 +338,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         pendingOutgoing = local
         pendingNumber = number
         pendingSub = sub
-        sink.ringback(true)
+        sink.ringbackDialed()   // silent until the Android phone says the far end rings (or the fallback)
         link.send(T.CALL_DIAL, JSONObject().put("num", number).apply { sub?.let { put("sub", it) } }, expectReply = true)
         sink.changed()
     }
@@ -325,8 +353,10 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         // Ended during its busy tone: the Android phone's call is already over; the local call is ending now.
         if (toneCall?.local == local) { finishEndTone(report = false); return }
         sink.log("end from this phone (${cids[local] ?: "no call id yet"})")
-        sink.ringback(false)
         val cid = cids[local]
+        // The ringback of this call or of its dial; another call's (dialing while this one was held) goes on.
+        val followed = sink.ringbackGate()?.cid
+        if (followed == null || followed == cid) sink.ringbackStop()
         if (cid != null) {
             val ringing = lastState[cid] == "ringing"
             link.send(if (ringing) T.CALL_REJECT else T.CALL_END, JSONObject().put("cid", cid))

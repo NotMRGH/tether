@@ -2,13 +2,15 @@ package app.tether.link
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattServer
 import android.bluetooth.BluetoothSocket
 import android.util.Log
 import java.io.IOException
-import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** A reliable, ordered byte pipe to the iPhone. */
 interface Transport {
@@ -72,85 +74,123 @@ class L2capTransport(private val socket: BluetoothSocket) : Transport {
  * chunked to MTU-3. Notifications are flow-controlled by onNotificationSent.
  */
 @SuppressLint("MissingPermission")
-class GattTransport(
-    private val server: BluetoothGattServer,
-    private val device: BluetoothDevice,
-    private val tx: BluetoothGattCharacteristic,
+class GattTransport internal constructor(
+    override val address: String,
+    private val notify: (ByteArray) -> Int,
+    private val notificationTimeoutMs: Long = 2_000,
 ) : Transport {
+    constructor(server: BluetoothGattServer, device: BluetoothDevice, tx: BluetoothGattCharacteristic) :
+        this(device.address, { bytes -> GattCompat.notify(server, device, tx, bytes) })
+
     override val label = "gatt"
-    override val address: String = device.address
     @Volatile var mtu = 23
-    private val chunks = LinkedBlockingQueue<ByteArray>()
-    private val sent = java.util.concurrent.Semaphore(1)
-    val isClosed get() = closed
+    private val sent = ArrayBlockingQueue<Int>(1)
+    private val closed = AtomicBoolean(false)
+    val isClosed get() = closed.get()
 
     /** Set by the peripheral: the central started a new session on this GATT connection (its first record). */
     var onPeerRestart: ((ByteArray) -> Unit)? = null
     fun peerRestarted(firstRecord: ByteArray) { onPeerRestart?.invoke(firstRecord) }
     private var onBytes: ((ByteArray, Int) -> Unit)? = null
     private var onClosed: (() -> Unit)? = null
-    @Volatile private var closed = false
 
     override fun start(onBytes: (ByteArray, Int) -> Unit, onClosed: () -> Unit) {
         this.onBytes = onBytes
         this.onClosed = onClosed
-        Thread({
-            try {
-                var retry: ByteArray? = null   // a chunk the stack refused: sent again first, so order is kept
-                while (!closed) {
-                    val c = retry ?: chunks.poll(1, TimeUnit.SECONDS)?.also { queued.addAndGet(-it.size) } ?: continue
-                    retry = null
-                    val acquired = sent.tryAcquire(2, TimeUnit.SECONDS)
-                    if (!acquired) Log.w(TAG, "gatt notify ack timeout")
-                    awaitingAck = true
-                    // A notification Android refuses outright (it throws) ends this link, never the app: on 2026-11-30
-                    // a 514-byte chunk (MTU 517) threw "longer than max length of an attribute value" on this thread
-                    // and the uncaught exception took the whole app down mid-call. [chunk] now caps at 512.
-                    val rc = try { GattCompat.notify(server, device, tx, c) } catch (e: RuntimeException) {
-                        Log.w(TAG, "gatt notify refused (${c.size} bytes): ${e.message}; closing this link")
-                        LinkLog.add("GATT link closed: Android refused a ${c.size}-byte notification (${e.message})")
-                        close(); break
-                    }
-                    if (rc != GattCompat.SUCCESS) {
-                        awaitingAck = false
-                        if (acquired) sent.release()
-                        Thread.sleep(10)
-                        retry = c
-                    }
-                }
-            } catch (_: InterruptedException) {
-            }
-        }, "gatt-tx").start()
     }
 
     fun received(value: ByteArray) {
         onBytes?.invoke(value, value.size)
     }
 
-    /** A TX notification was delivered. Wake notifications share the callback: only an awaited one counts. */
-    @Volatile private var awaitingAck = false
-    fun notificationSent() { if (awaitingAck) { awaitingAck = false; sent.release() } }
+    private enum class Notification { DATA, WAKE }
+    private var pending: Notification? = null
+    private var pendingAt = 0L
 
-    /** Bytes queued but not yet notified: the writer waits above [MAX_QUEUED] (back-pressure, see write). */
-    private val queued = java.util.concurrent.atomic.AtomicInteger(0)
-
-    override fun write(bytes: ByteArray) {
-        if (closed) throw IOException("closed")
-        // Back-pressure: without it a sync put megabytes into this queue at once (a GATT pipe moves a few kB/s at a
-        // 23-byte MTU), the session could not answer anything for minutes, and a stale pipe kept sending for long.
-        while (queued.get() > MAX_QUEUED) { if (closed) throw IOException("closed"); Thread.sleep(5) }
-        for (c in chunk(bytes, mtu)) { queued.addAndGet(c.size); chunks.put(c) }
+    @Synchronized fun notificationSent(status: Int) {
+        val completed = pending
+        pending = null
+        if (completed == Notification.DATA) sent.offer(status)
     }
 
+    /** A wake whose completion never came must not hold the slot: data and every later wake would wait for it. */
+    private fun clearStaleWake() {
+        if (pending == Notification.WAKE &&
+            System.nanoTime() - pendingAt > TimeUnit.MILLISECONDS.toNanos(notificationTimeoutMs)) {
+            Log.w(TAG, "gatt wake completion missing; slot freed")
+            pending = null
+        }
+    }
+
+    /** TX and wake share Android's completion callback. An in-flight TX notification can already wake the peer. */
+    @Synchronized fun wake(notifyWake: () -> Int): String {
+        if (isClosed) return "GATT pipe closed"
+        clearStaleWake()
+        if (pending != null) return "GATT notification in flight"
+        pending = Notification.WAKE
+        pendingAt = System.nanoTime()
+        var accepted = false
+        try {
+            accepted = notifyWake() == GattCompat.SUCCESS
+            return if (accepted) "sent" else "GATT wake not queued"
+        } finally {
+            // If Android accepted the wake, its callback will clear the slot.
+            if (!accepted) pending = null
+        }
+    }
+
+    @Synchronized private fun startNotification(bytes: ByteArray): Boolean {
+        if (isClosed) throw IOException("closed")
+        clearStaleWake()
+        if (pending != null) return false
+        pending = Notification.DATA
+        pendingAt = System.nanoTime()
+        try {
+            if (notify(bytes) == GattCompat.SUCCESS) return true
+        } catch (e: RuntimeException) {
+            pending = null
+            throw IOException("Android refused a ${bytes.size}-byte GATT notification: ${e.message}", e)
+        }
+        pending = null
+        return false
+    }
+
+    /** Runs on the connection writer. Hand control back only after this record, so it can pick urgent work next. */
+    override fun write(bytes: ByteArray) {
+        if (isClosed) throw IOException("closed")
+        for (part in chunk(bytes, mtu)) {
+            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(notificationTimeoutMs)
+            while (!startNotification(part)) {
+                if (System.nanoTime() >= deadline) throw IOException("GATT notification could not be queued")
+                Thread.sleep(10)
+            }
+            val status = sent.poll(notificationTimeoutMs, TimeUnit.MILLISECONDS)
+            if (isClosed) throw IOException("closed")
+            if (status == null) {
+                // Android took the chunk but never confirmed it: go on, as this pipe always did (ending the session for a lost
+                // callback costs a reconnect and a sync). A stack that is really stuck refuses the next chunk above.
+                Log.w(TAG, "gatt notify ack timeout")
+                missedCompletion()
+                continue
+            }
+            if (status !in DELIVERED) throw IOException("GATT notification failed (status $status)")
+        }
+    }
+
+    @Synchronized private fun missedCompletion() { if (pending == Notification.DATA) pending = null }
+
     override fun close() {
-        if (closed) return
-        closed = true
-        chunks.clear()
+        if (!closed.compareAndSet(false, true)) return
+        sent.offer(GattCompat.FAILED)
         onClosed?.invoke()
     }
 
     companion object {
-        const val TAG = "Tether"; const val MAX_QUEUED = 32 * 1024
+        const val TAG = "Tether"
+        /** onNotificationSent statuses that mean the chunk went out: Android's GATT server reports
+         *  GATT_CONNECTION_CONGESTED for a notification it did queue while the LE link's L2CAP channel is congested
+         *  (a busy sync), so that one must not end the session. */
+        private val DELIVERED = setOf(GattCompat.SUCCESS, BluetoothGatt.GATT_CONNECTION_CONGESTED)
         /** The longest attribute value ATT allows (Core spec Vol 3 Part F 3.2.9); Android throws above it. */
         const val MAX_ATTRIBUTE = 512
         /** [bytes] cut into notification-sized pieces (MTU - 3, at least 20, at most [MAX_ATTRIBUTE]), in order. */

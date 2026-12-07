@@ -106,7 +106,7 @@
     <string name="audio_android11_12">Call audio on Android 11 and 12 uses the phone\'s call recorder path and works only if this phone allows it. Run the self-test during a call to check.</string>
     <string name="audio_blocked">This phone\'s software gave Tether no call audio in a call (the call sounded like silence to it, or could not be recorded at all), so calls are not bridged here: they are still answered, placed and ended from the iPhone, but you hear and speak on this phone. A system update, or a self-test during a call that hears the call, turns call audio back on. If calls on the phone itself have no sound either, restart the phone once.</string>
     <string name="call_screen_bridged">Show this phone\'s call screen while a call is on the iPhone</string>
-    <string name="call_screen_bridged_note">Turn it off to hide the call pop-up when the iPhone or another client has the call. Calls you answer or dial on this phone still show their screen, and the call notification stays.</string>
+    <string name="call_screen_bridged_note">Turn it off so the call pop-up stays away while a call rings or is on the iPhone or another client (the call notification, with Answer and Decline, stays). Calls you answer or dial on this phone still show their screen.</string>
     <string name="audio_needs_android13">Call audio needs Android 13 or later. On this phone, calls are still answered, placed and ended from the iPhone, but their audio stays on this phone.</string>
     <string name="mic_mute_on">On: Tether checks during each call that your voice still reaches the other side and turns the mute off if it does not.</string>
     <string name="mic_mute_incall_music">On for calls whose voice goes in through the in-call music path (telephony_tx): there Android\'s microphone mute leaves your voice in the call, and Tether checks that it does. With the other paths this phone\'s microphone stays on (the mute would silence your voice too). Try this if the other side hears an echo of itself.</string>
@@ -289,6 +289,10 @@
     <string name="ui_not_charging">Not charging</string>
     <string name="ui_keep_charging">Keep this phone charging and near your iPhone.</string>
     <string name="ui_mic_title">This phone\'s microphone in calls</string>
+    <string name="ui_uplink_method">Uplink method</string>
+    <string name="ui_uplink_auto">Automatic</string>
+    <string name="ui_uplink_auto_preferred">Automatic (%1$s first)</string>
+    <string name="ui_uplink_method_help">Tether tries this route first when sending the client’s voice into the next call. If it does not open or does not reach the call, Tether tries the others.</string>
     <string name="ui_mic_out">Kept out of the call</string>
     <string name="ui_mic_out_choice">Kept out of the call (recommended)</string>
     <string name="ui_mic_out_sub">The other side hears only the iPhone.</string>
@@ -296,10 +300,6 @@
     <string name="ui_mic_muted_sub">If the first option doesn\'t work on this phone.</string>
     <string name="ui_mic_open">Left on</string>
     <string name="ui_mic_open_sub">The call may echo.</string>
-    <string name="ui_uplink_method">Uplink method</string>
-    <string name="ui_uplink_auto">Automatic</string>
-    <string name="ui_uplink_auto_preferred">Automatic (prefers %1$s)</string>
-    <string name="ui_uplink_method_help">Tether tries this method first in the next call. If it fails, Tether can try another method.</string>
     <string name="ui_version">Version %1$s</string>
     <string name="ui_updates_tap">Tap to check for updates</string>
     <string name="ui_pair_iphone">Pair your iPhone</string>
@@ -333,7 +333,7 @@
     <string name="ui_end_to_end">end to end</string>
     <string name="ui_settings">Settings</string>
     <string name="ui_call_screen">Show the call screen on this phone</string>
-    <string name="ui_call_screen_sub">While a call is on the iPhone. The call notification stays either way.</string>
+    <string name="ui_call_screen_sub">While a call rings or is on the iPhone. The call notification, with Answer and Decline, stays either way.</string>
     <string name="ui_updates">Updates</string>
     <string name="ui_daily_check">Check for updates once a day</string>
     <string name="ui_help">Help and diagnostics</string>
@@ -359,4 +359,10 @@
     <string name="ui_paired_devices">Paired devices</string>
     <string name="ui_same_as_phone">Same as the phone</string>
     <string name="ui_language">Language</string>
+    <!-- Samsung's call-forwarding mode. -->
+    <string name="ui_callfwd_title">This phone\'s own calls may have no audio</string>
+    <string name="ui_callfwd_body">Tether could not check that Samsung\'s call-forwarding mode is off, so calls on this phone may have no audio. Connect to Wi-Fi for a moment so the audio helper starts and switches it off, or restart the phone.</string>
+    <string name="ui_callfwd_switch">Samsung call forwarding (last resort)</string>
+    <string name="ui_callfwd_switch_sub">Off by default. For Samsung phones where no other way into a bridged call works: Tether switches on Samsung\'s call-forwarding mode for the call and always switches it off afterwards. If calls on this phone ever lose their sound, restart the phone.</string>
+    <string name="mic_callfwd_note">On this phone Tether uses Samsung\'s call-forwarding mode: it always takes this phone\'s microphone and earpiece out of a bridged call, whatever you choose here.</string>
 </resources>

@@ -411,6 +411,9 @@
         {"file": "android/app/src/test/java/app/tether/audio/MicPathTest.kt", "tests": ["MicPathTest"]},
         {"file": "android/app/src/test/java/app/tether/audio/RedirectGuardTest.kt", "tests": ["RedirectGuardTest"]},
         {"file": "android/app/src/test/java/app/tether/audio/UplinkRoutesTest.kt", "tests": ["UplinkRoutesTest"]},
+        {"file": "android/app/src/test/java/app/tether/screens/UplinkSettingsTest.kt", "tests": ["UplinkSettingsTest"]},
+        {"file": "android/app/src/test/java/app/tether/audio/CallPathTest.kt", "tests": ["telephonyTrackCanMoveFromSpeakerToCallBeforeRoutingSettles", "aReportedTelephonyMisrouteDoesNotBecomeAnUnknownRoute"]},
+        {"file": "android/helper/src/test/java/app/tether/helper/CallForwardTest.kt", "tests": ["theSelfTestReportsWhenNeitherSamsungSwitchAnswers"]},
         {"file": "android/helper/src/test/java/app/tether/helper/VendorKeysTest.kt", "tests": ["VendorKeysTest"]},
         {"file": "android/helper/src/test/java/app/tether/helper/HelperFramesTest.kt", "tests": ["HelperFramesTest"]},
         {"file": "android/helper/src/test/java/app/tether/helper/HelperAuthTest.kt", "tests": ["HelperAuthTest"]},
@@ -463,6 +466,9 @@
         {"file": "ios/TetherCore/Tests/TetherCoreTests/PhoneFormatTests.swift", "tests": ["PhoneFormatTests"]},
         {"file": "android/client/src/test/java/app/tether/client/PortedRulesTest.kt", "tests": ["PortedRulesTest"]},
         {"file": "android/client/src/test/java/app/tether/client/NumberShapeTest.kt", "tests": ["NumberShapeTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/VerificationCodeTest.kt", "tests": ["VerificationCodeTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/SmsNotificationTest.kt", "tests": ["SmsNotificationTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/ThreadScreenTest.kt", "tests": ["onlyAnIncomingCodeOffersOneTapCopy"]},
         {"file": "ios/TetherTests/RichTextTests.swift", "tests": ["RichTextTests"]},
         {"file": "ios/TetherTests/ReactionsTests.swift", "tests": ["ReactionsTests"]},
         {"file": "ios/TetherUITests/MessagesUITests.swift", "tests": ["MessagesUITests"]},
@@ -479,6 +485,41 @@
         {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testProblemReportIsBuiltAndScrubbed", "testLinkLog"]},
         {"file": "android/client/src/test/java/app/tether/client/ProblemReportTest.kt", "tests": ["ProblemReportTest"]},
         {"file": "android/core/src/test/java/app/tether/core/ReportTest.kt", "tests": ["ReportTest"]}
+      ]
+    },
+    {
+      "id": "first-call-guide",
+      "area": "diagnostics",
+      "tests": [
+        {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testFirstCallRecordsOnlyTheChecksYouConfirm", "testFirstCallExplainsMissingWiFiInPersian"]},
+        {"file": "ios/TetherTests/SnapshotStoreTests.swift", "tests": ["testFullSnapshotSaveAndLoad"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/MainScreenTest.kt", "tests": ["firstCallKeepsOnlyConfirmedChecksForThisPairing"]}
+      ]
+    },
+    {
+      "id": "sim-for-calls",
+      "area": "calls",
+      "tests": [
+        {"file": "ios/TetherTests/CallSimTests.swift", "tests": ["CallSimTests"]},
+        {"file": "ios/TetherUITests/ContactsUITests.swift", "tests": ["testAskEveryTimeAsksForTheSimFirst"]},
+        {"file": "ios/TetherUITests/EntryUITests.swift", "tests": ["testTelLinkWithAskEveryTimeAsksForTheSim"]},
+        {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testSimForCallsSetting"]},
+        {"file": "android/client/src/test/java/app/tether/client/CallSimTest.kt", "tests": ["CallSimTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/MainScreenTest.kt", "tests": ["simForCallsIsChosenAndAskEveryTimeAsksBeforeACall"]}
+      ]
+    },
+    {
+      "id": "ringback-on-alerting",
+      "area": "calls",
+      "tests": [
+        {"file": "ios/TetherCore/Tests/TetherCoreTests/RingbackGateTests.swift", "tests": ["RingbackGateTests"]},
+        {"file": "ios/TetherCore/Tests/TetherCoreTests/ContractTests.swift", "tests": ["testCallStateOptionalFields"]},
+        {"file": "ios/TetherTests/CallSignallingTests.swift", "tests": ["testRingbackFollowsAlerting", "testRingbackFallbackWithoutAlerting"]},
+        {"file": "android/client/src/test/java/app/tether/client/RingbackGateTest.kt", "tests": ["RingbackGateTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/CallTrackerTest.kt", "tests": ["ringbackFollowsAlertingAndNeverComesBackForTheSameCall", "ringbackFallsBackWithoutAlerting"]},
+        {"file": "android/core/src/test/java/app/tether/core/ContractTest.kt", "tests": ["alertingOnlyOnAnOutgoingCallBeforeItConnects"]},
+        {"file": "android/app/src/test/java/app/tether/telecom/CallProgressTest.kt", "tests": ["CallProgressTest"]},
+        {"file": "android/helper/src/test/java/app/tether/helper/PreciseCallsTest.kt", "tests": ["PreciseCallsTest"]}
       ]
     },
     {

@@ -317,7 +317,9 @@ class HangUpGuard {
 
     fun check(cid: String, ended: Boolean, now: Long = System.currentTimeMillis()): Verdict {
         val t = hungUp[cid] ?: return Verdict.PASS             // any other call, including every new one
-        if (ended) { hungUp.remove(cid); return Verdict.PASS }   // the end we wanted: let it close what is left
+        // The end we wanted: let it close what is left, but keep the entry: Android reverts a hang-up the network is slow
+        // to confirm to active after 5 s and ends it a moment later; the revert must not show the call again (2026-12-06).
+        if (ended) return Verdict.PASS
         val age = now - t
         if (age > 30_000) { hungUp.remove(cid); return Verdict.DROP }   // give up asking; never resurrect it
         if (age > 2_000) { hungUp[cid] = now; return Verdict.DROP_AND_RESEND }

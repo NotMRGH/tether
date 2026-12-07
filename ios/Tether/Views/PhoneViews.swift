@@ -9,6 +9,11 @@ struct RecentsView: View {
     @State private var blocking: String?
     @State private var clearing = false
 
+    /// Calls back on the SIM the call used (as Phone does); an entry without one goes by Link › SIM for calls.
+    private func callBack(_ e: CallEntry) {
+        if let sub = e.sub { model.dial(e.num, sub: sub) } else { model.call(e.num) }
+    }
+
     private func message(_ num: String) {
         Router.shared.tab = .messages
         if let t = model.thread(for: num) { Router.shared.openThread = t } else { Router.shared.compose(to: num) }
@@ -39,14 +44,14 @@ struct RecentsView: View {
                 }
                 .contentShape(Rectangle())
                 .accessibilityIdentifier("recent.\(e.id)")
-                .onTapGesture { model.dial(e.num, sub: e.sub) }
+                .onTapGesture { callBack(e) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     // Like Phone: a swipe deletes the entry at once (from the Android phone and every device).
                     Button(role: .destructive) { model.deleteRecents([e.id]) } label: { Label("Delete", systemImage: "trash") }
                     Button { message(e.num) } label: { Label("Message", systemImage: "message") }.tint(.teal)
                 }
                 .contextMenu {
-                    Button { model.dial(e.num, sub: e.sub) } label: { Label("Call", systemImage: "phone") }
+                    Button { callBack(e) } label: { Label("Call", systemImage: "phone") }
                     Button { message(e.num) } label: { Label("Message", systemImage: "message") }
                     Button { UIPasteboard.general.string = e.num } label: { Label("Copy", systemImage: "doc.on.doc") }
                     if model.isBlocked(e.num) {
@@ -199,7 +204,7 @@ struct KeypadView: View {
             Spacer()
         }
         .onAppear {
-            if sub == nil { sub = model.status?.defaultSub }
+            if sub == nil { sub = model.keypadSim }
             #if DEBUG
             // -TetherDemoKeypad <digits>: a typed number, to check the as-you-type grouping.
             let args = ProcessInfo.processInfo.arguments

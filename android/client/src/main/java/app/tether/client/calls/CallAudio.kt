@@ -14,6 +14,7 @@ import app.tether.audio.OpusCodec
 import app.tether.audio.PcmuCodec
 import app.tether.audio.VoiceCodec
 import app.tether.client.model.AudioPort
+import app.tether.client.model.Call
 import app.tether.core.AudioFrame
 import app.tether.core.G711
 import kotlin.math.PI
@@ -26,8 +27,8 @@ import kotlin.math.sqrt
 /**
  * Two-way call audio, the Android counterpart of the iPhone's CallAudio: the microphone (VOICE_COMMUNICATION, with
  * the platform's echo canceller and noise suppressor) → codec → link, and link → codec → [PlayoutBuffer] → AudioTrack.
- * It runs while a local call is up ([engine]); until the far end is heard on an outgoing call, a local ringback plays
- * (on VoLTE the downlink is silent while dialing). The codec comes from the Android phone's audio.start.
+ * It runs while a local call is up ([engine]); on an outgoing call a local ringback plays once the Android phone says
+ * the far end rings, until the far end is heard ([RingbackGate]; on VoLTE the downlink is silent while dialing). The codec comes from the Android phone's audio.start.
  */
 class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (String) -> Unit,
                 private val hasMicPermission: () -> Boolean = { true }, private val onMic: () -> Unit = {},
@@ -43,11 +44,14 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
     @Volatile private var running = false
     @Volatile private var wanted = false
     @Volatile var muted = false
-    @Volatile private var ringbackOn = false
+    /**
+     * When the local ringback plays (from `alerting`, or the fallback; never again for a call once its far end was
+     * heard). Guarded by itself: the tracker (main thread), the decode thread and the play thread use it.
+     */
+    private val ringGate = RingbackGate()
     /** The busy / failure tone of a call that just ended ([CallEndTone]), played instead of the far end's audio. */
     @Volatile var endTone: CallEndTone? = null
-        set(v) { field = v; if (v != null) ringbackOn = false }
-    @Volatile private var heardRemote = false
+        set(v) { field = v; if (v != null) ringbackStop() }
     private var seq = 0
     private var lastSeq = -1
     private var playThread: Thread? = null
@@ -67,10 +71,22 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
     private var jitterSum = 0.0
     private var worstGap = 0.0
 
-    /** While dialing: our own ringback until the far end is audible. */
-    var ringback: Boolean
-        get() = ringbackOn && !heardRemote
-        set(v) { ringbackOn = v; if (v) heardRemote = false }
+    /** An outgoing call is followed for its ringback (it plays now, or will once the far end rings or the fallback starts). */
+    val ringback: Boolean get() = synchronized(ringGate) { ringGate.armed }
+    /** Our ringback should sound now (the far end rings, or the fallback, and nothing audible from the far end yet). */
+    val ringbackAudible: Boolean get() { val now = ringClockNow(); return synchronized(ringGate) { ringGate.plays(now) } }
+    /** A copy of the ringback state, for the call tracker's log. */
+    fun ringbackGate(): RingbackGate = synchronized(ringGate) { ringGate.copy() }
+    /** A call was placed on this phone (before the Android phone reports it). */
+    fun ringbackDialed() { val now = ringClockNow(); synchronized(ringGate) { ringGate.dialed(now) } }
+    /** Every call update the call tracker shows. */
+    fun ringbackUpdate(c: Call) {
+        val now = ringClockNow()
+        synchronized(ringGate) { ringGate.update(c.cid, c.state, !c.isIncoming, c.alerting, now) }
+    }
+    /** The call ended or was hung up here: no ringback. */
+    fun ringbackStop() = synchronized(ringGate) { ringGate.stop() }
+    private fun ringClockNow() = System.nanoTime() / 1e9
 
     /** From the call tracker after every call update: the microphone goes out only while a call here is connected. */
     fun setUplink(open: Boolean) = gate.set(open)
@@ -150,7 +166,7 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
         micForeground.reset()
         if (running) stopLocked()
         codec?.release(); codec = null
-        ringbackOn = false; muted = false; seq = 0; endTone = null
+        ringbackStop(); muted = false; seq = 0; endTone = null
         gate.reset(); captureSilent = false; recorderFailed = false
     }
 
@@ -193,10 +209,11 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
         val pcm = k.decode(f.payload) ?: return
         if (SpeechLevel.isSpeech(pcm)) speechFrames++
         if (ringback) {
-            // Network ringback or the answer is audible: stop the local tone.
+            // Network ringback, an announcement or the answer is audible: no local tone for this call any more (also
+            // before the far end rings: the network then plays its own).
             var e = 0.0
             for (s in pcm) e += s.toDouble() * s
-            if (sqrt(e / maxOf(1, pcm.size)) > 300) { heardRemote = true; ringbackOn = false; log("far end audible: local ringback off") }
+            if (sqrt(e / maxOf(1, pcm.size)) > 300) { synchronized(ringGate) { ringGate.farEndHeard() }; log("far end audible: local ringback off") }
         }
         // Arrival time and lost frames feed the playout's jitter statistics (its target follows the arrival spread).
         if (sameRate) buffer.push(pcm, at = now, missing = missing - filled)
@@ -231,8 +248,9 @@ class CallAudio(private val send: (AudioFrame) -> Boolean, private val log: (Str
             try {
                 while (running && playout === buffer) {
                     buffer.pull(f, tenMs)
-                    if (ringback) {
-                        // 425 Hz, 1 s on / 4 s off, 5 ms ramps (the ITU ringback most networks use).
+                    if (ringbackAudible) {
+                        // 425 Hz, 1 s on / 4 s off, 5 ms ramps (the ITU ringback most networks use); it starts with the
+                        // tone (the clock is 0 while it is off).
                         for (i in 0 until tenMs) {
                             val pos = clock % (rate * 5); val edge = rate / 200
                             val env = if (pos >= rate) 0.0 else minOf(pos, rate - pos, edge).toDouble() / edge

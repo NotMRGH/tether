@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import app.tether.client.ClientApp
 import app.tether.core.Message
+import app.tether.core.T
 import org.json.JSONArray
 import org.json.JSONObject
 import org.robolectric.Robolectric
@@ -61,6 +62,10 @@ object ClientFixture {
 
     /** A message from the Android phone, routed as the link routes it. */
     fun receive(t: String, b: JSONObject) { app.core.message(Message(t, b)); Screens.idle() }
+
+    fun receiveSms(id: Long, thread: Long, addr: String, body: String, box: Int = 1) {
+        receive(T.SMS_NEW, JSONObject().put("item", sms(id, thread, addr, body, System.currentTimeMillis(), box, false)))
+    }
 
     fun <A : Activity> open(cls: Class<A>, intent: Intent.() -> Unit = {}): ActivityController<A> =
         Robolectric.buildActivity(cls, Intent(app, cls).apply(intent)).setup().also { Screens.idle() }

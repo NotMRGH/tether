@@ -7,11 +7,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import app.tether.screens.ScreenRunner
 import org.robolectric.annotation.Config
 
 /** `audio.uplink`: the client stops sending its microphone when this phone has no inject path (#64). */
-@RunWith(RobolectricTestRunner::class)   // org.json is Android's
+@RunWith(ScreenRunner::class)   // org.json is Android's; ScreenRunner installs the empty AndroidKeyStore TetherApp needs
 @Config(sdk = [35])
 class UplinkNoticeTest {
     @Test fun readsTheInjectMethodOfTheStartInfo() {

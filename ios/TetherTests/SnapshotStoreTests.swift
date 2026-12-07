@@ -24,6 +24,7 @@ final class SnapshotStoreTests: XCTestCase {
         XCTAssertEqual(s.lastStatus?.sims[0].country, "us")
         XCTAssertEqual(s.lastStatus?.tools?.ussd, true)
         XCTAssertEqual(s.lastStatus?.clients?.first?.isSelf, true)
+        XCTAssertNil(s.firstCallChecks)
         XCTAssertEqual(s.lists?.blocked, ["+10000000009"])
         XCTAssertEqual(s.lists?.muted, [8])
         XCTAssertEqual(s.smsSyncedUpTo, 103)
@@ -74,8 +75,8 @@ final class SnapshotStoreTests: XCTestCase {
     /// Snapshot without being added here fails the first check.
     func testFullSnapshotSaveAndLoad() throws {
         XCTAssertEqual(Mirror(reflecting: Snapshot()).children.compactMap(\.label).sorted(),
-                       ["contacts", "contactsVersion", "drafts", "lastStatus", "lists", "outbox", "readUpTo", "recents",
-                        "recentsSeenUpTo", "sms", "smsSyncedUpTo", "threadSim"], "a new saved field: add it to this test")
+                       ["contacts", "contactsVersion", "drafts", "firstCallChecks", "lastStatus", "lists", "outbox", "readUpTo",
+                        "recents", "recentsSeenUpTo", "sms", "smsSyncedUpTo", "threadSim"], "a new saved field: add it to this test")
         var s = Snapshot()
         s.sms = [sms(5, thread: 1, read: true, date: 1_763_800_000_000, body: "Hi *there* 123456", sub: 3),
                  sms(6, thread: 2, incoming: false, read: true, date: 1_763_800_060_000, body: "سلام", sub: nil),
@@ -84,6 +85,7 @@ final class SnapshotStoreTests: XCTestCase {
                               emails: ["test@example.com"], photo: "AAAA", starred: true)]
         s.recents = [CallEntry(id: 201, num: "+10000000001", name: "Test Person", date: 1_763_800_000_000, dur: 61, type: 3, sub: 2)]
         s.contactsVersion = "v-9"
+        s.firstCallChecks = 5
         s.readUpTo = [1: 5, 2: 6]
         s.drafts = ["0000000003": "draft"]
         s.threadSim = ["0000000001": 3]
@@ -106,6 +108,7 @@ final class SnapshotStoreTests: XCTestCase {
         XCTAssertEqual(b.contacts, s.contacts)
         XCTAssertEqual(b.recents, s.recents)
         XCTAssertEqual(b.contactsVersion, "v-9")
+        XCTAssertEqual(b.firstCallChecks, 5)
         XCTAssertEqual(b.readUpTo, s.readUpTo)
         XCTAssertEqual(b.drafts, s.drafts)
         XCTAssertEqual(b.threadSim, s.threadSim)

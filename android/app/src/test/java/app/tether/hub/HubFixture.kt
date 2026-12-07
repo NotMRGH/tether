@@ -47,7 +47,13 @@ import java.util.concurrent.TimeUnit
  * per test ([reset]); test numbers and made-up names only.
  */
 object Phone {
+    enum class ReadFailure { NO_CURSOR, DENIED }
+
     lateinit var db: SQLiteDatabase
+    @Volatile var smsIdsFailure: ReadFailure? = null
+    @Volatile var callIdsFailure: ReadFailure? = null
+    @Volatile var contactsVersionFailure: ReadFailure? = null
+    @Volatile var contactsDataFailure: ReadFailure? = null
     /** Writes to the SMS provider are refused (as without the WRITE_SMS app-op): updates change nothing. */
     @Volatile var smsWritesIgnored = false
     /** Android's block list may be used (Tether is the default phone app). */
@@ -57,6 +63,8 @@ object Phone {
 
     fun reset() {
         smsWritesIgnored = false; systemBlockList = true
+        smsIdsFailure = null; callIdsFailure = null
+        contactsVersionFailure = null; contactsDataFailure = null
         db = SQLiteDatabase.create(null)
         db.execSQL("CREATE TABLE sms (_id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id INTEGER, address TEXT, body TEXT, date INTEGER, type INTEGER, read INTEGER DEFAULT 0, seen INTEGER DEFAULT 0, sub_id INTEGER)")
         db.execSQL("CREATE TABLE calls (_id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, name TEXT, date INTEGER, duration INTEGER, type INTEGER, subscription_id TEXT, new INTEGER DEFAULT 1)")
@@ -168,10 +176,18 @@ object Phone {
 
     private fun where(sel: String?) = sel?.takeIf { it.isNotBlank() }
 
+    private fun read(failure: ReadFailure?, query: () -> Cursor?): Cursor? = when (failure) {
+        ReadFailure.NO_CURSOR -> null
+        ReadFailure.DENIED -> throw SecurityException("Test provider read denied")
+        null -> query()
+    }
+
     class Sms : ContentProvider() {
         override fun onCreate() = true
-        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor =
-            db.query("sms", p, where(s), a, null, null, o)
+        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? =
+            read(smsIdsFailure.takeIf { s == null && p?.singleOrNull() == "_id" }) {
+                db.query("sms", p, where(s), a, null, null, o)
+            }
         override fun getType(uri: Uri): String? = null
         override fun insert(uri: Uri, v: ContentValues?): Uri? {
             val values = ContentValues(v); if (!values.containsKey("thread_id")) values.put("thread_id", threadOf(values.getAsString("address") ?: ""))
@@ -189,8 +205,10 @@ object Phone {
 
     class Calls : ContentProvider() {
         override fun onCreate() = true
-        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor =
-            db.query("calls", p, where(s), a, null, null, o)
+        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? =
+            read(callIdsFailure.takeIf { s == null && p?.singleOrNull() == "_id" }) {
+                db.query("calls", p, where(s), a, null, null, o)
+            }
         override fun query(uri: Uri, p: Array<out String>?, q: Bundle?, cancel: android.os.CancellationSignal?): Cursor =
             db.query("calls", p, where(q?.getString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION)),
                 q?.getStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS), null, null,
@@ -207,8 +225,10 @@ object Phone {
         override fun onCreate() = true
         private fun table(uri: Uri) = uri.pathSegments.firstOrNull()
         override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? = when (table(uri)) {
-            "raw_contacts" -> db.query("raw_contacts", p, where(s), a, null, null, o)
-            "data" -> db.query("data_view", p, where(s), a, null, null, o?.replace("COLLATE LOCALIZED", "COLLATE NOCASE"))
+            "raw_contacts" -> read(contactsVersionFailure) { db.query("raw_contacts", p, where(s), a, null, null, o) }
+            "data" -> read(contactsDataFailure) {
+                db.query("data_view", p, where(s), a, null, null, o?.replace("COLLATE LOCALIZED", "COLLATE NOCASE"))
+            }
             "contacts" -> db.query("contacts", p, where(s), a, null, null, o)
             "phone_lookup" -> {
                 val key = numberKey(Uri.decode(uri.lastPathSegment ?: ""))
@@ -361,8 +381,8 @@ object Phone {
  * sealed records both ways, and every control message the hub sends kept in [got]. [dry] makes it a test transport,
  * whose requests must never be done for real (TestGuards).
  */
-class FakeClient(private val app: TetherApp, dry: Boolean = false) {
-    val pipe = Pipe(dry)
+class FakeClient(private val app: TetherApp, dry: Boolean = false, transportLabel: String = "memory") {
+    val pipe = Pipe(dry, transportLabel)
     private lateinit var session: SecureSession
     val got = CopyOnWriteArrayList<Message>()
     @Volatile var audioRecords = 0
@@ -422,17 +442,21 @@ class FakeClient(private val app: TetherApp, dry: Boolean = false) {
     fun close() = pipe.close()
 
     /** In-memory transport: what the hub writes is queued for this client; what the client sends goes straight in. */
-    class Pipe(override val dry: Boolean) : Transport {
-        override val label = "memory"
+    class Pipe(override val dry: Boolean, override val label: String = "memory") : Transport {
         override val address = "test-${System.identityHashCode(this)}"
         private var onBytes: ((ByteArray, Int) -> Unit)? = null
         private var onClosed: (() -> Unit)? = null
         private val fromHub = RecordReader()
         private val written = LinkedBlockingQueue<ByteArray>()
+        @Volatile var beforeWrite: (() -> Unit)? = null
         @Volatile var closed = false; private set
 
         override fun start(onBytes: (ByteArray, Int) -> Unit, onClosed: () -> Unit) { this.onBytes = onBytes; this.onClosed = onClosed }
-        override fun write(bytes: ByteArray) { if (closed) throw IOException("closed"); written.put(bytes) }
+        override fun write(bytes: ByteArray) {
+            beforeWrite?.invoke()
+            if (closed) throw IOException("closed")
+            written.put(bytes)
+        }
         override fun close() { if (!closed) { closed = true; onClosed?.invoke() } }
         fun toPeer(r: Record) { val b = r.encoded(); onBytes!!(b, b.size) }
         fun next(timeoutSec: Long = 5): Record? {

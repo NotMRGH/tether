@@ -1,6 +1,8 @@
 package app.tether.client.screens
 
 import android.app.AlertDialog
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.text.Spanned
 import android.text.style.URLSpan
 import android.view.Gravity
@@ -125,6 +127,24 @@ class ThreadScreenTest {
         val clip = app.getSystemService(android.content.ClipboardManager::class.java).primaryClip
         assertEquals("Hello from Ada, see https://example.org", clip?.getItemAt(0)?.text?.toString())
         assertNull("copying ends selecting", Screens.byDesc(Screens.root(a), s(R.string.recents_selected, 1)))
+    }
+
+    @Test fun onlyAnIncomingCodeOffersOneTapCopy() {
+        ClientFixture.receiveSms(31, ADA_THREAD, ADA, "کد تأیید شما: ۰۱۲-۳۴۵")
+        ClientFixture.receiveSms(32, ADA_THREAD, ADA, "Your code is 482913", box = 2)
+        ClientFixture.receiveSms(33, ADA_THREAD, ADA, "Room 7741")
+
+        val copyCode = rows(list(a)).flatMap { Screens.all(it) }.filterIsInstance<TextView>()
+            .single { it.text == s(R.string.copy_code) }
+        val clipboard = app.getSystemService(ClipboardManager::class.java)
+        assertNull(clipboard.primaryClip)
+        tap(copyCode)
+        val clip = clipboard.primaryClip!!
+        assertEquals("012345", clip.getItemAt(0).text.toString())
+        assertTrue(clip.description.extras!!.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
+
+        Screens.longTap(bubble("کد تأیید شما"))
+        assertFalse(rows(list(a)).flatMap { Screens.all(it) }.filterIsInstance<TextView>().any { it.text == s(R.string.copy_code) })
     }
 
     @Test fun selectedTextsCanBeStarred() {

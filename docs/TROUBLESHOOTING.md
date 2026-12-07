@@ -6,14 +6,23 @@ send a [problem report](#what-to-include-in-a-report) from each app instead: it 
 
 ## The iPhone does not link
 
+<img src="images/pairing-search-en.png" width="250" alt="iPhone Link tab while it looks for the Android phone (demo data)">
+
 | Symptom | What to do |
 | --- | --- |
-| Link tab says *Searching* for a long time | Bluetooth on both phones; the Android phone's Tether notification should say *Advertising, waiting for iPhone*. If it says *Bluetooth off* or nothing, open Tether on the Android phone once |
+| Link tab keeps saying *Searching for Android phone…* | Open Tether on the Android phone and check that Bluetooth is enabled on both devices. The Android phone's Tether notification should say *Advertising, waiting for iPhone*. On Xiaomi and POCO, check Nearby devices permission, Autostart and unrestricted battery use if the notification is missing or the phone is not advertising. If searching still does not find the phone, send problem reports from both devices (#77) |
 | "The Android phone does not recognise this iPhone" | The pairing was removed on the Android phone: pair again (SETUP.md step 2) |
 | "Pairing code expired" | The QR code is valid for 5 minutes and once only, and is lost if Tether restarts: tap Pair iPhone again for a new one |
 | Links, then drops every few seconds | Check the link logs for the reason. Battery savers: give Tether unrestricted battery use on Android |
 | Drops about 40 s after a call, or in the middle of the next call ("audio stops when the screen locks") | Update the Android app. Older versions asked for a slower Bluetooth connection right after a call; some iPhone and Android pairs never answered that request, and Android dropped the link 40 s later (`status=34` in the Android app log). A call now also waits up to 10 s for the iPhone to come back instead of jumping to the phone's earpiece |
 | Nothing after an update of the Android app | Open Tether on the Android phone once (some phones do not restart its service after an update) |
+
+### Repeated L2CAP disconnects on Tether Client
+
+If the Link log reports repeated L2CAP stream loss while Bluetooth stays up, Tether Client tries one GATT session on
+the same Bluetooth connection. The next ordinary setup prefers L2CAP again. If the issue repeats, send problem
+reports from both Android phones so the SIM phone's framing error can be compared with the client's Link log
+([issue #50](https://github.com/amirwmr/tether/issues/50)).
 
 ### Bluetooth tethering
 
@@ -100,17 +109,30 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   Once the call has its audio, Tether tries every way in: the interception API (`intercept`), the in-call music route
   (`telephony_tx`, also as a low-latency track) and, when neither opens, an audio-policy route (`policy_mix`), each
   checked for where Android sends it; a route the phone does not report is used only when no other one reaches the
-  call. The
-  `call audio path:` line lists what was tried and why the one in use was kept; the iPhone's copy of the call figures
+  call. A `telephony_tx` track that Android first reports on another output gets up to 120 ms (within the same
+  half-second wait) to move to the call; a track still elsewhere then is refused. The `call audio path:` line lists what was tried and why the one in use was kept; the iPhone's copy of the call figures
   ends with `inject <method> (…)` or `inject NONE (…)`. A track the phone stops taking during the call is replaced by
-  the next method (`injection switched during the call`).
+  the next method (`injection switched during the call`). To try a specific route first, choose it under
+  **Settings › Uplink method** on the Android phone and make a new call; when it does not open or does not reach the
+  call, the other methods are still tried after it. **Automatic** (the default) uses the method the last
+  self-test chose first (shown as `Automatic (… first)`). A self-test does not change a manual choice. With
+  **Samsung call forwarding** on and remembered as working on this phone, that mode still goes first.
+- **A Samsung phone without any of those ways in** (issue #34). Turn on **Settings › Samsung call forwarding (last
+  resort)** on the Android phone (off by default, Samsung phones only). Then, when none of them opens, Tether
+  switches on Samsung's own call-forwarding mode, where the phone answers for it: the phone's microphone and earpiece
+  leave the call, the iPhone's voice goes in, and the other side's voice comes back through the microphone input. The
+  link log says `call forwarding on (first switch)` and, at the end, `call forwarding off (call-end), far end … dBFS,
+  both ways`; the iPhone's Link tab shows the inject method `callfwd`. If neither switch answers, the self-test lists
+  an unsuccessful `inject:callfwd` row with that reason. The Android phone's link log includes the same reason when no
+  usual injection method opens. Tether switches the mode off at the end of every
+  call, when a headset connects, when your voice stops going in for 5 seconds (the call then goes on as before, with
+  the phone's own microphone), and whenever the audio helper starts. Once it failed on a phone it is not tried again
+  until you switch the setting off and on. If calls made on the Android phone itself ever
+  have no sound after a bridged call, connect it to Wi-Fi for a moment so the helper starts (it switches the mode off),
+  or restart the phone; the main screen says so when Tether cannot check it.
 - **The phone takes the injected voice but does not send it.** `is taken at about 14768 Hz instead of 16000 Hz` in the
   link log: the phone plays the iPhone's voice somewhere off the call's clock (seen on a Poco X3 Pro, issue #14).
   Nothing in Tether can prove where it goes from there: please send the Android phone's problem report (below).
-- **Try another uplink method.** On Android 13 and later, open **Tether › Settings › Uplink method**, select a method
-  such as `telephony_tx`, and start a new call. Tether tries the selected method first and falls back if it cannot use
-  it for the call. Check `call audio path:` for the method the call actually used. Choose **Automatic** to reset the
-  order and let the self-test recommend a method again.
 - **A way of keeping the phone's own microphone out of the call that the phone mishandles.** By default (**This phone's
   microphone in calls: Kept out of the call**, Android app › Settings, or the picker in the iPhone's Link
   tab) Tether tries, one after the other, what this phone model has not shown to fail: Android's redirect audio modes
@@ -233,8 +255,9 @@ are kept. The Link tab shows how many days are left.
 
 ## Messages or calls are missing
 
-Pull down to refresh in Messages, Recents or Contacts (syncs again with the Android phone). Texts deleted on the
-Android phone disappear from the iPhone at the next sync.
+Pull down to refresh in Messages, Recents or Contacts to sync again with the Android phone. If the Android phone
+temporarily cannot read messages, call history or contacts, the client keeps its existing copy. Deletions on the
+Android phone are reflected after the next successful sync.
 
 ## What to include in a report
 

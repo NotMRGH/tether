@@ -55,8 +55,15 @@ description, and tap them (`Screens.kt` in each app's `screens` test package).
   its "Could not reach GitHub" state. Call it in every `@Before`; it also forgets the one-per-process update checker.
 - `EveryScreenOpensTest` reads the manifest: a new Activity gets the crash check (three languages) without a test of
   its own; add the extras it is opened with to its `variants`.
+- Android compiles regular expressions with ICU, the unit tests with the host JVM: JVM-only syntax such as an inline
+  `(?U)` flag passes on the JVM and crashes on a phone (Tether Client 1.3.4, #79). `RegexPortabilityTest` (client
+  unit tests) refuses such flags in the app sources of every Android module; `VerificationCodeDeviceTest` runs the
+  one-time-code examples on a device or emulator (below).
 
 ## On-device checks
+
+With an Android emulator or device connected, run `cd android && ./gradlew :client:connectedDebugAndroidTest`.
+This checks that Android's regex engine can process ordinary incoming texts and matches the shared OTP vectors.
 
 Automatic tests cannot see Bluetooth, the phone network or audio hardware. With the Android phone attached (USB, or
 over Wi-Fi: with `TETHER_ANDROID_SERIAL` set and the phone not on the cable, `tools/lib.sh` connects to it over the
@@ -87,6 +94,11 @@ Both use only Tether's self-managed test line and test numbers: no real call or 
 call log, contacts or messages. Install the builds you want to test first ([BUILD.md](BUILD.md)). For call audio,
 `tools/dbg.sh loopback_call` prints the full figures (ring latency, frames, codec times, jitter, helper statistics),
 and the iPhone's Link log has the matching line from its side.
+
+To measure call setup during sync on hardware, confirm the connected client reports **GATT**, start a full sync,
+then ring the client on the self-managed test line. Compare ring latency, time to usable audio and the link queue's
+late and overflow counts with an idle-sync run. `HubSyncTest` simulates the record ordering and pause, while
+`GattWriteTest` checks notification pacing. Neither exercises the radio.
 
 Some things need a person: hearing call audio on a real call, Bluetooth headsets and car kits, notifications and their
 look. [CONTRIBUTING.md](../CONTRIBUTING.md) lists what to report.

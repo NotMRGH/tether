@@ -101,7 +101,7 @@
     <string name="audio_android11_12">Android 11 ve 12\'de arama sesi telefonun arama kaydı yolunu kullanır ve yalnızca bu telefon izin verirse çalışır. Denetlemek için bir arama sırasında öz testi çalıştırın.</string>
     <string name="audio_blocked">Bu telefonun yazılımı bir aramada Tether\'a arama sesi vermedi (arama ona sessizlik gibi geldi veya hiç kaydedilemedi), bu yüzden aramalar burada aktarılmıyor: yine iPhone\'dan yanıtlanır, yapılır ve bitirilir, ancak bu telefondan duyar ve konuşursunuz. Bir sistem güncellemesi veya aramayı duyan bir öz test arama sesini yeniden açar. Telefonun kendi aramalarında da ses yoksa telefonu bir kez yeniden başlatın.</string>
     <string name="call_screen_bridged">Arama iPhone\'dayken bu telefonun arama ekranını göster</string>
-    <string name="call_screen_bridged_note">Arama iPhone\'da veya başka bir istemcideyken açılan arama ekranını gizlemek için kapatın. Bu telefonda yanıtladığınız veya yaptığınız aramalar ekranlarını yine gösterir ve arama bildirimi kalır.</string>
+    <string name="call_screen_bridged_note">Arama çalarken veya iPhone\'da ya da başka bir istemcideyken arama ekranının açılmaması için kapatın (Yanıtla ve Reddet içeren bildirim kalır). Bu telefonda yanıtladığınız veya yaptığınız aramalar ekranlarını gösterir.</string>
     <string name="audio_needs_android13">Arama sesi için Android 13 veya üstü gerekir. Bu telefonda aramalar yine iPhone\'dan yanıtlanır, yapılır ve bitirilir, ancak sesleri bu telefonda kalır.</string>
     <string name="mic_mute_on">Açık: Tether her aramada sesinizin karşı tarafa hâlâ ulaştığını denetler, ulaşmıyorsa sessize almayı kapatır.</string>
     <string name="mic_mute_incall_music">Sesi arama içi müzik yolundan (telephony_tx) giden aramalar için açık: orada Android\'in mikrofonu sessize alması sesinizi aramada bırakır ve Tether bunu denetler. Diğer yollarda bu telefonun mikrofonu açık kalır (sessize almak sizin sesinizi de keserdi). Karşı taraf kendi sesinin yankısını duyuyorsa bunu deneyin.</string>
@@ -280,6 +280,10 @@
     <string name="ui_not_charging">Şarj olmuyor</string>
     <string name="ui_keep_charging">Bu telefonu şarjda ve iPhone\'unuzun yakınında tutun.</string>
     <string name="ui_mic_title">Aramalarda bu telefonun mikrofonu</string>
+    <string name="ui_uplink_method">Ses gönderme yöntemi</string>
+    <string name="ui_uplink_auto">Otomatik</string>
+    <string name="ui_uplink_auto_preferred">Otomatik (önce %1$s)</string>
+    <string name="ui_uplink_method_help">Tether, bağlı cihazın sesini bir sonraki aramaya gönderirken önce bu yolu dener. Bu yol çalışmazsa diğerlerini dener.</string>
     <string name="ui_mic_out">Aramanın dışında</string>
     <string name="ui_mic_out_choice">Aramanın dışında (önerilen)</string>
     <string name="ui_mic_out_sub">Karşı taraf yalnızca iPhone\'u duyar.</string>
@@ -287,10 +291,6 @@
     <string name="ui_mic_muted_sub">İlk seçenek bu telefonda çalışmazsa.</string>
     <string name="ui_mic_open">Açık kalsın</string>
     <string name="ui_mic_open_sub">Arama yankılanabilir.</string>
-    <string name="ui_uplink_method">Ses gönderme yöntemi</string>
-    <string name="ui_uplink_auto">Otomatik</string>
-    <string name="ui_uplink_auto_preferred">Otomatik (%1$s öncelikli)</string>
-    <string name="ui_uplink_method_help">Tether sonraki aramada önce bu yöntemi dener. Başarısız olursa başka bir yöntem deneyebilir.</string>
     <string name="ui_version">Sürüm %1$s</string>
     <string name="ui_updates_tap">Güncellemeleri denetlemek için dokunun</string>
     <string name="ui_pair_iphone">iPhone\'unuzu eşleştirin</string>
@@ -324,7 +324,7 @@
     <string name="ui_end_to_end">uçtan uca</string>
     <string name="ui_settings">Ayarlar</string>
     <string name="ui_call_screen">Arama ekranını bu telefonda göster</string>
-    <string name="ui_call_screen_sub">Arama iPhone\'dayken. Arama bildirimi her durumda kalır.</string>
+    <string name="ui_call_screen_sub">Arama çalarken veya iPhone\'dayken. Yanıtla ve Reddet içeren arama bildirimi her durumda kalır.</string>
     <string name="ui_updates">Güncellemeler</string>
     <string name="ui_daily_check">Güncellemeleri günde bir kez denetle</string>
     <string name="ui_help">Yardım ve tanılama</string>
@@ -350,4 +350,10 @@
         <item quantity="one">%1$d adım kaldı</item>
         <item quantity="other">%1$d adım kaldı</item>
     </plurals>
+    <!-- Samsung's call-forwarding mode. -->
+    <string name="ui_callfwd_title">Bu telefonun kendi aramalarında ses olmayabilir</string>
+    <string name="ui_callfwd_body">Tether, Samsung\'un arama yönlendirme modunun kapalı olduğunu denetleyemedi; bu telefondaki aramalarda ses olmayabilir. Ses yardımcısı başlayıp modu kapatsın diye bir süre Wi-Fi\'a bağlanın veya telefonu yeniden başlatın.</string>
+    <string name="ui_callfwd_switch">Samsung arama yönlendirme (son çare)</string>
+    <string name="ui_callfwd_switch_sub">Varsayılan olarak kapalı. Köprülenen bir aramaya başka hiçbir yolun çalışmadığı Samsung telefonlar için: Tether arama boyunca Samsung\'un arama yönlendirme modunu açar ve ardından her zaman kapatır. Bu telefondaki aramaların sesi kaybolursa telefonu yeniden başlatın.</string>
+    <string name="mic_callfwd_note">Bu telefonda Tether, Samsung\'un arama yönlendirme modunu kullanır: burada ne seçerseniz seçin, bu mod köprülenen bir aramada bu telefonun mikrofonunu ve kulaklığını her zaman aramadan çıkarır.</string>
 </resources>

@@ -72,7 +72,7 @@ match), runs the Android unit tests, builds the Swift package, and attaches to t
 | --- | --- |
 | `Tether-A54-<version>.apk` | the app for the Android phone with the SIMs |
 | `Tether-Client-<version>.apk` | the Android client (a second Android phone) |
-| `Tether-<version>-unsigned.ipa` | the iPhone / iPad app, Release build, **not signed**: for sideloading tools that re-sign it with your own Apple ID |
+| `Tether-<version>-unsigned.ipa` | the iPhone / iPad app, Release build, **not signed**: for sideloading tools that re-sign it with your own Apple ID. Built with the newest Xcode on the runner (the iOS 26 SDK or later; the workflow fails below that), so iOS 26 and 27 show the system's current look; the same file installs on iOS 16 and later and older systems keep their own look |
 | `altstore.json` | AltStore / SideStore source for the IPA, made and checked by `tools/altstore-source.py` from the IPA's own Info.plist. Its stable address is `https://github.com/NotMRGH/tether/releases/latest/download/altstore.json` (GitHub's "latest" points at the newest non-prerelease, so prereleases never reach users of the source) |
 | `SHA256SUMS` | checksums of the files above |
 

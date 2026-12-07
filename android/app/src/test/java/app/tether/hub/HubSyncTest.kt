@@ -2,6 +2,9 @@ package app.tether.hub
 
 import android.provider.CallLog
 import app.tether.core.T
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -12,6 +15,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import app.tether.screens.ScreenRunner
+import org.robolectric.shadows.ShadowSystemClock
 
 /**
  * The A54 hub end to end, link and sync: a client on an in-memory link (full handshake) asks the real hub, which reads
@@ -113,6 +117,65 @@ class HubSyncTest {
         for (p in pages) assertTrue(p.toJson().size < 65_000)
     }
 
+    @Test fun gattRingOvertakesQueuedSyncAndThePagesResumeInOrder() {
+        val ids = (1..12).map { Phone.sms("+10000000001", "$it ${"x".repeat(400)}") }
+        val c = FakeClient(app, transportLabel = "gatt").connect()
+        c.await(T.STATUS)
+        c.clear()
+        Phone.hubHearsCalls()
+        val firstWrite = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        c.pipe.beforeWrite = {
+            c.pipe.beforeWrite = null
+            firstWrite.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+        }
+
+        try {
+            c.send(T.SYNC, JSONObject().put("contacts", app.contacts.version()))
+            assertTrue("the first SMS page is in the transport", firstWrite.await(5, TimeUnit.SECONDS))
+            Phone.ring("+10000000002")
+            // A slow first record should not consume the call's head start.
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            release.countDown()
+
+            c.await(T.CALL_STATE) { it.b.optString("state") == "ringing" }
+            assertTrue("bulk pages wait while the call starts", c.none(T.LISTS, ms = 80))
+            assertEquals(listOf(T.SMS_BATCH, T.CALL_STATE), c.got.map { it.t }.filter { it in setOf(T.SMS_BATCH, T.CALL_STATE) })
+
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            c.await(T.SMS_UNREAD)
+            val pages = c.all(T.SMS_BATCH)
+            assertEquals("the GATT budget splits these texts into one per page", ids.size, pages.size)
+            assertEquals(ids, pages.flatMap { ids(it.b.getJSONArray("items")) })
+            assertEquals(List(pages.size - 1) { true } + false, pages.map { it.b.getBoolean("more") })
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test fun gattPagesSparseHistoryIdsWithoutDroppingEitherList() {
+        val smsIds = (1..65).map {
+            val kept = Phone.sms("+10000000001", "keep $it")
+            val gone = Phone.sms("+10000000001", "remove $it")
+            Phone.db.delete("sms", "_id = ?", arrayOf(gone.toString()))
+            kept
+        }
+        val call = Phone.call("+10000000002")
+        val c = FakeClient(app, transportLabel = "gatt").connect()
+        c.send(T.SYNC, JSONObject().put("sms", smsIds.last()).put("calls", call).put("contacts", app.contacts.version()))
+        c.await(T.SMS_UNREAD)
+
+        val pages = c.all(T.SYNC_IDS).map { it.b }
+        assertEquals(listOf(32, 32, 1), pages.map { it.getJSONArray("sms").length() })
+        assertEquals(listOf(true, true, false), pages.map { it.optBoolean("more") })
+        assertEquals(smsIds.map { "[$it,$it]" }, pages.flatMap { page ->
+            val sms = page.getJSONArray("sms")
+            (0 until sms.length()).map { sms.getJSONArray(it).toString() }
+        })
+        assertEquals(listOf("[[$call,$call]]", "[]", "[]"), pages.map { it.getJSONArray("calls").toString() })
+    }
+
     @Test fun syncIdsAreRangesWithTheDeletedRowsLeftOut() {
         val ids = (1..6).map { Phone.sms("+10000000001", "t$it") }
         Phone.db.delete("sms", "_id IN (${ids[2]}, ${ids[3]})", null)
@@ -120,6 +183,82 @@ class HubSyncTest {
         c.clear()
         c.send(T.SYNC, JSONObject().put("sms", 0).put("calls", 0).put("contacts", ""))
         assertEquals("[[${ids[0]},${ids[1]}],[${ids[4]},${ids[5]}]]", c.await(T.SYNC_IDS).b.getJSONArray("sms").toString())
+    }
+
+    @Test fun aFailedHistoryReadSkipsDeletionReconciliationUntilTheNextSync() {
+        val sms = Phone.sms("+10000000001", "hello")
+        val call = Phone.call("+10000000002")
+        val c = FakeClient(app).connect()
+        val request = JSONObject().put("sms", sms).put("calls", call).put("contacts", app.contacts.version())
+
+        for (failure in Phone.ReadFailure.entries) {
+            Phone.smsIdsFailure = failure
+            c.send(T.SYNC, request)
+            c.await(T.SMS_UNREAD)
+            assertTrue("SMS id read failed with $failure", c.all(T.SYNC_IDS).isEmpty())
+            Phone.smsIdsFailure = null
+            c.clear()
+
+            Phone.callIdsFailure = failure
+            c.send(T.SYNC, request)
+            c.await(T.SMS_UNREAD)
+            assertTrue("Call id read failed with $failure", c.all(T.SYNC_IDS).isEmpty())
+            Phone.callIdsFailure = null
+            c.clear()
+        }
+
+        c.send(T.SYNC, request)
+        c.await(T.SMS_UNREAD)
+        val history = c.all(T.SYNC_IDS).single().b
+        assertEquals("[[$sms,$sms]]", history.getJSONArray("sms").toString())
+        assertEquals("[[$call,$call]]", history.getJSONArray("calls").toString())
+
+        c.clear()
+        Phone.db.delete("sms", null, null)
+        Phone.db.delete("calls", null, null)
+        c.send(T.SYNC, request)
+        val empty = c.await(T.SYNC_IDS).b
+        assertEquals(0, empty.getJSONArray("sms").length())
+        assertEquals(0, empty.getJSONArray("calls").length())
+    }
+
+    @Test fun aFailedContactsReadSkipsTheFullSnapshotUntilTheNextSync() {
+        Phone.contact("Ada Test", listOf("+10000000001" to 2))
+        val cachedVersion = app.contacts.version()
+        val newContact = Phone.contact("Test Contact", listOf("+10000000002" to 2))
+        val c = FakeClient(app).connect()
+        val request = JSONObject().put("contacts", cachedVersion)
+
+        for (failure in Phone.ReadFailure.entries) {
+            Phone.contactsVersionFailure = failure
+            c.send(T.SYNC, request)
+            c.await(T.SMS_UNREAD)
+            assertTrue("Contacts version read failed with $failure", c.all(T.CONTACTS_BATCH).isEmpty())
+            assertEquals(1, c.all(T.SYNC_IDS).size)
+            Phone.contactsVersionFailure = null
+            c.clear()
+
+            Phone.contactsDataFailure = failure
+            c.send(T.SYNC, request)
+            c.await(T.SMS_UNREAD)
+            assertTrue("Contacts data read failed with $failure", c.all(T.CONTACTS_BATCH).isEmpty())
+            assertEquals(1, c.all(T.SYNC_IDS).size)
+            Phone.contactsDataFailure = null
+            c.clear()
+        }
+
+        c.send(T.SYNC, request)
+        c.await(T.SMS_UNREAD)
+        val synced = c.all(T.CONTACTS_BATCH).single().b
+        assertTrue(newContact in ids(synced.getJSONArray("items")))
+
+        c.clear()
+        Phone.db.delete("raw_contacts", null, null)
+        c.send(T.SYNC, request.put("contacts", synced.getString("version")))
+        val empty = c.await(T.CONTACTS_BATCH).b
+        assertTrue(empty.getBoolean("full"))
+        assertFalse(empty.getBoolean("more"))
+        assertEquals(0, empty.getJSONArray("items").length())
     }
 
     @Test fun syncAfterAReconnectReplacesTheOldLink() {

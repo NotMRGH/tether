@@ -4,9 +4,12 @@ package app.tether.client.link
  * The reconnect decisions of the iPhone's TetherLink, kept pure so they are unit-tested (ClientLinkPolicyTest):
  * reconnect at once after a failure, back off only when setup keeps failing, a 12 s setup watchdog, a session
  * restarted on a Bluetooth connection that is still up (twice in a row at most), and what each REJECT means.
+ * Client only (#50, not on the iPhone): the second established L2CAP session in 15 minutes that loses its stream is
+ * followed by one session over GATT ([Next.RestartOnGatt]); the setup after that one prefers L2CAP again.
  */
 class ClientLinkPolicy(private val now: () -> Long = System::currentTimeMillis) {
     private val failures = ArrayDeque<Long>()
+    private var lastL2capFailure: Long? = null
     /** Sessions restarted in a row on a connection that stayed up (reset when a session comes up). */
     var restartsOnOpenConnection = 0; private set
 
@@ -16,13 +19,27 @@ class ClientLinkPolicy(private val now: () -> Long = System::currentTimeMillis) 
     /** The app came to the foreground: connecting must take seconds, not a back-off. */
     fun forget() { failures.clear() }
 
+    /** Transport history belongs to one pairing, and survives successful reconnects to that same phone. */
+    fun forgetL2capFailures() { lastL2capFailure = null }
+
     /**
      * A session failed. [connectionUp]: the Bluetooth connection is still there. Returns what to do next.
      * Setup timeouts and pairing attempts always start from a fresh connection.
      */
-    fun failed(reason: String, connectionUp: Boolean, pairing: Boolean): Next {
+    fun failed(reason: String, connectionUp: Boolean, pairing: Boolean, establishedL2cap: Boolean = false): Next {
         if (connectionUp && restartsOnOpenConnection < 2 && !pairing && !reason.startsWith(SETUP_TIMEOUT)) {
             restartsOnOpenConnection++
+            if (establishedL2cap && (reason == L2CAP_STREAM_ENDED || reason.startsWith("framing: "))) {
+                val at = now()
+                val previous = lastL2capFailure
+                // A fresh L2CAP session can come up successfully and then hit the same failure minutes later (#50).
+                // Try GATT once. If that session later drops, try the normal transport again.
+                if (previous != null && at - previous < L2CAP_FAILURE_WINDOW_MS) {
+                    lastL2capFailure = null
+                    return Next.RestartOnGatt
+                }
+                lastL2capFailure = at
+            }
             return Next.RestartOnConnection
         }
         restartsOnOpenConnection = 0
@@ -59,11 +76,14 @@ class ClientLinkPolicy(private val now: () -> Long = System::currentTimeMillis) 
 
     sealed class Next {
         object RestartOnConnection : Next()
+        object RestartOnGatt : Next()
         data class Reconnect(val afterMs: Long) : Next()
     }
 
     companion object {
         const val SETUP_TIMEOUT = "setup timed out"
+        const val L2CAP_STREAM_ENDED = "L2CAP stream ended"
+        private const val L2CAP_FAILURE_WINDOW_MS = 15 * 60_000L
         /** Services → PSM → L2CAP → handshake normally takes well under a second. */
         const val SETUP_WATCHDOG_MS = 12_000L
         /** No L2CAP channel within this long after the PSM read: the GATT pipe is used. */
@@ -86,5 +106,46 @@ class ClientLinkPolicy(private val now: () -> Long = System::currentTimeMillis) 
         const val UNKNOWN_RETRY_MS = 60_000L
         /** REJECT 4 (busy, e.g. a test holds the link): try again soon. */
         const val BUSY_RETRY_MS = 5_000L
+    }
+}
+
+/**
+ * Other Android phones running Tether nearby (#88, the same rules as the iPhone's ForeignPeripherals). The client
+ * connects to any phone advertising the Tether service; one that does not know this phone refuses the handshake (2:
+ * unknown device, or 3 while pairing: no pairing window open). Such a phone is left alone for a while, so the client
+ * keeps trying its own phone instead of connecting to the stranger again and again.
+ */
+class ForeignPhones(private val now: () -> Long = System::currentTimeMillis) {
+    private val until = HashMap<String, Long>()
+
+    /** Marks [address] as a phone that refused this one. */
+    fun add(address: String) { until[address] = now() + IGNORE_MS }
+    /** True while [address] is ignored. */
+    fun ignores(address: String): Boolean {
+        val t = now()
+        until.entries.removeAll { it.value <= t }
+        return address in until
+    }
+    /** Forgets every entry (a new pairing: the user may have just opened a pairing window on that phone). */
+    fun clear() = until.clear()
+
+    enum class Verdict { STRANGER, REPORT }
+
+    companion object {
+        const val IGNORE_MS = 600_000L
+        /** After the first phone refused a pairing: how long another phone has to take the code before it counts as refused. */
+        const val PAIRING_GRACE_MS = 15_000L
+
+        /**
+         * What a reject means: a stranger (ignore it, keep looking) or the paired phone itself (report it as before).
+         * While pairing, the first refusal may come from another Tether phone, a second one is reported; outside
+         * pairing, a reject 2 from an address other than the paired phone's last one is a stranger.
+         */
+        fun verdict(reason: Int, from: String?, known: String?, pairing: Boolean, earlierPairingRejects: Int): Verdict = when {
+            from == null -> Verdict.REPORT
+            reason == 3 && pairing -> if (earlierPairingRejects == 0) Verdict.STRANGER else Verdict.REPORT
+            reason == 2 && !pairing -> if (known != null && known != from) Verdict.STRANGER else Verdict.REPORT
+            else -> Verdict.REPORT
+        }
     }
 }

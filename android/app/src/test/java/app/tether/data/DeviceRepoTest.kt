@@ -43,7 +43,7 @@ class DeviceRepoTest {
         assertEquals(1, calls.delete(listOf(c2)))
         assertEquals(listOf(c1, c3), calls.allIds())
         assertEquals(2, calls.delete(null))
-        assertTrue(calls.allIds().isEmpty())
+        assertEquals(emptyList<Long>(), calls.allIds())
     }
 
     @Test fun simRepoListsSimsResolvesSubMapsNetLabelsAndBuildsStatus() {

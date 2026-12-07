@@ -9,6 +9,9 @@ TOOLS_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 # (`adb tcpip 5555`, the app's "TCP debugging") needs no new pairing; Wireless debugging needs this Mac paired once
 # (`adb pair`, the code shown on the phone). The serial is checked, so another device on the network is never taken.
 android_over_wifi() {
+  # The address that worked last time first: phones do not always answer mDNS (seen on the A54, 2026-12-05).
+  last="$TOOLS_DIR/out/android-wifi-$1"
+  [ -s "$last" ] && adb connect "$(cat "$last")" >/dev/null 2>&1
   for addr in $(adb devices 2>/dev/null | awk 'NR > 1 && $2 == "device" && $1 ~ /:/ { print $1 }'); do
     [ "$(adb -s "$addr" shell getprop ro.serialno 2>/dev/null | tr -d '\r')" = "$1" ] && { echo "$addr"; return; }
   done
@@ -29,7 +32,10 @@ pick_android() {
   # Named but not on the cable: the same phone over Wi-Fi, if adb reaches it there.
   if [ -n "$ANDROID_SERIAL" ] && [ "$(adb -s "$ANDROID_SERIAL" get-state 2>/dev/null)" != device ]; then
     wifi=$(android_over_wifi "$ANDROID_SERIAL")
-    if [ -n "$wifi" ]; then echo "Android phone over Wi-Fi ($wifi)" >&2; ANDROID_SERIAL=$wifi; fi
+    if [ -n "$wifi" ]; then
+      echo "Android phone over Wi-Fi ($wifi)" >&2; ANDROID_SERIAL=$wifi
+      mkdir -p "$TOOLS_DIR/out" && printf '%s\n' "$wifi" > "$TOOLS_DIR/out/android-wifi-$TETHER_ANDROID_SERIAL" 2>/dev/null
+    fi
   fi
   if [ -z "$ANDROID_SERIAL" ]; then
     devs=$(adb devices 2>/dev/null | awk 'NR > 1 && $2 == "device" { print $1 }')

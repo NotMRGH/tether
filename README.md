@@ -75,6 +75,7 @@ other clients and tools on the same link.
   (Opus, wideband) on Android phones that allow it, see [Compatibility](#compatibility). An **Audio** menu moves a
   call to a Bluetooth headset or the car and back.
   On Android 13 and later, **Settings › Uplink method** lets you choose which method Tether tries first for your voice.
+  **Link › Test your first call** on either client guides you through checking locked-screen ringing and audio both ways.
 - **Numbers from other apps**: a "Call with" action for Shortcuts and Siri (also finds a number in shared text),
   `tether://dial` links, call-backs from the Phone app's Recents, and on iOS 18.2+ with a paid developer account,
   the default calling app for `tel:` links. Numbers are grouped like phones show them, on the keypad as you type.
@@ -85,7 +86,8 @@ other clients and tools on the same link.
   with a confirmation).
   Long texts are confirmed sent only after every SMS part reports success.
 - **Contacts**: browse, search, edit, add, import from the iPhone, favourites; **Recents**: search, delete, clear,
-  missed-call badge.
+  missed-call badge. Previously synced texts, recents and contacts stay visible if the SIM phone temporarily
+  cannot read them.
 - **Notifications** for texts and missed calls, with quick reply.
 - **Link tab**: battery and signal of each SIM, and remote switches for mobile data, the data SIM, Wi-Fi hotspot,
   Bluetooth tethering, airplane mode, network mode, and "Share VPN" (use the Android phone's VPN from the iPhone).
@@ -102,8 +104,10 @@ The **Android client** (`android/client`, "Tether Client") does the same on anot
 later): pairing by QR code, calls through Android's own call system (Bluetooth headsets and the car included) with
 audio both ways (optionally in the phone's own Phone app, through a calling account per SIM), the keypad and USSD
 codes (carrier menus answered on the SIM phone), Recents grouped by day, Contacts and Favourites, Messages with starred texts,
-scheduled texts (sent by the SIM phone at their time), chat categories and folders, notifications (a low-battery alert
-for the SIM phone too), the Link screen and its switches, and "Call with" for `tel:` links in other apps. See
+scheduled texts (sent by the SIM phone at their time), chat categories and folders, a **Copy code** button in
+incoming messages and their notifications (including codes written with Persian or Arabic-Indic digits), a low-battery
+notification for the SIM phone, the Link screen and its
+switches, and "Call with" for `tel:` links in other apps. See
 [docs/ANDROID-CLIENT.md](docs/ANDROID-CLIENT.md); its automatic tests run against a simulated Android phone, and a
 contributor uses it daily on two Samsung phones.
 
@@ -126,6 +130,8 @@ flowchart LR
 ```
 
 More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the wire format is [protocol/PROTOCOL.md](protocol/PROTOCOL.md).
+On the GATT fallback, the SIM phone sends smaller sync pages so ringing and call audio can go ahead between pages.
+The Android client can also try GATT after repeated L2CAP stream loss on a Bluetooth connection that stays open.
 
 ## Download
 
@@ -168,7 +174,8 @@ tools/reinstall-ios.sh                                            # builds, sign
 ```
 
 Then follow [docs/SETUP.md](docs/SETUP.md): open Tether on the Android phone, grant what it asks, make it the
-default phone app, pair Wireless debugging for call audio, and scan its QR code from the iPhone.
+default phone app, pair Wireless debugging for call audio, and scan its QR code from the iPhone. If the iPhone keeps
+searching, open Tether on the Android phone and check Bluetooth on both devices. See [Troubleshooting](docs/TROUBLESHOOTING.md#the-iphone-does-not-link).
 
 ## Build on Tether
 
@@ -225,7 +232,8 @@ what you see (open an issue with your phone model, Android version and the Link 
 | Redmi Note 10 5G (MediaTek) + iPhone 16 (user report, #14) | Calls and the far end's voice on the iPhone work; with 1.2.5 the iPhone's voice did not reach the call (no inject method opened; 1.1.0 worked). Now every inject method is tried in turn: unconfirmed |
 | Poco X3 Pro (Qualcomm, custom Android 16) + iPhone 14 Pro Max (user report, #14) | Calls and the far end's voice on the iPhone work; the far end does not hear the iPhone (`telephony_tx` opens and is routed to the call but is taken at ~14.8 kHz). Possibly the same cause as the Honor 200 below (the voice-call stream mute, no longer used): retest wanted |
 | Samsung Galaxy A14 4G (Exynos 850, Android 15) + Galaxy S26 Ultra as client (user report, #34) | Calls, texts and the far end's voice on the client work; the client's voice cannot reach the call: this firmware has no call-audio interception API and no telephony output (`PSTN Call audio not accessible`), so the A14's own microphone stays on (up to 1.3.0 it was muted anyway, and the far end heard nothing) |
-| Honor 200 (Snapdragon 7 Gen 3, MagicOS 10, Android 16) + iPhone (user report, #37) | Calls, texts and the far end's voice on the iPhone work (since 1.2.10); the iPhone's voice did not reach the far end with any inject method while the voice-call stream was muted for the bridged call (Android caps every injection by that volume). The stream is no longer muted: unconfirmed |
+| Samsung Galaxy A22 (MediaTek, Android 13) + iPhone (user report, #64) | The far end's voice reaches the iPhone. In the reported calls none of the usual injection methods opened, so the Android phone's own microphone carried the call. See [Troubleshooting](docs/TROUBLESHOOTING.md#the-other-side-cannot-hear-me) for the Samsung call-forwarding self-test. |
+| Honor 200 (Snapdragon 7 Gen 3, MagicOS 10, Android 16) + iPhone (user report, #37) | Calls, texts and the far end's voice on the iPhone work (since 1.2.10); the iPhone's voice did not reach the far end with any inject method while the voice-call stream was muted for the bridged call (Android caps every injection by that volume). The stream is no longer muted. The reporter later confirmed two-way audio through `telephony_tx` after starting the helper through Shizuku. The ordinary launch needs a device retest. |
 | Realme X (Qualcomm, Android 11) + iPhone 17 Pro Max (user report, #26) | Calls and texts work; no call audio: the phone refuses every call capture and does not take the injected voice. Since 1.2.7 such calls stay on the phone |
 | Android 11-12 | Everything, with call audio on a best-effort path (voice-call capture); untested |
 | Android 10 | Everything except call audio; the helper needs the TCP adb path; untested |

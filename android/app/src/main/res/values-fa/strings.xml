@@ -106,7 +106,7 @@
     <string name="audio_android11_12">صدای تماس در اندروید ۱۱ و ۱۲ از مسیر ضبط تماس گوشی استفاده می‌کند و فقط اگر گوشی اجازه بدهد کار می‌کند. برای بررسی، در حین تماس آزمون خودکار را اجرا کنید.</string>
     <string name="audio_blocked">نرم‌افزار این گوشی در تماس صدای تماس را به تتر نداد (صدای تماس برایش سکوت بود، یا اصلاً ضبط نشد)، پس تماس‌ها اینجا به آیفون وصل نمی‌شوند: همچنان از آیفون پاسخ داده، گرفته و قطع می‌شوند، اما صدا را روی همین گوشی می‌شنوید و صحبت می‌کنید. با به‌روزرسانی سیستم، یا آزمون صدایی که وسط تماس صدای تماس را بشنود، صدای تماس دوباره فعال می‌شود. اگر تماس‌های خود گوشی هم صدا ندارند، گوشی را یک بار ری‌استارت کنید.</string>
     <string name="call_screen_bridged">نمایش صفحهٔ تماس این گوشی وقتی تماس روی آیفون است</string>
-    <string name="call_screen_bridged_note">آن را خاموش کنید تا وقتی تماس پیش آیفون یا کلاینت دیگری است، پنجرهٔ تماس نمایش داده نشود. تماس‌هایی که روی همین گوشی پاسخ می‌دهید یا می‌گیرید همچنان صفحه‌شان را نشان می‌دهند و اعلان تماس می‌ماند.</string>
+    <string name="call_screen_bridged_note">آن را خاموش کنید تا وقتی تماس زنگ می‌خورد یا پیش آیفون یا کلاینت دیگری است، پنجرهٔ تماس روی این گوشی باز نشود (اعلان تماس با «پاسخ» و «رد» می‌ماند). تماسی که روی همین گوشی جواب می‌دهید یا می‌گیرید صفحه‌اش را نشان می‌دهد.</string>
     <string name="audio_needs_android13">صدای تماس به اندروید ۱۳ یا جدیدتر نیاز دارد. روی این گوشی تماس‌ها همچنان از آیفون پاسخ داده، گرفته و قطع می‌شوند، اما صدایشان روی همین گوشی می‌ماند.</string>
     <string name="mic_mute_on">روشن: Tether در هر تماس بررسی می‌کند که صدای شما هنوز به طرف مقابل می‌رسد و اگر نرسد، بی‌صدا کردن را خاموش می‌کند.</string>
     <string name="mic_mute_incall_music">روشن برای تماس‌هایی که صدای شما از مسیر in-call music (telephony_tx) وارد تماس می‌شود: آنجا بی‌صدا کردن میکروفون در اندروید صدای شما را در تماس نگه می‌دارد و Tether این را بررسی می‌کند. با مسیرهای دیگر میکروفون این گوشی روشن می‌ماند (بی‌صدا کردن صدای شما را هم قطع می‌کرد). اگر طرف مقابل پژواک صدای خودش را می‌شنود، این گزینه را امتحان کنید.</string>
@@ -289,6 +289,10 @@
     <string name="ui_not_charging">شارژ نمی‌شود</string>
     <string name="ui_keep_charging">این گوشی را در شارژ و نزدیک آیفون نگه دارید.</string>
     <string name="ui_mic_title">میکروفون این گوشی در تماس</string>
+    <string name="ui_uplink_method">روش ارسال صدا</string>
+    <string name="ui_uplink_auto">خودکار</string>
+    <string name="ui_uplink_auto_preferred">خودکار (اول %1$s)</string>
+    <string name="ui_uplink_method_help">تتر برای فرستادن صدای دستگاه متصل به تماس بعدی، اول این روش را امتحان می‌کند. اگر کار نکند، روش‌های دیگر را امتحان می‌کند.</string>
     <string name="ui_mic_out">بیرون از تماس</string>
     <string name="ui_mic_out_choice">بیرون از تماس (پیشنهادی)</string>
     <string name="ui_mic_out_sub">طرف مقابل فقط صدای آیفون را می‌شنود.</string>
@@ -296,10 +300,6 @@
     <string name="ui_mic_muted_sub">اگر گزینهٔ اول روی این گوشی کار نکرد.</string>
     <string name="ui_mic_open">روشن بماند</string>
     <string name="ui_mic_open_sub">ممکن است صدا اکو شود.</string>
-    <string name="ui_uplink_method">روش ارسال صدا</string>
-    <string name="ui_uplink_auto">خودکار</string>
-    <string name="ui_uplink_auto_preferred">خودکار (با اولویت %1$s)</string>
-    <string name="ui_uplink_method_help">تتر در تماس بعدی اول این روش را امتحان می‌کند. اگر جواب ندهد، می‌تواند روش دیگری را امتحان کند.</string>
     <string name="ui_version">نسخهٔ %1$s</string>
     <string name="ui_updates_tap">برای بررسی به‌روزرسانی بزنید</string>
     <string name="ui_pair_iphone">جفت کردن آیفون</string>
@@ -333,7 +333,7 @@
     <string name="ui_end_to_end">سرتاسری</string>
     <string name="ui_settings">تنظیمات</string>
     <string name="ui_call_screen">نمایش صفحهٔ تماس روی این گوشی</string>
-    <string name="ui_call_screen_sub">وقتی تماس روی آیفون است. اعلان تماس در هر حال می‌ماند.</string>
+    <string name="ui_call_screen_sub">وقتی تماس زنگ می‌خورد یا روی آیفون است. اعلان تماس، با «پاسخ» و «رد»، در هر حال می‌ماند.</string>
     <string name="ui_updates">به‌روزرسانی</string>
     <string name="ui_daily_check">بررسی روزانهٔ به‌روزرسانی</string>
     <string name="ui_help">راهنما و عیب‌یابی</string>
@@ -359,4 +359,10 @@
     <string name="ui_paired_devices">دستگاه‌های جفت‌شده</string>
     <string name="ui_same_as_phone">مثل گوشی</string>
     <string name="ui_language">زبان</string>
+    <!-- Samsung's call-forwarding mode. -->
+    <string name="ui_callfwd_title">تماس‌های خود این گوشی ممکن است صدا نداشته باشند</string>
+    <string name="ui_callfwd_body">تتر نتوانست بررسی کند که حالت هدایت تماس سامسونگ خاموش است، پس تماس‌های این گوشی ممکن است صدا نداشته باشند. چند لحظه به وای‌فای وصل شوید تا دستیار صدا روشن شود و آن را خاموش کند، یا گوشی را دوباره راه‌اندازی کنید.</string>
+    <string name="ui_callfwd_switch">هدایت تماس سامسونگ (آخرین راه)</string>
+    <string name="ui_callfwd_switch_sub">به‌طور پیش‌فرض خاموش. برای گوشی‌های سامسونگی که هیچ راه دیگری برای رساندن صدا به تماس واسطه‌شده ندارند: تتر حالت هدایت تماس سامسونگ را برای همان تماس روشن می‌کند و پس از آن همیشه خاموشش می‌کند. اگر تماس‌های این گوشی روزی بی‌صدا شدند، گوشی را دوباره راه‌اندازی کنید.</string>
+    <string name="mic_callfwd_note">در این گوشی تتر از حالت هدایت تماس سامسونگ استفاده می‌کند: این حالت همیشه میکروفون و گوشی این تلفن را از تماس واسطه‌شده بیرون می‌برد، هر گزینه‌ای که اینجا انتخاب کنید.</string>
 </resources>

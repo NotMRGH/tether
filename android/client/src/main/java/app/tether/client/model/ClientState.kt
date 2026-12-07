@@ -157,6 +157,11 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     fun draft(address: String) = drafts[numberKey(address)] ?: ""
     fun setDraft(text: String, address: String) { if (text.isEmpty()) drafts.remove(numberKey(address)) else drafts[numberKey(address)] = text; persist() }
     fun preferredSim(address: String): Int? = threadSim[numberKey(address)] ?: defaultSub
+    /** The SIM for a call started without one (Link › SIM for calls, #81); [rememberedFor]: whose conversation SIM counts. */
+    fun callSim(setting: CallSimSetting, rememberedFor: String?): CallSimDecision =
+        CallSim.decide(setting, rememberedFor?.let { threadSim[numberKey(it)] }, defaultSub, sims.map { it.sub })
+    fun callSimWithoutAsking(setting: CallSimSetting, number: String): Int? =
+        CallSim.withoutAsking(setting, threadSim[numberKey(number)], defaultSub, sims.map { it.sub })
     fun setPreferredSim(sub: Int?, address: String) { if (sub == null) threadSim.remove(numberKey(address)) else threadSim[numberKey(address)] = sub; persist() }
 
     // ------------------------------------------------------------------ read state
@@ -304,6 +309,12 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     fun setNetworkMode(slot: Int, mode: String) = netRequest("rat$slot", JSONObject().put("what", "rat").put("on", true).put("slot", slot).put("mode", mode))
     private var netAskedAt: Long? = null
     var hasLiveStatus = false; private set
+    var firstCallChecks = 0; private set
+
+    fun saveFirstCallChecks(checks: Int) {
+        firstCallChecks = checks
+        persist()
+    }
     /** Asks for the switches' state (at most every 10 s: the Link screen asks on every redraw until it has one). */
     fun refreshNet() {
         if (!link.isConnected || netAskedAt?.let { fx.now() - it < 10_000 } == true) return
@@ -713,6 +724,8 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     /** A new pairing or unpairing: nothing of the old Android phone's data is kept. */
     fun wipe() {
         resetPendingIds()
+        firstCallChecks = 0
+        hasLiveStatus = false
         sms = emptyList(); contacts = emptyList(); recents = emptyList(); contactsVersion = ""
         readUpTo.clear(); starred.clear(); awaitingReport.clear(); deliveredIds.clear(); drafts.clear(); threadSim.clear(); status = null; lists = BlockLists(); scheduled = emptyList(); smsSyncedUpTo = null
         outbox = emptyList(); recentsSeenUpTo = null; net = null; pendingRead.clear(); pendingSms.clear(); smsIndex.clear()
@@ -732,6 +745,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         .put("contacts", JSONArray(contacts.map { it.json() }))
         .put("recents", JSONArray(recents.map { it.json() }))
         .put("contactsVersion", contactsVersion)
+        .put("firstCallChecks", firstCallChecks)
         .put("readUpTo", JSONObject().apply { readUpTo.forEach { (k, v) -> put(k.toString(), v) } })
         .put("starred", JSONArray(starred.toList()))
         .put("sentIds", JSONArray(awaitingReport.toList()))
@@ -752,6 +766,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         contacts = o.optJSONArray("contacts").mapObjects(::contactOf)
         recents = o.optJSONArray("recents").mapObjects(::callEntryOf)
         contactsVersion = o.optString("contactsVersion")
+        firstCallChecks = o.optInt("firstCallChecks")
         o.optJSONObject("readUpTo")?.let { r -> r.keys().forEach { k -> k.toLongOrNull()?.let { readUpTo[it] = r.optLong(k) } } }
         o.optJSONArray("sentIds")?.let { a -> awaitingReport.clear(); for (i in 0 until a.length()) awaitingReport += a.optLong(i) }
         o.optJSONArray("deliveredIds")?.let { a -> deliveredIds.clear(); for (i in 0 until a.length()) deliveredIds += a.optLong(i) }

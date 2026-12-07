@@ -2,6 +2,8 @@ package app.tether.client
 
 import app.tether.client.link.BleCentral
 import app.tether.client.model.BatteryAlert
+import app.tether.client.model.verificationCode
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -202,6 +204,19 @@ class Notifier(private val app: ClientApp) {
             .setCategory(Notification.CATEGORY_MESSAGE)
             .apply { shortcut?.let { setShortcutId(it) } }
             .setContentIntent(open)
+            .apply {
+                if (m.verificationCode() != null) {
+                    val copy = br(ACTION_COPY_CODE, 0) {
+                        // Extras don't distinguish PendingIntents, including new codes in the same conversation.
+                        identifier = "${m.id}:${m.date}"
+                        putExtra(EXTRA_SMS, m.id)
+                        putExtra(EXTRA_SMS_DATE, m.date)
+                    }
+                    addAction(Notification.Action.Builder(null, app.getString(R.string.copy_code), copy).apply {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAuthenticationRequired(true)
+                    }.build())
+                }
+            }
             .addAction(reply).addAction(read)
             .setGroup(GROUP_SMS).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
@@ -271,11 +286,13 @@ class Notifier(private val app: ClientApp) {
         const val ACTION_TAKE = "app.tether.client.TAKE"; const val EXTRA_CID = "cid"
         const val ACTION_DECLINE = "app.tether.client.DECLINE"; const val ACTION_REPLY = "app.tether.client.REPLY"
         const val ACTION_READ = "app.tether.client.READ"; const val ACTION_CALL_BACK = "app.tether.client.CALL_BACK"
+        const val ACTION_COPY_CODE = "app.tether.client.COPY_CODE"
+        const val EXTRA_SMS = "sms"; const val EXTRA_SMS_DATE = "smsDate"
         const val EXTRA_THREAD = "thread"; const val EXTRA_NUMBER = "number"; const val EXTRA_SUB = "sub"; const val KEY_REPLY = "reply"
     }
 }
 
-/** Notification buttons: decline a call, reply to or mark a conversation read, call back, move a call here. */
+/** Actions from the app's notifications, delivered through explicit PendingIntents. */
 class NotificationActions : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as ClientApp
@@ -293,6 +310,14 @@ class NotificationActions : BroadcastReceiver() {
                 app.notifier.clearSms(intent.getLongExtra(Notifier.EXTRA_THREAD, -1))
             }
             Notifier.ACTION_READ -> intent.getLongExtra(Notifier.EXTRA_THREAD, -1).takeIf { it >= 0 }?.let { app.state.markRead(it); app.notifier.clearSms(it) }
+            Notifier.ACTION_COPY_CODE -> {
+                if (context.getSystemService(KeyguardManager::class.java).isDeviceLocked) return
+                val id = intent.getLongExtra(Notifier.EXTRA_SMS, -1)
+                val date = intent.getLongExtra(Notifier.EXTRA_SMS_DATE, -1)
+                app.state.sms.firstOrNull { it.id == id && it.date == date }?.verificationCode()?.let {
+                    context.copyText(it, sensitive = true)
+                }
+            }
             Notifier.ACTION_CALL_BACK -> intent.getStringExtra(Notifier.EXTRA_NUMBER)?.let { app.dial(it, sub) }
             // Move here from the notification of a call on another device.
             Notifier.ACTION_TAKE -> intent.getStringExtra(Notifier.EXTRA_CID)?.let { app.calls.take(it) }

@@ -149,11 +149,11 @@ class SmsRepo(private val ctx: Context) {
         } catch (t: Throwable) { emptyList() }
     }
 
-    /** Every SMS id on the phone (for sync.ids). */
-    fun allIds(): List<Long> = try {
+    /** Every SMS id on the phone (for sync.ids), or null if the provider could not be read. */
+    fun allIds(): List<Long>? = try {
         ctx.contentResolver.query(uri, arrayOf("_id"), null, null, "_id ASC")
-            ?.use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } } ?: emptyList()
-    } catch (t: Throwable) { emptyList() }
+            ?.use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+    } catch (e: RuntimeException) { null }
 
     /** Debug (adb): writes a throw-away incoming row, to test forwarding / blocking without a real SMS. */
     fun insertTest(addr: String, body: String, type: Int = 1): Long = try {

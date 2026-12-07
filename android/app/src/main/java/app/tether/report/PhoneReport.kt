@@ -1,5 +1,6 @@
 package app.tether.report
 
+import app.tether.audio.CallAudioReport
 import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.bluetooth.BluetoothManager
@@ -15,6 +16,7 @@ import android.telephony.TelephonyManager
 import app.tether.TetherApp
 import app.tether.adb.Adb
 import app.tether.audio.DiagStore
+import app.tether.audio.UplinkPreference
 import app.tether.core.ProblemReport
 import app.tether.core.ReportScrubber
 import app.tether.helper.CallAudio
@@ -159,8 +161,11 @@ object PhoneReport {
         s.kv("Call audio level", helper.audioLevel()).kv("Phone mic during bridged calls", a.mic.wire)
         s.kv("Redirect modes remembered", a.redirectMemory().entries.joinToString(", ") { "${it.key.wire} ${it.value.wire}" }.ifEmpty { "none" })
         s.kv("Mic mute remembered", a.memory()?.wire ?: "none")
+        s.kv("Samsung call forwarding", CallAudioReport.callFwdReport(helper.lastCallFwd, a.callFwdMemory()))
         s.kv("Silence method", CallAudio.silence.name.lowercase())
-        s.kv("Inject method / buffer", "${hub.uplinkPreference.preferred.wire} / ${app.prefs.getInt("inject_ms", 40)} ms")
+        val uplink = hub.uplinkPreference
+        val injectMethod = uplink.preferred.wire + if (uplink.selection != UplinkPreference.Method.AUTO) " (manual)" else ""
+        s.kv("Preferred inject method / buffer", "$injectMethod / ${app.prefs.getInt("inject_ms", 40)} ms")
         s.kv("Calls now", CallRegistry.list().size).kv("A call is active", CallRegistry.hasActiveCall()).kv("Call audio bridged now", a.running)
         if (a.running) s.kv("This call is on the test line", a.onlyTestLine())
         s.kv("Helper status", a.helperStatus())

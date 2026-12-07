@@ -33,10 +33,24 @@ struct LinkView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(model.peerName).font(.headline)
                                 Text(stateLine).font(.subheadline).foregroundStyle(.secondary)
+                                if model.linkState == .searching {
+                                    Text("Open Tether on the Android phone and check that Bluetooth is enabled on both devices.")
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                         .padding(.vertical, 6)
                         .accessibilityIdentifier("link.peer")
+                    }
+
+                    Section {
+                        NavigationLink {
+                            FirstCallView()
+                        } label: {
+                            Label("Test your first call", systemImage: "phone")
+                        }
+                        .accessibilityIdentifier("link.firstCall")
                     }
 
                     Section {
@@ -64,6 +78,7 @@ struct LinkView: View {
                         LabeledContent("Default phone app", value: s.dialer ? String(localized: "Tether") : String(localized: "Not set"))
                         LabeledContent("Wireless debugging", value: s.adbWifi ? String(localized: "On") : String(localized: "Off"))
                     }
+                    CallSimSection(sims: s.sims)
                     Section {
                         NetToggle(title: "Mobile data", icon: "antenna.radiowaves.left.and.right", what: "data", value: model.net?.data)
                         if s.sims.count > 1, let current = model.net?.dataSub {
@@ -254,6 +269,9 @@ struct LinkView: View {
                 if ProcessInfo.processInfo.arguments.contains("-TetherDemoPhoneTools") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { scroller.scrollTo("phonetools", anchor: .top) }
                 }
+                if ProcessInfo.processInfo.arguments.contains("-TetherDemoCallSim") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { scroller.scrollTo("callsim", anchor: .top) }
+                }
                 if ProcessInfo.processInfo.arguments.contains("-TetherDemoVPN") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { scroller.scrollTo("vpn", anchor: .top) }
                 }
@@ -283,11 +301,88 @@ struct LinkView: View {
         switch model.linkState {
         case .connected(let t): String(localized: "Connected over \(t == "l2cap" ? "L2CAP" : "GATT")")
         case .connecting, .handshaking: String(localized: "Connecting…")
-        case .searching: model.isPaired ? String(localized: "Out of reach, will reconnect automatically") : String(localized: "Not paired")
+        case .searching: model.isPaired ? String(localized: "Searching for Android phone…") : String(localized: "Not paired")
         case .poweredOff: String(localized: "Bluetooth is off")
         case .unauthorized: String(localized: "Allow Bluetooth for Tether in Settings")
         case .unpaired: String(localized: "Not paired")
         }
+    }
+}
+
+/// The audio helper can be running even when the carrier call carries audio in only one direction.
+private struct FirstCallView: View {
+    @Environment(\.appModel) private var model
+
+    private enum Check: Int, CaseIterable {
+        case ring = 1, hearCaller = 2, callerHearsMe = 4
+        static let all = allCases.reduce(0) { $0 | $1.rawValue }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .ring: "This device rang while locked"
+            case .hearCaller: "I heard the caller on this device"
+            case .callerHearsMe: "The caller heard me through this device"
+            }
+        }
+    }
+
+    var body: some View {
+        WithPerceptionTracking {
+            let flags = model.firstCallChecks
+            let setup = readiness
+            List {
+                Section {
+                    Text(setup)
+                } header: {
+                    Text("Call setup")
+                }
+                Section {
+                    Text("Ask someone you know to call the SIM number while this device is locked. Answer here when it rings.")
+                    Text("Keep the SIM phone within Bluetooth range but far enough away that its microphone cannot pick up your voice. Confirm that you can hear each other on this device.")
+                } footer: {
+                    Text("If either direction fails, use Run call-audio self-test in Link during a call to see which audio paths are available.")
+                }
+                Section("Your results") {
+                    ForEach(Check.allCases, id: \.rawValue) { check in
+                        Toggle(check.title, isOn: Binding(
+                            get: { flags & check.rawValue != 0 },
+                            set: { on in
+                                let flags = model.firstCallChecks
+                                model.firstCallChecks = on ? flags | check.rawValue : flags & ~check.rawValue
+                            }
+                        ))
+                        .accessibilityIdentifier("firstCall.check.\(check.rawValue)")
+                    }
+                    Text(result(flags))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Clear test results") { model.firstCallChecks = 0 }
+                        .disabled(flags == 0)
+                        .accessibilityIdentifier("firstCall.clear")
+                }
+            }
+            .navigationTitle("Test your first call")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func result(_ flags: Int) -> LocalizedStringKey {
+        flags == Check.all
+            ? "Locked-screen ringing and two-way audio confirmed in your test."
+            : "Mark each check that worked in your call."
+    }
+
+    private var readiness: LocalizedStringKey {
+        guard model.linkState.isConnected else { return "Reconnect to the SIM phone to check call setup." }
+        guard let status = model.liveStatus else { return "Waiting for call setup from the SIM phone." }
+        if !status.dialer { return "Set Tether as the default phone app on the SIM phone before testing." }
+        if status.helper.audioUnavailable || status.helper.audioBlocked {
+            return "You can control calls here. Call audio stays on the SIM phone."
+        }
+        if status.helper.stoppedWithoutWifi { return "Connect the SIM phone to Wi-Fi to start the audio helper." }
+        if status.helper.state != "running" { return "Start the audio helper on the SIM phone to test call audio here." }
+        if CallAudioRows.microphoneDenied() { return "Allow microphone access on this device to test whether the caller can hear you." }
+        return "The audio helper is running. Try a call to check audio in both directions."
     }
 }
 

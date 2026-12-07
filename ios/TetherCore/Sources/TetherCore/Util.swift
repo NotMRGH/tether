@@ -164,9 +164,11 @@ public enum OTPExtractor {
     /// The one-time code in a message and where it is (UTF-16 range in the original string), or nil.
     ///
     /// Candidates are 4–8 digit runs (or 3+3 groups such as "123-456") that are not part of a longer number,
-    /// a masked card ("6037**1234"), a date / time ("1403/08/30", "14:35") or a decimal / grouped amount
-    /// ("1,250,000"). The message must contain a code keyword; the candidate nearest after a keyword wins,
-    /// 5–6 digits preferred, and numbers next to money / card / date / time words are skipped.
+    /// a masked card ("6037**1234"), a date / time ("1403/08/30", "14:35"), a phone number ("+…") or a decimal /
+    /// grouped amount ("1,250,000"). The message must contain a code keyword (English ones as the start of a word);
+    /// the candidate nearest after a keyword wins, 5–6 digits preferred, and numbers next to money / card / date /
+    /// time words are skipped. The Android client has a port (`model/VerificationCode.kt`); both are held to
+    /// `protocol/vectors.json` › `otp`.
     public static func find(_ text: String) -> (code: String, range: NSRange)? {
         let normalized = normalizeDigits(text)
         let lower = normalized.lowercased() as NSString
@@ -177,8 +179,11 @@ public enum OTPExtractor {
             while true {
                 let r = lower.range(of: k, options: [], range: search)
                 if r.location == NSNotFound { break }
-                keywordStarts.append(r.location); keywordEnds.append(NSMaxRange(r))
                 search = NSRange(location: NSMaxRange(r), length: lower.length - NSMaxRange(r))
+                // A Latin keyword starts a word ("pin" in "shipping" is none); Persian ones are often glued.
+                if let first = k.unicodeScalars.first, ("a"..."z").contains(first), r.location > 0,
+                   let prev = Unicode.Scalar(lower.character(at: r.location - 1)), CharacterSet.letters.contains(prev) { continue }
+                keywordStarts.append(r.location); keywordEnds.append(NSMaxRange(r))
             }
         }
         guard !keywordEnds.isEmpty else { return nil }
@@ -209,8 +214,9 @@ public enum OTPExtractor {
     }
 
     private static let candidate = try! NSRegularExpression(pattern:
-        // Not glued to other digits, masks, dates, times, decimals or thousands separators.
-        "(?<![\\d*/:.,،٫٬])(?<!\\d[-\\s])(?:\\d{3}[-\\s]\\d{3}|\\d{4,8})(?![\\d*/:٫٬])(?![.,،]\\d)(?![-\\s]\\d)")
+        // Not glued to other digits, masks, dates, times ("14:35", but "OTP:4821" is fine), phone numbers, money,
+        // decimals or thousands separators.
+        "(?<![\\d+*/.,،٫٬\\$€])(?<!\\d[-:\\s])(?:\\d{3}[-\\s]\\d{3}|\\d{4,8})(?![\\d*/٫٬])(?![:.,،]\\d)(?![-\\s]\\d)")
 
     /// Converts Persian and Arabic-Indic digits to ASCII.
     public static func normalizeDigits(_ s: String) -> String {

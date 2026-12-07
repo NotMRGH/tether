@@ -85,6 +85,7 @@ The wire format is specified in `protocol/PROTOCOL.md` in the repository; the ar
 - ``HangUpGuard``
 - ``CallEndTone``
 - ``CallEndToneGenerator``
+- ``RingbackGate``
 
 ### Texts, contacts and call history
 

@@ -46,6 +46,13 @@ for mode in answer decline remote outgoing; do
   check "test-line call: $mode" $ok "$(print -- "$out" | grep -oE 'states=\[[^]]*\]|downFrames=[0-9]+ upFrames=[0-9]+|ring→iPhone=[0-9.]+ ms|end→ended=[0-9.]+ ms' | tr '\n' ' ')"
 done
 
+# Samsung's call-forwarding mode is never switched on for a test-line call; `callfwd` only reads.
+apk=$(adb shell pm path app.tether.android 2>/dev/null | head -1 | cut -d: -f2 | tr -d '\r')
+callfwd_state() { adb shell "CLASSPATH=$apk app_process / app.tether.helper.HelperMain callfwd" 2>/dev/null | tail -1 | tr -d '\r' }
+dbg loopback_call answer >/dev/null & lc=$!
+sleep 4; during=$(callfwd_state); wait $lc; after=$(callfwd_state)
+check "test-line call never uses call forwarding" $([[ -n $during && $during$after != *'"on"'* ]] && echo 1 || echo 0) "during $during"
+
 sync=$(dbg loopback)
 check "dry sync (handshake, texts, calls, contacts)" $(print -- "$sync" | grep -q 'handshake ok' && print -- "$sync" | grep -q 'sms.batch' && echo 1 || echo 0) \
   "$(print -- "$sync" | grep -oE 'items=\{[^}]*\}')"

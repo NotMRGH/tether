@@ -29,6 +29,44 @@ enum L2capUpgrade {
     static func delay(afterTries tries: Int) -> TimeInterval? { [60, 120, 300].indices.contains(tries) ? [60, 120, 300][tries] : nil }
 }
 
+/// Other Android phones running Tether nearby (pure, for tests). The iPhone connects to any phone that advertises the
+/// Tether service; one that does not know this iPhone answers the handshake with a reject (2: unknown device, or 3 while
+/// pairing: no pairing window open). Such a phone is left alone for a while, so the link keeps its pending connect to
+/// the paired phone instead of cancelling it for the stranger again and again (#88: "Pairing code expired" while it had
+/// not, and "Out of reach" after every call or app start while another Tether phone was in range).
+struct ForeignPeripherals {
+    /// How long a phone that rejected this iPhone is ignored.
+    static let ignoreFor: TimeInterval = 600
+    private var until: [UUID: Date] = [:]
+
+    /// Marks [id] as a phone that rejected this iPhone.
+    mutating func add(_ id: UUID, now: Date) { until[id] = now.addingTimeInterval(Self.ignoreFor) }
+    /// True while [id] is ignored.
+    mutating func ignores(_ id: UUID, now: Date) -> Bool {
+        until = until.filter { $0.value > now }
+        return until[id] != nil
+    }
+    /// Forgets every entry (a new pairing: the user may have just opened a pairing window on that phone).
+    mutating func clear() { until.removeAll() }
+
+    /// What a reject means here: a stranger (ignore it, keep looking), or the paired phone itself (report it).
+    /// - Parameters:
+    ///   - reason: The reject's code (2 unknown device, 3 pairing closed).
+    ///   - from: The rejecting peripheral; `known`: the paired phone's identifier, nil while pairing or not yet known.
+    ///   - pairing: A pairing attempt is running; `earlierPairingRejects`: rejects already seen in this attempt.
+    enum Verdict: Equatable { case stranger, report }
+    static func verdict(reason: UInt8, from: UUID, known: UUID?, pairing: Bool, earlierPairingRejects: Int) -> Verdict {
+        switch reason {
+        // While pairing, the first phone that refuses may be another Tether phone; a second refusal (the code really
+        // expired, or the only phone in range refused twice) is reported.
+        case 3 where pairing: return earlierPairingRejects == 0 ? .stranger : .report
+        // Not the phone this iPhone last had a session with: another Tether phone nearby.
+        case 2 where !pairing: return known != nil && known != from ? .stranger : .report
+        default: return .report
+        }
+    }
+}
+
 /// What `TetherLink.startIfReady` does with the peripheral it holds (pure, without CoreBluetooth, for tests).
 enum LinkStart {
     /// The held peripheral's connection state (`none`: the link holds no peripheral).
@@ -69,6 +107,31 @@ enum LinkStart {
         case .connected: return (false, false)
         case .none, .disconnected, .disconnecting: return (false, true)
         }
+    }
+}
+
+/// What the iPhone does when the Android phone's GATT services change (pure, for tests). Android sends "services
+/// changed" whenever any app on it adds or removes a GATT service, not only when Tether restarts; the owner's iPhone
+/// restarted a working L2CAP session for it four times in two days (2026-12-04/05), which in a call cuts the audio.
+/// An L2CAP session does not use the GATT handles: it is asked to answer (as after a wake) and kept if it does, and
+/// the characteristics are looked up again for the wake notification. A GATT session needs the new handles: it restarts.
+public enum ServicesChanged {
+    public enum Action: Equatable {
+        /// Setting up and not linked yet: discover the service again.
+        case rediscover
+        /// An L2CAP session: ping it, keep it when it answers, refresh the characteristics.
+        case checkSession
+        /// Anything else (a GATT session): start a new session.
+        case restart
+        /// Nothing to do.
+        case ignore
+    }
+
+    public static func action(settingUp: Bool, hasSession: Bool, transport: String) -> Action {
+        if settingUp && transport == "none" { return .rediscover }
+        if hasSession && transport == "l2cap" { return .checkSession }
+        if hasSession || transport != "none" { return .restart }
+        return .ignore
     }
 }
 

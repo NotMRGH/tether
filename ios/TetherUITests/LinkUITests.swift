@@ -32,6 +32,15 @@ final class LinkUITests: TetherUITestCase {
         XCTAssertTrue(scrollTo(element("link.network.0")).isEnabled)
     }
 
+    /// SIM for calls (#81): shown with two SIMs, the phone's default until the owner picks something else.
+    func testSimForCallsSetting() {
+        launch()
+        openTab("Link")
+        let row = scrollTo(element("link.callSim"))
+        XCTAssertTrue(row.isEnabled)
+        XCTAssertTrue(row.label.contains("Phone's default") || (row.value as? String) == "Phone's default", "\(row.label)")
+    }
+
     func testShareVPNShowsTheProxySteps() {
         launch()
         openTab("Link")
@@ -59,6 +68,46 @@ final class LinkUITests: TetherUITestCase {
         XCTAssertTrue(scrollTo(element("link.audioHelper")).label.contains("Audio helper"))
         scrollTo(element("link.phoneMic"))
         XCTAssertTrue(scrollTo(button("Run call-audio self-test")).isEnabled)
+    }
+
+    func testFirstCallRecordsOnlyTheChecksYouConfirm() {
+        launch()
+        openTab("Link")
+        tap(scrollTo(element("link.firstCall")))
+        wait(text("The audio helper is running. Try a call to check audio in both directions."))
+        func confirm(_ id: Int) {
+            let row = scrollTo(app.switches["firstCall.check.\(id)"])
+            // XCTest's Switch frame includes the label. Tap the actual switch at the trailing edge.
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+            XCTAssertEqual(row.value as? String, "1", "check \(id) was not confirmed")
+        }
+        confirm(1)
+        confirm(2)
+        scrollTo(text("Mark each check that worked in your call."))
+        confirm(4)
+        scrollTo(text("Locked-screen ringing and two-way audio confirmed in your test."))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "First call - English"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        goBack()
+        tap(scrollTo(element("link.firstCall")))
+        scrollTo(text("Locked-screen ringing and two-way audio confirmed in your test."))
+        tap(scrollTo(button("firstCall.clear")))
+        scrollTo(text("Mark each check that worked in your call."))
+    }
+
+    func testFirstCallExplainsMissingWiFiInPersian() {
+        launch(["-TetherDemoNoWifi"], persian: true)
+        openTab("اتصال")
+        tap(scrollTo(element("link.firstCall")))
+        wait(app.navigationBars["آزمایش اولین تماس"])
+        wait(text("برای راه‌اندازی ابزار کمکی صدا، گوشی سیم‌کارت‌دار را به وای‌فای وصل کنید."))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "First call - Persian"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 
     func testBlockedContactsList() {
@@ -118,6 +167,31 @@ final class LinkUITests: TetherUITestCase {
     }
 
     // MARK: not paired
+
+    func testPairingSearchOffersHelp() {
+        launch(["-TetherDemoSearching"])
+        openTab("Link")
+        wait(text("Searching…"))
+        wait(text("Searching for Android phone…"))
+        wait(text("Open Tether on the Android phone and check that Bluetooth is enabled on both devices."))
+        XCTAssertFalse(text("Out of reach").exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Pairing search - English"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    func testPairingSearchOffersHelpInPersian() {
+        launch(["-TetherDemoSearching"], persian: true)
+        openTab("اتصال")
+        wait(text("در حال جست‌وجو…"))
+        wait(text("در حال جست‌وجوی گوشی اندرویدی…"))
+        wait(text("تتر را روی گوشی اندرویدی باز کنید و مطمئن شوید بلوتوث هر دو دستگاه روشن است."))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Pairing search - Persian"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
 
     func testSetupGuideWhenNotPaired() {
         launch(linked: false)
