@@ -152,7 +152,7 @@ aad   = 0x10 ‖ ctr (u64)              9 bytes
 key   = k_c2p (C → P) or k_p2c (P → C)
 ```
 
-Each direction counts from 0 and adds 1 per record. The receiver requires
+Each direction counts from 0 and adds 1 per record. Except as below, the receiver requires
 `ctr` to equal the next expected value exactly; anything else (replay, gap,
 reorder, bad tag) closes the connection. A session never sends 2^32 records;
 it reconnects instead.
@@ -160,7 +160,7 @@ it reconnects instead.
 **Packet transports (L2CAP), Android phone receiving.** Some Bluetooth stacks hand over L2CAP data with whole records
 duplicated, missing or damaged (a capture on a OnePlus Nord N100, Android 11, linked to an iPhone 17: about 11 a minute
 during calls, each of which used to end the session and restart the iPhone's call audio). On L2CAP, where each read is
-one link-layer packet, the Android phone's receiver of an established session (Android app after 1.3.3):
+one link-layer packet, the Android phone's receiver of an established session (Android app after 1.3.5):
 
 - drops a record whose `ctr` is below the next expected value (a duplicate) and goes on;
 - drops a record whose tag does not verify (nothing changes, the expected value stays);
@@ -176,7 +176,9 @@ The counter only ever goes up and nothing unauthenticated is used, so no record 
 forged: what this allows is losing records, which anyone in radio range could already cause by ending the link. A lost
 control message is lost as it was when the session ended. The wire format is unchanged; senders keep counting
 contiguously. The handshake, the GATT fallback (which has no packet boundaries the receiver can use) and the clients'
-receivers stay strict.
+receivers stay strict (iOS hands L2CAP data over as a byte stream without its packet boundaries). The Android apps write
+one record per packet; the iPhone writes what it has queued in pieces of up to 2048 bytes, so after a damaged record
+the phone may skip a few reads until one starts a record (during a call the next audio frame does).
 
 Plaintext = `channel: u8` ‖ payload:
 

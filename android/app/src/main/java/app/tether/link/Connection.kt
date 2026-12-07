@@ -140,7 +140,11 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
             if (lenient && damage.resyncing) {
                 // After a damaged record only a read that starts like one of this session's records is taken.
                 reader.clear()
-                if (n < LinkDamage.HEAD || !damage.plausible(b.copyOf(LinkDamage.HEAD), session!!.recvCounter)) { damaged("no record start", log = false); return }
+                if (n < LinkDamage.HEAD || !damage.plausible(b.copyOf(LinkDamage.HEAD), session!!.recvCounter)) {
+                    partialSince = 0L   // nothing is waiting any more: the stall check must not end the session for it
+                    damaged("no record start", log = false)
+                    return
+                }
             }
             reader.append(b, 0, n)
             while (true) {
@@ -168,8 +172,10 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
     /** A record of an established session on a packet transport; false when the rest of this read is dropped. */
     private fun openLenient(r: Record): Boolean = when (val o = session!!.openLenient(r)) {
         is SecureSession.Opened.Ok -> {
-            if (o.skipped > 0) LinkLog.add("link ($name, ${transport.label}): ${o.skipped} record(s) never arrived, session kept")
             damage.ok(o.skipped)
+            // Rate-limited as the drops are: at ~11 a minute the link log (600 lines) would hold nothing else within the hour.
+            if (o.skipped > 0 && damage.logsLoss()) LinkLog.add("link ($name, ${transport.label}): ${o.skipped} record(s) " +
+                "never arrived, session kept (${damage.lost} this session)")
             dispatch(o.channel, o.payload)
             true
         }

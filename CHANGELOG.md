@@ -48,11 +48,20 @@
 
 ### Link stability
 
+
+
+### Android phone
+
 - On L2CAP the Android phone drops a record that arrives twice, damaged or after a lost one, and keeps the session
   (protocol §4), instead of ending it: a OnePlus Nord N100 (Android 11) received such records from an iPhone 17 about
   11 times a minute during calls, and each ended the session and restarted the iPhone's call audio. The counter only
   goes up and nothing unauthenticated is used; more than 30 bad records within 10 s still end the session, and the link
-  log says how many were dropped or lost. The wire format is unchanged, and older apps keep working.
+  log says how many were dropped or lost. The wire format is unchanged, and older apps keep working. May also help
+  #50 (`framing: zero-length record`). The iPhone and Tether Client stay strict: no report shows such damage in what
+  they receive, and iOS does not show where an L2CAP packet starts (#95, thanks @arefbhrn).
+- `tools/dbg.sh l2cap off|on` turns the Android phone's L2CAP listener off (clients link over GATT) to compare the two;
+  it turns itself back on after 30 minutes. A stopped peripheral no longer offers the PSM of its closed channel (#95,
+  thanks @arefbhrn).
 
 ## 1.3.5 — 2026-12-06
 

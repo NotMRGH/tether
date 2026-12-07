@@ -79,6 +79,22 @@ class HubLinkDamageTest {
         assertTrue(up())
     }
 
+    @Test fun aSkippedReadWhileResyncingLeavesNoStallBehind() {
+        val c = FakeClient(app, packets = true).connect()
+        val p1 = c.ping(); val p2 = c.ping(); val p3 = c.ping()
+        c.pipe.toPeerBytes(damagedCopy(p1.first))
+        // The first part of a record (it starts like one, so it is kept and waits), then a read that starts mid-record:
+        // that one clears what was waiting and is skipped, and nothing is half received any more.
+        val e2 = p2.first.encoded()
+        c.pipe.toPeerBytes(e2.copyOfRange(0, 20))
+        c.pipe.toPeerBytes(e2.copyOfRange(20, e2.size))
+        val conn = app.hub.conns.first { it.isUp }
+        assertEquals("the hub's stall check (10 s) must not end the session for bytes already dropped", 0L,
+            conn.stalledMs(Long.MAX_VALUE / 2))
+        c.answered(p3)
+        assertTrue(up())
+    }
+
     @Test fun aLinkThatKeepsDamagingRecordsStillEnds() {
         val c = FakeClient(app, packets = true).connect()
         for (i in 0..BUDGET) { if (!up()) break; c.pipe.toPeerBytes(damagedCopy(c.ping().first)) }
