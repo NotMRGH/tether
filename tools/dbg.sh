@@ -9,7 +9,7 @@
 #   tools/dbg.sh loopback_call [answer|decline|remote|outgoing|selftest|during-sync] | loopback_handover   (test line only)
 #   tools/dbg.sh adb_pair <code> | adb_pair_clear | adb_shell "<cmd>"
 #   tools/dbg.sh net [data|hotspot|bt on|off] | airplane on|off | share on|off|loopback|noloopback|state
-#   tools/dbg.sh drop (close live sessions from the Android side)
+#   tools/dbg.sh drop (close live sessions from the Android side) | l2cap on|off|state (off: no L2CAP listener, clients link over GATT)
 #   tools/dbg.sh inject_ms 20..200|off (uplink playback buffer cap for the next calls; default 40)
 #   tools/dbg.sh inject auto|intercept|telephony_tx|policy_mix|state (uplink injection method for the next calls)
 #   tools/dbg.sh mic_mute on|off|state (mute the A54's own mic during bridged calls; default off; prints the uplink check)
@@ -27,6 +27,7 @@ extra=""
 case "$cmd" in
   adb_pair) extra="--es code $1";;
   adb_shell) extra="--es sh '$1'";;
+  l2cap) extra="--es on ${1:-state}";;
   fake_incoming) [ "$1" = "ring-iphone" ] && { extra="--es allow iphone"; shift; }; [ -n "$1" ] && extra="$extra --es num $1";;
   fake_outgoing) [ "$1" = "ring-iphone" ] && { extra="--es allow iphone"; shift; }
     case "$1" in alerting|silent|none) ;; ?*) extra="$extra --es tone $1"; shift;; esac

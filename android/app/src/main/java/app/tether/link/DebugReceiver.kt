@@ -312,6 +312,16 @@ class DebugReceiver : BroadcastReceiver() {
             (live + ("unlinked: " + (LinkService.running?.peripheral?.wakeUnlinked() ?: "no peripheral"))).joinToString("; ")
         }
         "drop" -> app.hub.conns.filter { it.isUp }.let { l -> l.forEach { it.close("dropped by test") }; "dropped ${l.size}" }
+        // l2cap on|off|state: off = no L2CAP listener (clients link over GATT), to compare transports on one phone.
+        "l2cap" -> when (val on = intent.getStringExtra("on")) {
+            "on", "off" -> {
+                app.getSharedPreferences("debug", android.content.Context.MODE_PRIVATE).edit().putBoolean("no_l2cap", on == "off").commit()
+                LinkService.running?.restartBle()
+                val l = app.hub.conns.filter { it.isUp }; l.forEach { it.close("transport switched by test") }
+                "l2cap $on, dropped ${l.size}"
+            }
+            else -> "l2cap ${if (BlePeripheral.noL2cap(app)) "off" else "on"}"
+        }
         "loopback_call" -> loopbackCall(app, intent.getStringExtra("sync") == "full", intent.getStringExtra("mode") ?: "answer")
         "loopback_handover" -> loopbackHandover(app)
         "adb_pair" -> {
