@@ -33,8 +33,13 @@ import java.util.concurrent.ConcurrentHashMap
 @SuppressLint("MissingPermission")
 class BlePeripheral(private val ctx: Context, private val onTransport: (Transport) -> Unit) {
     companion object {
-        /** Debug only (`tools/dbg.sh l2cap off`): no L2CAP listener, so clients link over GATT (comparing transports). */
-        fun noL2cap(ctx: Context): Boolean = ctx.getSharedPreferences("debug", Context.MODE_PRIVATE).getBoolean("no_l2cap", false)
+        /**
+         * Debug only (`tools/dbg.sh l2cap off`): no L2CAP listener, so clients link over GATT (comparing transports).
+         * Switches itself off after [TestGuards.ONLY_MS] ([TestGuards.noL2capActive]).
+         */
+        fun noL2cap(ctx: Context): Boolean = TestGuards.noL2capActive(
+            ctx.getSharedPreferences("debug", Context.MODE_PRIVATE).getLong(NO_L2CAP_AT, 0L), System.currentTimeMillis())
+        const val NO_L2CAP_AT = "no_l2cap_at"
 
         const val TAG = "Tether"
         val SERVICE: UUID = UUID.fromString("5ABF5C3C-2BF1-4B1C-9E8E-5D153F835BD5")

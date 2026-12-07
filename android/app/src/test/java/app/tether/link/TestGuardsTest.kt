@@ -77,6 +77,13 @@ class TestGuardsTest {
         assertFalse(TestGuards.onlyActive(setAt = 1_000, now = 1_000 + TestGuards.ONLY_MS))
     }
 
+    @Test fun l2capOffSwitchesItselfOffLikeOnly() {
+        assertFalse("never set", TestGuards.noL2capActive(setAt = 0, now = 5_000))
+        assertTrue(TestGuards.noL2capActive(setAt = 1_000, now = 1_000 + TestGuards.ONLY_MS - 1))
+        assertFalse(TestGuards.noL2capActive(setAt = 1_000, now = 1_000 + TestGuards.ONLY_MS))
+        assertFalse("a clock set back ends it", TestGuards.noL2capActive(setAt = 1_000_000, now = 999_999))
+    }
+
     @Test fun onlyFiltersRealClientsButNeverOnDeviceTestClients() {
         assertTrue(TestGuards.receivesBroadcasts(true, true, null, "iphone", false))
         assertFalse(TestGuards.receivesBroadcasts(true, true, "none", "iphone", false))

@@ -312,13 +312,24 @@ class DebugReceiver : BroadcastReceiver() {
             (live + ("unlinked: " + (LinkService.running?.peripheral?.wakeUnlinked() ?: "no peripheral"))).joinToString("; ")
         }
         "drop" -> app.hub.conns.filter { it.isUp }.let { l -> l.forEach { it.close("dropped by test") }; "dropped ${l.size}" }
-        // l2cap on|off|state: off = no L2CAP listener (clients link over GATT), to compare transports on one phone.
+        // l2cap on|off|state: off = no L2CAP listener (clients link over GATT), to compare transports on one phone. Off
+        // ends by itself after TestGuards.ONLY_MS (then the peripheral restarts with L2CAP), like `only`.
         "l2cap" -> when (val on = intent.getStringExtra("on")) {
             "on", "off" -> {
-                app.getSharedPreferences("debug", android.content.Context.MODE_PRIVATE).edit().putBoolean("no_l2cap", on == "off").commit()
+                app.getSharedPreferences("debug", android.content.Context.MODE_PRIVATE).edit()
+                    .putLong(BlePeripheral.NO_L2CAP_AT, if (on == "off") System.currentTimeMillis() else 0L).commit()
                 LinkService.running?.restartBle()
                 val l = app.hub.conns.filter { it.isUp }; l.forEach { it.close("transport switched by test") }
-                "l2cap $on, dropped ${l.size}"
+                if (on == "off") android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    // Still without a listener once the switch ran out (and not turned on by hand meanwhile): open one.
+                    val p = LinkService.running?.peripheral
+                    if (!BlePeripheral.noL2cap(app) && p != null && p.running && p.psm == 0 && android.os.Build.VERSION.SDK_INT >= 29) {
+                        LinkLog.add("debug: l2cap off ran out after ${TestGuards.ONLY_MS / 60_000} min; L2CAP back on")
+                        LinkService.running?.restartBle()
+                    }
+                }, TestGuards.ONLY_MS + 1_000)
+                LinkLog.add("debug: l2cap $on")
+                "l2cap $on${if (on == "off") " for ${TestGuards.ONLY_MS / 60_000} min" else ""}, dropped ${l.size}"
             }
             else -> "l2cap ${if (BlePeripheral.noL2cap(app)) "off" else "on"}"
         }
