@@ -383,11 +383,15 @@ final class AppModel {
         persist()
     }
 
-    /// The SIM chosen for this conversation (preferredSim(for:), in TextSim.swift, is what a text takes).
+    /// The SIM picked with the SIM button in this conversation: its texts take it until the other side writes on
+    /// another SIM, and calls to the number with SIM for calls on Phone's default take it as before (see TextSim).
     func setPreferredSim(_ sub: Int?, for address: String) {
         let key = PhoneNumber.matchKey(address)
         guard !key.isEmpty else { return }
         data.threadSim[key] = sub
+        var texts = data.textSim ?? [:]
+        texts[key] = sub
+        data.textSim = texts
         persist()
     }
 
@@ -1028,10 +1032,13 @@ final class AppModel {
         data.sms = arr
         if smsIndex.isEmpty { smsIndex = Dictionary(arr.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }) }
         if remember {
+            // Texts only (textSim): a call keeps the SIM picked in the conversation (threadSim), as SIM for calls says.
+            var texts = data.textSim ?? [:]
             for m in fresh.sorted(by: { $0.date < $1.date }) where m.incoming {
                 let key = PhoneNumber.matchKey(m.addr)
-                if let s = m.sub, s >= 0, !key.isEmpty { data.threadSim[key] = s }
+                if let s = m.sub, s >= 0, !key.isEmpty { texts[key] = s }
             }
+            data.textSim = texts
         }
         persist()
         if notify {

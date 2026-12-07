@@ -10,6 +10,7 @@
 		017D715AD23C03826CD36889 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68E92BEFCE1B8F4B1907491F /* RootView.swift */; };
 		01DEA472746C3234BEFC27D7 /* ProblemReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3513B45590F501E37B0418 /* ProblemReportBuilder.swift */; };
 		0495A3D4CF6843C9FDDD63B8 /* Microphone.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4EB3B6C93FA845AAA2D6E18 /* Microphone.swift */; };
+		04C393FE04568ECCBA7B05F1 /* TextSimTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC641D7A3C372BF6A0EBFCEA /* TextSimTests.swift */; };
 		187B1AB6C8C6133973A2AA03 /* TetherCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5B13539DC145074D842B8CFA /* TetherCore */; };
 		1C4679770DE8DCBCE3FC8041 /* CallSignallingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46E06D3E4D69F34EAD0B768 /* CallSignallingTests.swift */; };
 		1CB951B1E0EBEE939D4EEA3A /* EntryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197632D201C96D6C84D157DB /* EntryUITests.swift */; };
@@ -18,6 +19,7 @@
 		256006FB7F2EC3765F36E276 /* TetherCore in Frameworks */ = {isa = PBXBuildFile; productRef = C92CF67A40D9E6FD78EB89D6 /* TetherCore */; };
 		2C83F7858673A83AD6E5D26D /* ProblemReportBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 924689C674C68B1836F02BDC /* ProblemReportBuilderTests.swift */; };
 		2C94799DA0E2840692CA676B /* RichTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5D29E8C8DEB93C464267273 /* RichTextTests.swift */; };
+		2F8FB58A6A78801E251565FC /* TextSimViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7361353F386F68C30DC4FD5B /* TextSimViews.swift */; };
 		37AAAF25C875CA0C3AF08B14 /* PhoneUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 198370B4652725258C8BDEC3 /* PhoneUITests.swift */; };
 		3A08B345F146572418527B1D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6B6379D5B4B9860ABF135B01 /* InfoPlist.strings */; };
 		425531FFF60536CD8F8CD92E /* CallSimTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1CEAD19C81FE2D6CF5F1BA /* CallSimTests.swift */; };
@@ -33,6 +35,7 @@
 		7F9D8B9D78E0ED4BCFBF9DEA /* Reactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E803D30C4167643F5945FF0 /* Reactions.swift */; };
 		8009E209E2566B61BF35CADE /* CallSim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F9D8460A3567B375CDCF227 /* CallSim.swift */; };
 		83B205328808D1436E1B8387 /* LinkJournalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C567AA851BD82FCD74E3DFEA /* LinkJournalTests.swift */; };
+		85066E52AC57C7ECA18EE5B8 /* TextSim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 619CAFBD282E31D196562751 /* TextSim.swift */; };
 		8DC705297C3FC4B035C0F1FC /* Compat.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FEECE0003BC61F76A0EAD2 /* Compat.swift */; };
 		916C565D48ECFEDC9E18052B /* ContactLabelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1D0F65D7009320B615590F /* ContactLabelTests.swift */; };
 		9A394F51878AC0F2FC796A3D /* LinkViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B780AAA1432D833E27C1DAB /* LinkViews.swift */; };
@@ -113,6 +116,7 @@
 		59E78B07440A9F776F7720DC /* TetherApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TetherApp.swift; sourceTree = "<group>"; };
 		5C3513B45590F501E37B0418 /* ProblemReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProblemReportBuilder.swift; sourceTree = "<group>"; };
 		5CBB9A44039858F32A499F1B /* CallController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallController.swift; sourceTree = "<group>"; };
+		619CAFBD282E31D196562751 /* TextSim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextSim.swift; sourceTree = "<group>"; };
 		620608AA608B70B4FC21E0A9 /* InCallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InCallView.swift; sourceTree = "<group>"; };
 		6854E54209D961EA1D57080D /* RouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouterTests.swift; sourceTree = "<group>"; };
 		68E92BEFCE1B8F4B1907491F /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
@@ -121,6 +125,7 @@
 		6B6379D5B4B9860ABF135B01 /* InfoPlist.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		70520F13CE140B8A59570180 /* TetherCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = TetherCore; path = TetherCore; sourceTree = SOURCE_ROOT; };
 		721E72C75E88643F5DF7F688 /* TetherTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TetherTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7361353F386F68C30DC4FD5B /* TextSimViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextSimViews.swift; sourceTree = "<group>"; };
 		78614E20208D5CDF9156E4CC /* CallAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallAudio.swift; sourceTree = "<group>"; };
 		7942532E404000AAB8DBE9A8 /* ContactsMirrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsMirrorTests.swift; sourceTree = "<group>"; };
 		7956F9A3740E2EDCFCA47453 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -139,6 +144,7 @@
 		A086C56F3615B86DD44C390C /* snapshot-v1.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "snapshot-v1.json"; sourceTree = "<group>"; };
 		A7DDE2E11FA91B8017FCCFAF /* CallIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallIntents.swift; sourceTree = "<group>"; };
 		AB1D0F65D7009320B615590F /* ContactLabelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactLabelTests.swift; sourceTree = "<group>"; };
+		AC641D7A3C372BF6A0EBFCEA /* TextSimTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextSimTests.swift; sourceTree = "<group>"; };
 		AD9B3C59F18C986266338486 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AF1CEAD19C81FE2D6CF5F1BA /* CallSimTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallSimTests.swift; sourceTree = "<group>"; };
 		B16F88B899B1CD730A0478E1 /* CallSimViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallSimViews.swift; sourceTree = "<group>"; };
@@ -236,6 +242,7 @@
 				6854E54209D961EA1D57080D /* RouterTests.swift */,
 				44EB8871E1AD4DF58F2C4C14 /* SnapshotStoreTests.swift */,
 				B322450F8CAE816DA2C624CA /* TestSupport.swift */,
+				AC641D7A3C372BF6A0EBFCEA /* TextSimTests.swift */,
 				FA9C6AACFABF4EA19DBC8BFA /* ThreadEndTests.swift */,
 				E502C28177DF1F09ED41D2F6 /* Fixtures */,
 			);
@@ -280,6 +287,7 @@
 				D8299BCD38C963DC339407E1 /* PhoneViews.swift */,
 				037EF8B195543E690E67E6E9 /* RichText.swift */,
 				68E92BEFCE1B8F4B1907491F /* RootView.swift */,
+				7361353F386F68C30DC4FD5B /* TextSimViews.swift */,
 				1BF22F6119563FB27D2F0AB3 /* UssdSheet.swift */,
 			);
 			path = Views;
@@ -331,6 +339,7 @@
 				08F9DE6DDF4803E0DBC2B344 /* ContactsMirror.swift */,
 				7E803D30C4167643F5945FF0 /* Reactions.swift */,
 				4A920AE3BA9401C358FAC0F3 /* Stores.swift */,
+				619CAFBD282E31D196562751 /* TextSim.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -514,6 +523,7 @@
 				BBA8E43F55388B4A3CC4527D /* RouterTests.swift in Sources */,
 				54D0515C0A7A58779C5E47F5 /* SnapshotStoreTests.swift in Sources */,
 				CDC5C5E97CB33E31B3A938AB /* TestSupport.swift in Sources */,
+				04C393FE04568ECCBA7B05F1 /* TextSimTests.swift in Sources */,
 				59CA95564E77122424FD3A5B /* ThreadEndTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -562,6 +572,8 @@
 				E94D17DD6D42BF34C5B5A9AC /* Signing.swift in Sources */,
 				BC6EB0742A0E13F9AC556974 /* Stores.swift in Sources */,
 				603FD7C492722E6BCC58DF92 /* TetherApp.swift in Sources */,
+				85066E52AC57C7ECA18EE5B8 /* TextSim.swift in Sources */,
+				2F8FB58A6A78801E251565FC /* TextSimViews.swift in Sources */,
 				72E7279AAA55BC9E45970073 /* UssdSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

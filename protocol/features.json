@@ -511,6 +511,15 @@
       ]
     },
     {
+      "id": "sim-for-texts",
+      "area": "messages",
+      "tests": [
+        {"file": "ios/TetherTests/TextSimTests.swift", "tests": ["TextSimTests", "TextSimModelTests"]},
+        {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testSimForTextsSetting"]},
+        {"file": "ios/TetherUITests/MessagesUITests.swift", "tests": ["testAConversationStartsOnTheSimTheLastTextCameIn", "testNewMessageStartsOnTheSimForTextsOrTheConversationsSim"]}
+      ]
+    },
+    {
       "id": "ringback-on-alerting",
       "area": "calls",
       "tests": [

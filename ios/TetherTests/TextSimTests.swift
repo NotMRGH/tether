@@ -113,6 +113,30 @@ final class TextSimModelTests: XCTestCase {
         XCTAssertEqual(m.preferredSim(for: "+10000000001"), 2)
     }
 
+    /// Texts move a conversation's texts, never its calls: with SIM for calls on Phone's default a call takes only a
+    /// SIM picked in the conversation, as in 1.3.5 (#81).
+    func testATextDoesNotMoveCalls() {
+        UserDefaults.standard.removeObject(forKey: CallSimSetting.key)
+        live(sms(1, thread: 1, date: ms(minutesAgo: 5), sub: 2))
+        XCTAssertEqual(m.preferredSim(for: "+10000000001"), 2, "the reply goes out on SIM 2")
+        XCTAssertEqual(m.callSim(rememberedFor: "+10000000001"), .dial(3), "nothing picked: the phone's default for calls")
+        m.setPreferredSim(2, for: "+10000000001")
+        live(sms(2, thread: 1, date: ms(minutesAgo: 1), sub: 3))
+        XCTAssertEqual(m.preferredSim(for: "+10000000001"), 3, "texts follow the newest text")
+        XCTAssertEqual(m.callSim(rememberedFor: "+10000000001"), .dial(2), "calls keep the SIM picked in the conversation")
+    }
+
+    /// A file from 1.3.5 or older: a SIM picked in a conversation (threadSim, no textSim) still holds for its texts.
+    func testASimPickedBeforeTheUpdateStands() {
+        var s = Snapshot()
+        s.sms = [sms(1, thread: 1, date: 1000, sub: 3)]
+        s.threadSim = [PhoneNumber.matchKey("+10000000001"): 2]
+        m.resetForTests(s)
+        feed(m, wire(MsgType.status, status(sims: sims, defaultSub: 3)))
+        XCTAssertNil(m.data.textSim)
+        XCTAssertEqual(m.preferredSim(for: "+10000000001"), 2)
+    }
+
     func testAnUnnamedSimChangesNothing() {
         m.setPreferredSim(3, for: "+10000000001")
         live(sms(1, thread: 1, date: ms(minutesAgo: 1), sub: nil))

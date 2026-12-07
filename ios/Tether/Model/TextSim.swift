@@ -5,7 +5,9 @@ import TetherCore
 /// "default" (the Android phone's own default for texts, as before the setting) or the SIM's subscription id.
 ///
 /// A conversation has its own SIM: the one chosen with the SIM button in it, or the one its other side last wrote to,
-/// so a reply goes out on the SIM the text came in on. That wins over the setting. The setting decides where a
+/// so a reply goes out on the SIM the text came in on (Snapshot.textSim; a SIM picked before this setting existed is
+/// in threadSim). That wins over the setting. Calls are not moved by texts: with SIM for calls on Phone's default
+/// they take only a SIM picked in the conversation (threadSim), as before. The setting decides where a
 /// conversation has none: a new message to a number nobody has written to or from yet.
 enum TextSim {
     static let key = "textSim"
@@ -42,7 +44,8 @@ extension AppModel {
     /// The SIM a text to this number takes (the SIM button starts on it).
     func preferredSim(for address: String) -> Int? {
         let key = PhoneNumber.matchKey(address)
-        let conversation = key.isEmpty ? nil : (data.threadSim[key] ?? TextSim.lastIncoming(data.sms, address: address))
+        let conversation = key.isEmpty ? nil
+            : (data.textSim?[key] ?? data.threadSim[key] ?? TextSim.lastIncoming(data.sms, address: address))
         return TextSim.resolve(conversation: conversation, setting: TextSim.saved,
                                phoneDefault: status?.defaultSub, sims: sims.map(\.sub))
     }
