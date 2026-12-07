@@ -46,6 +46,14 @@
   number's conversation once its number is typed (until the SIM button is used there). In Tether Client a new message
   opens the number's conversation, which starts on its SIM in the same way.
 
+### Link stability
+
+- On L2CAP the Android phone drops a record that arrives twice, damaged or after a lost one, and keeps the session
+  (protocol §4), instead of ending it: a OnePlus Nord N100 (Android 11) received such records from an iPhone 17 about
+  11 times a minute during calls, and each ended the session and restarted the iPhone's call audio. The counter only
+  goes up and nothing unauthenticated is used; more than 30 bad records within 10 s still end the session, and the link
+  log says how many were dropped or lost. The wire format is unchanged, and older apps keep working.
+
 ## 1.3.5 — 2026-12-06
 
 ### Fixes

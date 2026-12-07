@@ -1,0 +1,94 @@
+package app.tether.hub
+
+import app.tether.core.Bytes
+import app.tether.core.Record
+import app.tether.core.T
+import app.tether.screens.ScreenRunner
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * A session on a packet transport (L2CAP) keeps going through records that arrive twice, never or damaged, replaying
+ * what a Bluetooth capture showed between an iPhone 17 and a OnePlus Nord N100 (2026-12-05), where each one used to end
+ * the session (protocol §4, LinkDamage). Each `toPeerBytes` is one read, as one L2CAP packet arrives.
+ */
+@RunWith(ScreenRunner::class)
+class HubLinkDamageTest {
+    private val app get() = Phone.app
+
+    @Before fun setUp() = Phone.reset()
+    @After fun tearDown() = Phone.tearDown()
+
+    private val BUDGET = 30   // LinkDamage's default
+
+    private fun up() = app.hub.conns.any { it.isUp }
+
+    private fun FakeClient.ping(): Pair<Record, Int> { val id = 900 + (Math.random() * 10000).toInt(); return sealed(T.PING, JSONObject().put("ts", 1), id) to id }
+
+    /** Sends [r] as one packet and expects its pong. */
+    private fun FakeClient.answered(r: Pair<Record, Int>) { pipe.toPeerBytes(r.first.encoded()); await(T.PONG, r.second) }
+
+    private fun damagedCopy(r: Record) = r.encoded().also { it[20] = (it[20].toInt() xor 0x40).toByte() }
+
+    @Test fun aDuplicateRecordKeepsTheSession() {
+        val c = FakeClient(app, packets = true).connect()
+        val p1 = c.ping()
+        c.answered(p1)
+        c.pipe.toPeerBytes(p1.first.encoded())
+        // The captured duplicate was 16 bytes longer than the record it repeated (same counter, a consistent length).
+        val e = p1.first.encoded(); val len = ((e[0].toInt() and 0xff) shl 8 or (e[1].toInt() and 0xff)) + 16
+        c.pipe.toPeerBytes(byteArrayOf((len ushr 8).toByte(), len.toByte()) + e.copyOfRange(2, e.size) + ByteArray(16) { 7 })
+        c.answered(c.ping())
+        assertTrue(up())
+    }
+
+    @Test fun aMissingRecordKeepsTheSession() {
+        val c = FakeClient(app, packets = true).connect()
+        val p1 = c.ping(); c.ping(); val p3 = c.ping()   // the second is never sent
+        c.answered(p1)
+        c.answered(p3)
+        assertTrue(up())
+    }
+
+    @Test fun aDamagedRecordIsDroppedAndTheNextPacketGoesOn() {
+        val c = FakeClient(app, packets = true).connect()
+        val p1 = c.ping(); val p2 = c.ping()
+        c.pipe.toPeerBytes(damagedCopy(p1.first))
+        assertTrue("dropped, not answered", c.none(T.PONG, 200))
+        c.answered(p2)
+        assertTrue(up())
+    }
+
+    @Test fun aDamagedHeaderMidPacketDropsTheRestAndAWrongStartIsSkipped() {
+        val c = FakeClient(app, packets = true).connect()
+        val p1 = c.ping(); val p2 = c.ping(); val p3 = c.ping()
+        // A good record, then a header claiming a far counter and a long body: the rest of that packet goes.
+        val junk = byteArrayOf(0x30, 0x00, 0x10) + Bytes.be64(99_999) + ByteArray(20)
+        c.pipe.toPeerBytes(p1.first.encoded() + junk + p2.first.encoded())
+        c.await(T.PONG, p1.second)
+        // A packet that starts mid-record is skipped while resyncing; the next one that starts like a record is taken.
+        c.pipe.toPeerBytes(p2.first.encoded().copyOfRange(5, 30))
+        c.answered(p3)
+        assertTrue(c.all(T.PONG).none { it.re == p2.second })
+        assertTrue(up())
+    }
+
+    @Test fun aLinkThatKeepsDamagingRecordsStillEnds() {
+        val c = FakeClient(app, packets = true).connect()
+        for (i in 0..BUDGET) { if (!up()) break; c.pipe.toPeerBytes(damagedCopy(c.ping().first)) }
+        assertFalse("over the budget", up())
+    }
+
+    @Test fun aStreamTransportStillEndsTheSessionOnTheFirstBadRecord() {
+        val c = FakeClient(app).connect()   // memory pipe: no packet boundaries
+        c.pipe.toPeerBytes(damagedCopy(c.ping().first))
+        assertFalse(up())
+        assertEquals(0, app.hub.conns.count { it.isUp })
+    }
+}

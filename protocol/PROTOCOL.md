@@ -157,6 +157,27 @@ Each direction counts from 0 and adds 1 per record. The receiver requires
 reorder, bad tag) closes the connection. A session never sends 2^32 records;
 it reconnects instead.
 
+**Packet transports (L2CAP), Android phone receiving.** Some Bluetooth stacks hand over L2CAP data with whole records
+duplicated, missing or damaged (a capture on a OnePlus Nord N100, Android 11, linked to an iPhone 17: about 11 a minute
+during calls, each of which used to end the session and restart the iPhone's call audio). On L2CAP, where each read is
+one link-layer packet, the Android phone's receiver of an established session (Android app after 1.3.3):
+
+- drops a record whose `ctr` is below the next expected value (a duplicate) and goes on;
+- drops a record whose tag does not verify (nothing changes, the expected value stays);
+- takes an authentic record whose `ctr` is ahead of the next expected value, counting the records in between as lost,
+  and expects `ctr + 1` next;
+- after a dropped damaged record, or a record header that cannot be one of this session's (not SEALED, a length too
+  short for a counter and a tag, or a `ctr` more than 256 away from the next expected value, checked as soon as the
+  first 11 bytes are there), drops everything received so far and skips later reads until one starts with such a
+  header;
+- still closes the connection after more than 30 dropped records (or skipped reads) within 10 s.
+
+The counter only ever goes up and nothing unauthenticated is used, so no record is accepted twice and none can be
+forged: what this allows is losing records, which anyone in radio range could already cause by ending the link. A lost
+control message is lost as it was when the session ended. The wire format is unchanged; senders keep counting
+contiguously. The handshake, the GATT fallback (which has no packet boundaries the receiver can use) and the clients'
+receivers stay strict.
+
 Plaintext = `channel: u8` ‖ payload:
 
 | channel | Payload |

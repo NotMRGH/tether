@@ -381,8 +381,8 @@ object Phone {
  * sealed records both ways, and every control message the hub sends kept in [got]. [dry] makes it a test transport,
  * whose requests must never be done for real (TestGuards).
  */
-class FakeClient(private val app: TetherApp, dry: Boolean = false, transportLabel: String = "memory") {
-    val pipe = Pipe(dry, transportLabel)
+class FakeClient(private val app: TetherApp, dry: Boolean = false, transportLabel: String = "memory", packets: Boolean = false) {
+    val pipe = Pipe(dry, transportLabel, packets)
     private lateinit var session: SecureSession
     val got = CopyOnWriteArrayList<Message>()
     @Volatile var audioRecords = 0
@@ -413,6 +413,9 @@ class FakeClient(private val app: TetherApp, dry: Boolean = false, transportLabe
         return this
     }
 
+    /** A sealed request as the client would send it, not sent (to send damaged, twice or never: LinkDamage). */
+    fun sealed(t: String, b: JSONObject = JSONObject(), id: Int? = nextId++): Record = session.seal(Proto.CH_CONTROL, Message(t, b, id).toJson())
+
     /** Sends a request (with an id, returned) as the client would. */
     fun send(t: String, b: JSONObject = JSONObject(), id: Int? = nextId++): Int? {
         pipe.toPeer(session.seal(Proto.CH_CONTROL, Message(t, b, id).toJson()))
@@ -442,7 +445,7 @@ class FakeClient(private val app: TetherApp, dry: Boolean = false, transportLabe
     fun close() = pipe.close()
 
     /** In-memory transport: what the hub writes is queued for this client; what the client sends goes straight in. */
-    class Pipe(override val dry: Boolean, override val label: String = "memory") : Transport {
+    class Pipe(override val dry: Boolean, override val label: String = "memory", override val packets: Boolean = false) : Transport {
         override val address = "test-${System.identityHashCode(this)}"
         private var onBytes: ((ByteArray, Int) -> Unit)? = null
         private var onClosed: (() -> Unit)? = null
@@ -459,6 +462,8 @@ class FakeClient(private val app: TetherApp, dry: Boolean = false, transportLabe
         }
         override fun close() { if (!closed) { closed = true; onClosed?.invoke() } }
         fun toPeer(r: Record) { val b = r.encoded(); onBytes!!(b, b.size) }
+        /** One read of exactly [b], as one L2CAP packet would arrive. */
+        fun toPeerBytes(b: ByteArray) = onBytes!!(b, b.size)
         fun next(timeoutSec: Long = 5): Record? {
             while (true) {
                 fromHub.next()?.let { return it }

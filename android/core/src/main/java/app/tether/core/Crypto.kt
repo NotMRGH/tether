@@ -169,6 +169,40 @@ class SecureSession(sendKey: ByteArray, recvKey: ByteArray) {
         (plain[0].toInt() and 0xff) to plain.copyOfRange(1, plain.size)
     }
 
+    /** What [openLenient] made of a record. */
+    sealed class Opened {
+        /** Authentic: [skipped] records before it never arrived (its counter was that far ahead). */
+        class Ok(val channel: Int, val payload: ByteArray, val skipped: Long) : Opened()
+        /** Not used, and the session is unchanged: [why] is "duplicate", "auth failed" or "not sealed" / "too short". */
+        class Dropped(val why: String) : Opened()
+    }
+
+    /**
+     * Like [open], for a transport that may hand over a record twice, lose one or damage one (seen on L2CAP from an
+     * iPhone 17 to a OnePlus Nord N100, Android 11, 2026-12-05: a Bluetooth capture showed records duplicated, missing and
+     * damaged in what the phone received, about 11 a minute during calls, each of which ended the session). A record
+     * whose counter is below the next expected one is a duplicate and dropped; one that fails authentication is dropped
+     * and changes nothing; an authentic one ahead of the expected counter is taken, and the records in between are
+     * counted as lost. The counter still only goes up, so nothing is ever accepted twice (replay), and nothing
+     * unauthenticated is ever accepted: what this allows is only losing records, which anyone in radio range could cause
+     * anyway by ending the link. Protocol §4.
+     */
+    fun openLenient(r: Record): Opened = synchronized(recvLock) {
+        if (r.kind != Kind.SEALED) return Opened.Dropped("not sealed")
+        val b = r.body
+        if (b.size < 8 + 16 + 1) return Opened.Dropped("too short")
+        val ctr = Bytes.readBe64(b, 0)
+        if (ctr < recvCounter) return Opened.Dropped("duplicate")
+        if (ctr >= (1L shl 32)) return Opened.Dropped("auth failed")   // never sealed by a live peer (session exhausted)
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, recvKey, GCMParameterSpec(128, nonce(ctr)))
+        c.updateAAD(aad(ctr))
+        val plain = try { c.doFinal(b, 8, b.size - 8) } catch (e: Exception) { return Opened.Dropped("auth failed") }
+        val skipped = ctr - recvCounter
+        recvCounter = ctr + 1
+        Opened.Ok(plain[0].toInt() and 0xff, plain.copyOfRange(1, plain.size), skipped)
+    }
+
     companion object {
         fun nonce(ctr: Long) = ByteArray(4) + Bytes.be64(ctr)
         fun aad(ctr: Long) = byteArrayOf(Kind.SEALED.toByte()) + Bytes.be64(ctr)

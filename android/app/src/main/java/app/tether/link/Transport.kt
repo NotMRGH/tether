@@ -18,6 +18,11 @@ interface Transport {
     val address: String
     /** A test transport: whatever its client asks is never done for real (no call, SMS or edit), however late it runs. */
     val dry: Boolean get() = false
+    /**
+     * Whether each read hands over one link-layer packet (an L2CAP SDU, or a part of a large one): a damaged record is
+     * then dropped and the stream picks up at a later read, instead of ending the session (LinkDamage, protocol §4).
+     */
+    val packets: Boolean get() = false
     fun start(onBytes: (ByteArray, Int) -> Unit, onClosed: () -> Unit)
     fun write(bytes: ByteArray)
     fun close()
@@ -26,6 +31,7 @@ interface Transport {
 /** L2CAP connection-oriented channel (primary). */
 class L2capTransport(private val socket: BluetoothSocket) : Transport {
     override val label = "l2cap"
+    override val packets = true
     @SuppressLint("MissingPermission")
     override val address: String = socket.remoteDevice?.address ?: "?"
     private val out = socket.outputStream
