@@ -11,6 +11,13 @@ on:
       tag:
         description: "Existing tag to (re)build, e.g. v1.2.0"
         required: true
+      macos_runner:
+        description: "Runner for the iPhone build"
+        type: choice
+        default: macos-15
+        options:
+          - macos-15
+          - macos-15-intel
 permissions:
   contents: read
 concurrency:
@@ -113,7 +120,7 @@ jobs:
   apple:
     name: iPhone app (unsigned) and Swift package
     needs: check
-    runs-on: macos-15
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
