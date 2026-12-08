@@ -37,6 +37,29 @@ struct MessagesView: View {
         withAnimation { editMode = .inactive }
     }
 
+    /**
+     * The list always has a selection, so it offers the two-finger swipe that selects several conversations at once, as
+     * Messages does (#93). Outside selecting, a row the list selects by a tap is opened and not kept (since 1.3.1 a tap
+     * must open the conversation); several rows (the two-finger swipe) start selecting with them. A search hit's tag is
+     * a message id, never kept as a conversation: its conversation opens.
+     */
+    private var listSelection: Binding<Set<Int64>> {
+        Binding(get: { selecting ? selection : [] }, set: { new in
+            if selecting { selection = new; return }
+            if !search.isEmpty {
+                if let id = new.first, let hit = searchHits.first(where: { $0.id == id }) { path = [hit.thread] }
+                return
+            }
+            if new.count > 1 {
+                hideKeyboard()
+                selection = new
+                withAnimation { editMode = .active }
+            } else if let t = new.first {
+                path = [t]
+            }
+        })
+    }
+
     @ViewBuilder private func muteButton(_ c: Conversation) -> some View {
         let muted = model.isMuted(c.thread)
         Button { model.setMuted(c.thread, !muted) } label: {
@@ -58,9 +81,8 @@ struct MessagesView: View {
 
     @ViewBuilder private var bodyContent: some View {
         NavigationStack(path: $path) {
-            // The selection binding only while selecting: with it, a tap on a row selects the conversation instead of
-            // opening it (iOS treats the row's tag, the thread id, as a selection). Opening a conversation broke in 1.3.1.
-            List(selection: selecting ? $selection : nil) {
+            // A tap on a row opens it, two fingers swiped down the rows select them (listSelection).
+            List(selection: listSelection) {
                 // Search hits are messages, whose ids must not mix with the selected conversations' ids.
                 if !search.isEmpty && !selecting {
                     let hits = searchHits
@@ -107,7 +129,6 @@ struct MessagesView: View {
             }
             .listStyle(.plain)
             .accessibilityIdentifier("messages.list")
-            .id(selecting)
             .environment(\.editMode, $editMode)
             .overlay {
                 if model.conversations.isEmpty && search.isEmpty {
@@ -435,6 +456,9 @@ struct ThreadView: View {
             }
             .onChangeCompat(of: msgs.count) { _ in
                 if model.appActive { model.markRead(thread: thread) }
+                // A text from the other side on another SIM: the reply goes out on that one (see TextSim).
+                let preferred = model.preferredSim(for: address)
+                if preferred != sub { sub = preferred }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -921,6 +945,8 @@ struct ComposeView: View {
     @State private var to = ""
     @State private var text = ""
     @State private var sub: Int?
+    /// The SIM button was used here: the number typed afterwards no longer changes the SIM.
+    @State private var simPicked = false
     private enum Field { case to, message }
     @FocusState private var field: Field?
 
@@ -947,11 +973,13 @@ struct ComposeView: View {
                 Section {
                     TextField("Message", text: $text, axis: .vertical).lineLimit(3...8).focused($field, equals: .message)
                         .accessibilityIdentifier("compose.body")
-                    SimPicker(sub: $sub)
+                    SimPicker(sub: Binding(get: { sub }, set: { sub = $0; simPicked = true }))
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .keyboardDoneButton()
+            // The number of an existing conversation starts on that conversation's SIM, any other on Link › SIM for texts.
+            .onChangeCompat(of: to) { n in if !simPicked { sub = model.preferredSim(for: n) } }
             .navigationTitle("New message")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -959,14 +987,16 @@ struct ComposeView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Send") {
                         model.sendSms(to: to, body: text, sub: sub)
+                        // The conversation keeps the SIM this first text used, as one chosen in the conversation does.
+                        if simPicked { model.setPreferredSim(sub, for: to) }
                         done(model.thread(for: to))
                     }
                     .disabled(to.isEmpty || text.isEmpty)
                 }
             }
             .onAppear {
-                sub = model.status?.defaultSub
                 if to.isEmpty { to = initialTo }
+                sub = model.preferredSim(for: to)
                 if text.isEmpty { text = initialBody }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { field = to.isEmpty ? .to : .message }
             }

@@ -235,6 +235,9 @@ class LinkService : Service() {
             .put("link", ble?.linkParams?.get(c.transport.address)).put("phy", ble?.linkPhy?.get(c.transport.address)) }))
         .put("paired", org.json.JSONArray(app.keys.centrals().map { it.name }))
 
+    /** Stops and starts the BLE peripheral (debug: after `l2cap on|off`). */
+    fun restartBle() { ble?.stop(); ble?.start() }
+
     companion object {
         const val TAG = "Tether"
         const val NOTIF_LINK = 10

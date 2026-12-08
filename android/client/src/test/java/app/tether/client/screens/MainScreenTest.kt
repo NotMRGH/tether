@@ -31,6 +31,7 @@ import app.tether.client.ui.StarredActivity
 import app.tether.client.ui.ThreadActivity
 import app.tether.client.ui.UssdActivity
 import app.tether.client.ui.callSim
+import app.tether.client.ui.textSim
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -336,6 +337,23 @@ class MainScreenTest {
         d = alert()!!
         assertTrue(dialogTexts(d).toString(), dialogTexts(d).contains(s(R.string.call_number, app.displayName(ADA))))
         assertEquals(listOf(s(R.string.sim_n_name, 1, "Line A"), s(R.string.sim_n_name, 2, "Line B")), items(d))
+    }
+
+    /** Link › Messages › SIM for texts (#97): the phone's default until a SIM is picked from the list. */
+    @Test fun simForTextsIsChosenFromTheSims() {
+        tab(R.string.tab_link)
+        assertTrue(texts(a).toString(), has(a, s(R.string.text_sim_help)))
+        tap(byDesc(a, s(R.string.text_sim) + ", " + s(R.string.call_sim_default)))
+        var d = alert()!!
+        fun items(d: AlertDialog) = (0 until d.listView.adapter.count).map { Screens.plain(d.listView.adapter.getItem(it).toString()) }
+        assertEquals(listOf(s(R.string.call_sim_default), s(R.string.sim_n_name, 1, "Line A"), s(R.string.sim_n_name, 2, "Line B")), items(d))
+        d.listView.performItemClick(d.listView.adapter.getView(2, null, d.listView), 2, 2); Screens.idle()
+        assertEquals(3, app.textSim)
+        assertEquals("a number without a conversation starts on it", 3, app.state.preferredSim("+10000000007", app.textSim))
+        tap(byDesc(a, s(R.string.text_sim) + ", " + s(R.string.sim_n_name, 2, "Line B")))
+        d = alert()!!
+        d.listView.performItemClick(d.listView.adapter.getView(0, null, d.listView), 0, 0); Screens.idle()
+        assertNull(app.textSim)
     }
 
     @Test fun batteryAlertLevelIsChosenFromAList() {

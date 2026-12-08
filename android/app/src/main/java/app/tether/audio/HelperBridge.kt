@@ -24,7 +24,7 @@ class HelperBridge(private val ctx: Context) {
         const val TAG = "Tether"
         const val HELLO = 1; const val START = 2; const val STOP = 3; const val DOWN = 4; const val UP = 5
         const val INFO = 6; const val PROBE = 7; const val QUIT = 8; const val SELFTEST = 9; const val AUTH = 10
-        const val NET = 11; const val CHALLENGE = 12; const val PROOF = 14; const val LOCAL = 15; const val CALL = 16; const val DIAG = 17
+        const val NET = 11; const val CHALLENGE = 12; const val PROOF = 14; const val LOCAL = 15; const val CALL = 16; const val DIAG = 17; const val MODULE = 18
         private const val PREF_BLOCKED = "audio_blocked_fingerprint"
         private const val PREF_ZERO_CALLS = "audio_zero_calls"
         /** Largest frame we accept from the helper (a 20 ms PCM frame is 640 bytes; JSON infos are small). */
@@ -54,6 +54,22 @@ class HelperBridge(private val ctx: Context) {
     @Volatile private var out: DataOutputStream? = null
     @Volatile var hello: JSONObject? = null; private set
     @Volatile var lastInfo: JSONObject? = null; private set
+    /**
+     * The call-audio Magisk module as the helper last reported it (MODULE, helper MagiskModule): `{state, why?, error?,
+     * notes?}`; null until asked.
+     */
+    @Volatile var module: JSONObject? = null
+
+    /** Asks the helper about the module ([action]: state, install, remove, reboot) and keeps its answer in [module]. */
+    fun module(action: String): JSONObject? =
+        request("module", if (action == "install") 150 else 60, JSONObject().put("do", action))?.also { module = it; onChange?.invoke() }
+
+    /**
+     * The helper switches this phone's mics off in the codec (a rooted Qualcomm phone, helper CodecMic): its hello, or
+     * a later uplink report (the helper asks su once it is up, so its hello may come first).
+     */
+    val codecMic: Boolean get() = hello?.optBoolean("codecMic") == true || lastUplink?.optBoolean("codecMic") == true ||
+        lastInfo?.optJSONObject("uplink")?.optBoolean("codecMic") == true
     /** Standing-delay figures of the last bridged call (capture backlog, inject queue, drops). */
     @Volatile var lastStats: JSONObject? = null; private set
     /** The helper's uplink report (mic mute, uplink check), from the start INFO or a later `{uplink}` INFO; null between calls. */
@@ -258,7 +274,7 @@ class HelperBridge(private val ctx: Context) {
         synchronized(requestLock) {
             val f = CompletableFuture<JSONObject>()
             pending = kind to f
-            val type = when (kind) { "probe" -> PROBE; "diag" -> DIAG; else -> SELFTEST }
+            val type = when (kind) { "probe" -> PROBE; "diag" -> DIAG; "module" -> MODULE; else -> SELFTEST }
             if (!send(type, body?.toString()?.toByteArray() ?: ByteArray(0))) { pending = null; return null }
             return try { f.get(timeoutSec, TimeUnit.SECONDS) } catch (e: Exception) { pending = null; null }
         }

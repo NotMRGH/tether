@@ -67,6 +67,8 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
     private val placedHere = HashSet<String>()            // locals of calls dialed on this phone
     private val answerCueGiven = HashSet<String>()
     private var hungUp = HangUpGuard()
+    /** Calls answered here: asked again while the Android phone still reports them ringing (a lost call.answer). */
+    private val answers = AnswerGuard()
     /** Outgoing call started here, waiting for the Android phone to report its call id. */
     var pendingOutgoing: String? = null; private set
     private var pendingNumber = ""
@@ -110,6 +112,11 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
                 link.send(if (c.state == "ringing") T.CALL_REJECT else T.CALL_END, JSONObject().put("cid", c.cid))
                 return
             }
+        }
+        if (answers.shouldResend(c.cid, c.state == "ringing" && !c.elsewhere && !c.isEnded, now())) {
+            // Answered here more than 2 s ago and still ringing there: the answer may have been lost on the link.
+            sink.log("call ${c.cid} still ringing after the answer: answering again")
+            link.send(T.CALL_ANSWER, JSONObject().put("cid", c.cid))
         }
         val prev = lastState[c.cid]
         if (c.isEnded) lastState.remove(c.cid) else lastState[c.cid] = c.state
@@ -304,7 +311,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
         pendingOutgoing?.let { sink.ended(it, EndReason.FAILED) }
         locals.clear(); cids.clear(); lastState.clear(); info.clear(); remote.clear(); connectedAt.clear()
         pendingOutgoing = null; pendingNumber = ""; cancelledNumber = ""; cancelledDialAt = 0; dialToken++
-        hungUp.reset(); answeredHere.clear(); holdRequested.clear(); placedHere.clear(); answerCueGiven.clear()
+        hungUp.reset(); answers.reset(); answeredHere.clear(); holdRequested.clear(); placedHere.clear(); answerCueGiven.clear()
         updateUplink()
         sink.ringbackStop()
         sink.idle()
@@ -345,7 +352,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
 
     fun performAnswer(local: String) {
         answeredHere += local
-        cids[local]?.let { link.send(T.CALL_ANSWER, JSONObject().put("cid", it)) }
+        cids[local]?.let { link.send(T.CALL_ANSWER, JSONObject().put("cid", it)); answers.answered(it, now()) }
         sink.changed()
     }
 
@@ -361,6 +368,7 @@ class CallTracker(private val link: LinkPort, private val sink: CallSink, privat
             val ringing = lastState[cid] == "ringing"
             link.send(if (ringing) T.CALL_REJECT else T.CALL_END, JSONObject().put("cid", cid))
             hungUp.hungUp(cid, now())
+            answers.forget(cid)
             locals.remove(cid); cids.remove(local); lastState.remove(cid); info.remove(local)
         } else if (pendingOutgoing == local) {
             pendingOutgoing = null

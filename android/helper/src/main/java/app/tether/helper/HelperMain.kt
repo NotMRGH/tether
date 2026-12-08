@@ -17,7 +17,8 @@ import kotlin.system.exitProcess
  *   CLASSPATH=$(pm path app.tether.android | cut -d: -f2) app_process / app.tether.helper.HelperMain <cmd>
  *
  * Commands: `serve <port> <token>` (talks to the app over 127.0.0.1), `probe`, `selftest`,
- * `record <method> <seconds> <file.pcm>`, `tone <method> <seconds>`, `silence [on|off [mic]]`, `mode [<n> [ms]]`.
+ * `record <method> <seconds> <file.pcm>`, `tone <method> <seconds>`, `silence [on|off [mic]]`, `mode [<n> [ms]]`,
+ * `module [state|install|remove]` (the call-audio Magisk module, MagiskModule).
  */
 object HelperMain {
     const val VERSION = 3   // 3: mutual challenge-response instead of a token on the wire
@@ -30,6 +31,8 @@ object HelperMain {
         const val CALL = 16
         /** App → helper `{logcat?}`: call-audio diagnostics for a problem report (answers INFO `{diag: …}`, see Diag). */
         const val DIAG = 17
+        /** App → helper `{do: state|install|remove|reboot}`: the call-audio Magisk module (MagiskModule; answers INFO `{module: …}`). */
+        const val MODULE = 18
     }
 
     @JvmStatic
@@ -38,6 +41,7 @@ object HelperMain {
             ShellEnv.init()
             when (args.firstOrNull() ?: "serve") {
                 "probe" -> println(CallAudio.probe().toString(2))
+                "module" -> println(MagiskModule.handle(JSONObject().put("do", args.getOrNull(1) ?: "state")).toString(2))
                 "diag" -> println(Diag.full(null).toString(2))
                 "selftest" -> println(CallAudio.selfTest().toString(2))
                 "record" -> record(args[1], args[2].toInt(), args[3])
@@ -142,6 +146,8 @@ object HelperMain {
         @Volatile private lateinit var out: DataOutputStream
         /** The iPhone's voice on its way to the inject track (see UplinkBuffer); a new one per call. */
         @Volatile private var up = UplinkBuffer()
+        /** The client's own voice coming back in the capture (#76); a new one per inject track, made by the up thread. */
+        @Volatile private var echo: EchoGate? = null
         @Volatile private var capture: Capture? = null
         @Volatile private var inject: Inject? = null
         @Volatile private var running = false
@@ -224,6 +230,8 @@ object HelperMain {
             ShellEnv.log("listening on 127.0.0.1:$port")
             // A helper that died mid-call would leave the phone muted for its next call: always start clean.
             CallAudio.restoreLocalCallAudio()
+            // Whether the codec can take the phone's mics out of calls (asks su once; never holds up the app's connect).
+            Thread({ CallAudio.probeCodecMic() }, "codec-mic-probe").apply { isDaemon = true }.start()
             // At most a few connections authenticating at once, each with one 2 s deadline for the whole exchange
             // (not per read). When all are taken the oldest is dropped, so a local app holding them open cannot lock
             // the real app out; it can only slow its connect a little.
@@ -284,7 +292,7 @@ object HelperMain {
             // Authenticated: this connection takes over (an older one is closed and stops nothing of ours).
             withAudio { current?.let { old -> if (old !== s) runCatching { old.close() } }; current = s; stop(); out = o }
             send(F.HELLO, JSONObject().put("pid", android.os.Process.myPid()).put("uid", android.os.Process.myUid())
-                .put("sdk", android.os.Build.VERSION.SDK_INT).put("version", VERSION)
+                .put("sdk", android.os.Build.VERSION.SDK_INT).put("version", VERSION).put("codecMic", CallAudio.codecMic)
                 .put("apk", System.getProperty("java.class.path") ?: "")
                 // Tether's call-forwarding marker is still there (a switch stayed on): the app keeps watching for it.
                 .put("callFwdLeft", CallAudio.CallFwdMarker.read() != null)
@@ -315,6 +323,8 @@ object HelperMain {
                     }
                     F.SELFTEST -> { withAudio { stop() }; info(JSONObject().put("selftest", selfTest(Frames.json(payload)))) }
                     F.LOCAL -> setMicMute(Frames.json(payload))
+                    // Builds or checks the module (su, Magisk: seconds) on its own thread, never touching a call's audio.
+                    F.MODULE -> { val req = Frames.json(payload); Thread({ info(JSONObject().put("module", MagiskModule.handle(req))) }, "module").start() }
                     F.NET -> {   // {"what": "data"|"hotspot"|"bt", "on": bool} or {} to just read the state
                         val req = Frames.json(payload)
                         Thread({
@@ -370,6 +380,7 @@ object HelperMain {
             callActive = cfg.optBoolean("active", true)
             activeSinceMs = if (callActive) System.currentTimeMillis() else -1
             up = UplinkBuffer(frame = rate / 50, rate = rate)
+            echo = null
             running = true
             pathsOpen = false
             val gen = ++callGen
@@ -433,7 +444,8 @@ object HelperMain {
                 try {
                     capture = cap; inject = inj
                     injectTried.clear(); injectTried.addAll(injOpener.tried); injectOrder = injOrder
-                    injectWhy = fwdWhy?.let { "call forwarding: $it" } ?: opened?.why ?: (if (injOrder.isEmpty()) "no inject method on this Android version" else "none opened: " + errs.filter { it.startsWith("inject:") }.joinToString("; "))
+                    injectWhy = fwdWhy?.let { "call forwarding: $it" } ?: opened?.why ?: (if (injOrder.isEmpty() && CallAudio.uplinkUnwired) UplinkRoutes.UNWIRED_WHY
+                        else if (injOrder.isEmpty()) "no inject method on this Android version" else "none opened: " + errs.filter { it.startsWith("inject:") }.joinToString("; "))
                     if (inj != null) ShellEnv.log("inject ${inj.name}: $injectWhy")
                     cap?.let { c -> halts.add { c.halt() } }
                     inj?.let { i -> halts.add { i.halt() } }
@@ -548,7 +560,7 @@ object HelperMain {
             return JSONObject().put("id", startId).put("capture", cap?.name ?: JSONObject.NULL).put("inject", inj?.name ?: JSONObject.NULL)
                 .put("testLineFarEnd", farEnd).put("routed", inj?.routedTo() ?: JSONObject.NULL).put("routedToCall", routedCall ?: JSONObject.NULL)
                 .put("injectWhy", injectWhy).apply { injectSwitched?.let { put("injectSwitched", it) } }
-                .put("interceptInjectDead", CallAudio.interceptInjectDead)
+                .put("interceptInjectDead", CallAudio.interceptInjectDead).put("uplinkUnwired", CallAudio.uplinkUnwired).put("codecMicNote", CodecMic.note)
                 .put("openWaitMs", stats.openWaitMs).put("openMode", MicPath.Mode.name(CallAudio.audioMode())).put("active", callActive)
                 .put("earpiece", localNote)
                 .put("silent", if (fwd?.on == true) "full" else LocalMutes.silent(plan, localOk, guard?.state == RedirectGuard.State.ON))
@@ -673,6 +685,8 @@ object HelperMain {
                         if (nz > 0 && CallAudio.rms(buf, n) >= UplinkCheck.SPEECH_RMS) stats.downSpeechSamples += n
                         stats.captureClock.mark(System.nanoTime(), c.capturedFrames())
                         val b = c.backlogFrames()
+                        // After the meters: they judge what the phone captured, the client gets it without its own echo.
+                        echo?.let { g -> inject?.let { g.process(buf, n, it.playedFrames()) } }
                         if (b >= 0) {
                             stats.backlog(b * 1000 / rate)
                             windowMin = minOf(windowMin, b)
@@ -715,8 +729,9 @@ object HelperMain {
                         if (s.isEmpty()) continue   // a quiet frame cut whole
                         // The track in use (switchInject may replace a dead one; none for a moment while it does).
                         val inj = inject ?: continue
-                        if (inj !== last) { if (last != null) { writes = 0; stats.injectClock.reset() }; last = inj }
+                        if (inj !== last) { if (last != null) { writes = 0; stats.injectClock.reset() }; last = inj; if (capture != null) echo = EchoGate(rate) }
                         try { inj.write(s) } catch (e: Exception) { if (inject === inj) break else continue }
+                        echo?.reference(s)
                         stats.upWrites++
                         val level = CallAudio.rms(s, s.size)
                         meter.add(level)
@@ -806,7 +821,7 @@ object HelperMain {
             }
             return JSONObject().put("state", state).put("for", (c?.mitigation ?: if (g != null) UplinkCheck.Mitigation.REDIRECT else UplinkCheck.Mitigation.MUTE).wire)
                 .put("micMuted", plan.micMuted).put("telecomMicMute", plan.telecomMic)
-                .put("vendorMicMute", plan.vendorMic).put("unmuted", c?.unmuted == true && !keptBlind).put("blind", c?.blind == true).put("kept", keptBlind)
+                .put("vendorMicMute", plan.vendorMic).put("codecMicMute", plan.vendorMic && !CallAudio.silence.vendorMicKeys).put("codecMic", CallAudio.codecMic).put("unmuted", c?.unmuted == true && !keptBlind).put("blind", c?.blind == true).put("kept", keptBlind)
                 .put("note", c?.note?.takeIf { it.isNotEmpty() }?.let { if (keptBlind) "$it; the vendor's mic key is known to keep the injected voice: mute put back" else it } ?: why ?: "")
                 .put("local", localNote)
         }
@@ -830,6 +845,7 @@ object HelperMain {
                 if (mic == MicPath.Setting.AUTO) put("layer", when {
                     g != null && (g.state == RedirectGuard.State.ON || g.state == RedirectGuard.State.WAITING || fallbackPending) -> MicPath.Layer.REDIRECT.wire
                     plan.vendorMic -> MicPath.Layer.VENDOR_MUTE.wire
+                    plan.telecomMic -> MicPath.Layer.ANDROID_MUTE.wire
                     else -> MicPath.Layer.OPEN.wire
                 })
                 if (g != null) {
@@ -861,14 +877,14 @@ object HelperMain {
             }
             val next = when (mic) {
                 MicPath.Setting.OPEN -> LocalMutes.Plan.NONE
-                MicPath.Setting.MUTE -> if (legacyNoMute) LocalMutes.Plan.NONE else LocalMutes.manualPlan(CallAudio.silence, muteMemory, inject?.name)
+                MicPath.Setting.MUTE -> if (legacyNoMute) LocalMutes.Plan.NONE else LocalMutes.manualPlan(CallAudio.silence, muteMemory, inject?.name, CallAudio.codecMic)
                 MicPath.Setting.AUTO -> {
                     val callMode = CallAudio.audioMode()
                     val r = MicPath.choose(android.os.Build.VERSION.SDK_INT, mic, callMode, inject?.name, CallAudio.screeningSupported(), redirectMemory,
                         samsung = CallAudio.hasSamsungCallMute)
                     if (r != null) { startRedirect(rate, r); fallbackPending = true; LocalMutes.Plan.NONE }
                     else {
-                        val p = LocalMutes.autoPlan(CallAudio.silence, muteMemory, injecting = inject != null)
+                        val p = LocalMutes.autoPlan(CallAudio.silence, muteMemory, injecting = inject != null, inject = inject?.name, codecMic = CallAudio.codecMic)
                         autoNote = MicPath.noRedirectWhy(android.os.Build.VERSION.SDK_INT, inject?.name, callMode, redirectMemory, CallAudio.hasSamsungCallMute) + "; " + autoMuteNote(p)
                         p
                     }
@@ -881,8 +897,10 @@ object HelperMain {
 
         private fun autoMuteNote(p: LocalMutes.Plan): String = when {
             inject == null && !p.micMuted -> "no uplink injection opened: mic open, so the far end hears this phone's own mic rather than nothing"
-            p.vendorMic -> "the vendor's mic key mutes the mic at its source" + if (p.check) " (uplink checked)" else ""
-            !CallAudio.silence.vendorMicKeys -> "no mic-source key known for this phone (${CallAudio.silence.name.lowercase()}): mic open"
+            p.vendorMic -> (if (CallAudio.silence.vendorMicKeys) "the vendor's mic key mutes the mic at its source"
+                else "the codec's mic inputs are switched off (root)") + if (p.check) " (uplink checked)" else ""
+            p.telecomMic -> "Android's mic mute (in-call music: the audio HAL mutes only the mic device)" + if (p.check) " (uplink checked)" else ""
+            !CallAudio.silence.vendorMicKeys && !CallAudio.codecMic -> "no mic-source key known for this phone (${CallAudio.silence.name.lowercase()}): mic open"
             muteMemory == LocalMutes.Memory.BREAKS_UPLINK -> "the vendor's mic key silenced the uplink on this phone before: mic open"
             else -> "the vendor's mic key cannot be checked on this phone and is not known to keep the injected voice: mic open"
         }
@@ -893,7 +911,7 @@ object HelperMain {
             fallbackPending = false
             // This call showed VOICE_UPLINK blind: a check of the mute would only undo it, as it did the mode.
             val mem = if (g.blindUplink && muteMemory == null) LocalMutes.Memory.UNVERIFIED else muteMemory
-            val p = LocalMutes.autoPlan(CallAudio.silence, mem, injecting = inject != null)
+            val p = LocalMutes.autoPlan(CallAudio.silence, mem, injecting = inject != null, inject = inject?.name, codecMic = CallAudio.codecMic)
             val errs = JSONArray()
             if (p.vendorMic) CallAudio.vendorMicMute(true, errs)?.let { localNote = CallAudio.mergeLocal(localNote, it) }
             plan = p
@@ -1007,7 +1025,7 @@ object HelperMain {
                             reportUplink()
                         }
                         if (c.done) {
-                            if (c.blind && c.unmuted && LocalMutes.keepWhenBlind(muted, CallAudio.silence)) synchronized(planLock) {
+                            if (c.blind && c.unmuted && LocalMutes.keepWhenBlind(muted, CallAudio.silence, CallAudio.codecMic)) synchronized(planLock) {
                                 if (checkGen != gen) return@synchronized
                                 val errs = JSONArray()
                                 CallAudio.vendorMicMute(true, errs)?.let { localNote = CallAudio.mergeLocal(localNote, it) }
@@ -1055,7 +1073,7 @@ object HelperMain {
                 red.optJSONObject("redirect")?.takeIf { it.length() > 0 }?.let { r.put("redirect", it) }
                 r.put("callMode", red.optString("callMode"))
             }
-            return r.put("silence", CallAudio.silence.name.lowercase()).put("micByTelecom", !CallAudio.silence.vendorMicKeys)
+            return r.put("silence", CallAudio.silence.name.lowercase()).put("micByTelecom", !CallAudio.silence.vendorMicKeys && !CallAudio.codecMic)
                 .put("blindSafe", CallAudio.silence.blindSafe).put("micMuted", mic).apply { if (errs.length() > 0) put("errors", errs) }
         }
 
@@ -1126,12 +1144,18 @@ object HelperMain {
 
         /** Holding the audio lock. The audio threads are woken first (their blocking reads and writes return), then joined. */
         private fun stop(reason: CallForward.OffReason = CallForward.OffReason.CALL_END) {
+            // Nothing reported here may stop the call's restore below (the phone's earpiece, its mic keys, the codec
+            // mute): at a call's end the audio objects may already be released under us (a Xiaomi Mi 8 kept its mics
+            // and earpiece off after the call when reading the released track threw here).
             // Both directions went through the mode this call: the iPhone's voice played, the far end heard.
-            fwd?.let { f -> if (f.on) f.carriedBoth = (inject?.playedFrames() ?: 0L) > rate && CallAudio.CallFwdLevel.speechFrames() >= 25 }
-            if (running && pathsOpen) autoDiag("call-end")
-            if (running) info(JSONObject().put("stats", stats.json(rate, up).put("injectUnderruns", inject?.underruns() ?: -1)
-                .put("injectBufferFrames", inject?.bufferFrames() ?: -1).put("uplink", uplinkJson()).put("mic", micJson())
-                .put("inject", inject?.name ?: JSONObject.NULL).put("injectWhy", injectWhy).apply { injectSwitched?.let { put("injectSwitched", it) } }))
+            fwd?.let { f -> if (f.on) runCatching { f.carriedBoth = (inject?.playedFrames() ?: 0L) > rate && CallAudio.CallFwdLevel.speechFrames() >= 25 } }
+            if (running && pathsOpen) runCatching { autoDiag("call-end") }.onFailure { ShellEnv.log("call-end snapshot: ${CallAudio.describe(it)}") }
+            if (running) runCatching {
+                info(JSONObject().put("stats", stats.json(rate, up).put("injectUnderruns", inject?.underruns() ?: -1)
+                    .put("injectBufferFrames", inject?.bufferFrames() ?: -1).put("uplink", uplinkJson()).put("mic", micJson())
+                    .put("inject", inject?.name ?: JSONObject.NULL).put("injectWhy", injectWhy).apply { injectSwitched?.let { put("injectSwitched", it) } }
+                    .apply { echo?.let { put("echo", it.json()) } }))
+            }.onFailure { ShellEnv.log("call-end stats: ${CallAudio.describe(it)}") }
             running = false
             callGen++
             checkGen++
@@ -1144,11 +1168,12 @@ object HelperMain {
             releaseMode()   // before anything else of the call stops: the phone's own call path comes back first
             guard = null; fallbackPending = false
             callFwdOff(reason)   // likewise: the mode off before its paths close
-            capture?.stop(); capture = null
-            inject?.stop(); inject = null
+            runCatching { capture?.stop() }; capture = null
+            runCatching { inject?.stop() }; inject = null
             fwd?.let { f -> info(JSONObject().put("id", startId).put("callFwd", f.json(fwdHas))) }
             fwd = null
             if (localMuted) { localMuted = false; CallAudio.localCallAudio(muted = false, mic = false, errors = JSONArray()) }
+            CodecMic.release()   // whatever this call's plan was: the codec's mics and earpiece always come back
             plan = LocalMutes.Plan.NONE; check = null; keptBlind = false
             callActive = true; activeSinceMs = -1
         }

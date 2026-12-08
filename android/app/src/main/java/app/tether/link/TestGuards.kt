@@ -49,6 +49,12 @@ object TestGuards {
     const val ONLY_MS = 30 * 60_000L
     fun onlyActive(setAt: Long, now: Long) = now - setAt < ONLY_MS
 
+    /**
+     * `dbg.sh l2cap off` (set at [setAt], wall clock; 0: never) holds as long as `only` does: a test that forgets
+     * `l2cap on` must not leave the owner's link on GATT. A clock set back before [setAt] ends it too.
+     */
+    fun noL2capActive(setAt: Long, now: Long) = setAt > 0 && now >= setAt && onlyActive(setAt, now)
+
     private val netSwitches = setOf("data", "hotspot", "bt", "dataSub", "share", "airplane", "rat")
 
     /** The switch a net.set flips; null for net.get, an unknown switch, or a test client (it only reads). */

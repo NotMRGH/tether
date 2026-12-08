@@ -66,7 +66,10 @@ struct Snapshot: Codable {
     var contactsVersion = ""
     var readUpTo: [Int64: Int64] = [:]          // thread → newest SMS id the user has seen
     var drafts: [String: String] = [:]           // address key → draft text
-    var threadSim: [String: Int] = [:]           // address key → preferred subscription id
+    var threadSim: [String: Int] = [:]           // address key → subscription id picked with the SIM button there (calls use it)
+    /// Address key → the SIM the conversation's texts take: the one picked there or the one its other side last wrote
+    /// to, whichever came last (#97). Optional: older files lack it (then `threadSim`, else the newest incoming text).
+    var textSim: [String: Int]?
     var lastStatus: StatusBody?
     /// The first-call checks confirmed on this client. Older snapshots have no results.
     var firstCallChecks: Int?

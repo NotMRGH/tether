@@ -32,6 +32,11 @@ and call history. The SIM phone stays in a bag; you use the other phone.
   a dial hung up before the phone reported it is ended as soon as it shows up, a dial the phone never reports fails
   after 30 s, mirrored answers and holds done on the SIM phone, `elsewhere` ends the local call ("answered
   elsewhere") with a **Move here** banner (`call.take`), and local calls end when the link goes.
+- **SIM for texts** (Link › Messages, with two SIMs; `model/TextSim.kt`, the iPhone's rules, #97): the SIM a new
+  message starts on, *Phone's default* or one SIM. A conversation takes the SIM its other side last wrote to or the one
+  picked with its SIM button, whichever came last (`ClientState.textSim`; a live text or one missed while away moves it,
+  a first sync's history does not), so a reply goes out on the SIM the text came in on; calls keep `threadSim`, only
+  the picked SIM.
 - **SIM for calls** (Link › Calls, with two SIMs; `model/CallSim.kt`, the iPhone's rules): *Phone's default* (the
   conversation's SIM, else the SIM phone's default; the default), one SIM, or *Ask every time* (a list of the SIMs by
   name). Contacts, Messages, a conversation's call button and links from other apps follow it; the keypad's per-SIM

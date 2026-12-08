@@ -57,6 +57,12 @@ class RecordReader {
         end += len
     }
 
+    /** Drops every byte waiting here (a damaged stream starts again at the next packet: Connection, protocol §4). */
+    fun clear() { start = 0; end = 0 }
+
+    /** The first [n] bytes waiting here, or null while fewer have arrived. */
+    fun peek(n: Int): ByteArray? = if (end - start < n) null else buf.copyOfRange(start, start + n)
+
     /** `len` of the last complete record (0: none yet), for [zeroLengthDetail]. */
     private var lastLen = 0
 

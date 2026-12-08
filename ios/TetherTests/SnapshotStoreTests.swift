@@ -48,7 +48,7 @@ final class SnapshotStoreTests: XCTestCase {
     func testOldFileWithoutOptionalFields() throws {
         let old = #"{"sms":[],"contacts":[],"recents":[],"contactsVersion":"","readUpTo":[],"drafts":{},"threadSim":{}}"#
         let s = try JSONDecoder().decode(Snapshot.self, from: Data(old.utf8))
-        XCTAssertNil(s.lists); XCTAssertNil(s.smsSyncedUpTo); XCTAssertNil(s.outbox); XCTAssertNil(s.recentsSeenUpTo); XCTAssertNil(s.lastStatus)
+        XCTAssertNil(s.lists); XCTAssertNil(s.smsSyncedUpTo); XCTAssertNil(s.outbox); XCTAssertNil(s.recentsSeenUpTo); XCTAssertNil(s.lastStatus); XCTAssertNil(s.textSim)
     }
 
     /// A file from a newer build (unknown keys) still opens in an older one.
@@ -76,7 +76,7 @@ final class SnapshotStoreTests: XCTestCase {
     func testFullSnapshotSaveAndLoad() throws {
         XCTAssertEqual(Mirror(reflecting: Snapshot()).children.compactMap(\.label).sorted(),
                        ["contacts", "contactsVersion", "drafts", "firstCallChecks", "lastStatus", "lists", "outbox", "readUpTo",
-                        "recents", "recentsSeenUpTo", "sms", "smsSyncedUpTo", "threadSim"], "a new saved field: add it to this test")
+                        "recents", "recentsSeenUpTo", "sms", "smsSyncedUpTo", "textSim", "threadSim"], "a new saved field: add it to this test")
         var s = Snapshot()
         s.sms = [sms(5, thread: 1, read: true, date: 1_763_800_000_000, body: "Hi *there* 123456", sub: 3),
                  sms(6, thread: 2, incoming: false, read: true, date: 1_763_800_060_000, body: "سلام", sub: nil),
@@ -89,6 +89,7 @@ final class SnapshotStoreTests: XCTestCase {
         s.readUpTo = [1: 5, 2: 6]
         s.drafts = ["0000000003": "draft"]
         s.threadSim = ["0000000001": 3]
+        s.textSim = ["0000000001": 2]
         s.lastStatus = StatusBody(device: "Test Android", battery: 50, charging: true,
                                   sims: [SimInfo(slot: 0, sub: 3, name: "Line A", carrier: "C", signal: 4, net: "LTE", service: "in", roaming: false, country: "us")],
                                   defaultSub: 3, dialer: true,
@@ -112,6 +113,7 @@ final class SnapshotStoreTests: XCTestCase {
         XCTAssertEqual(b.readUpTo, s.readUpTo)
         XCTAssertEqual(b.drafts, s.drafts)
         XCTAssertEqual(b.threadSim, s.threadSim)
+        XCTAssertEqual(b.textSim, s.textSim)
         XCTAssertEqual(b.lastStatus, s.lastStatus)
         XCTAssertEqual(b.lists, s.lists)
         XCTAssertEqual(b.smsSyncedUpTo, 6)

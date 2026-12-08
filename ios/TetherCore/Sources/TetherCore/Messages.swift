@@ -648,3 +648,27 @@ public struct HangUpGuard: Sendable {
         return .drop
     }
 }
+
+/// A call answered here that the Android phone still reports ringing: the call.answer may have been lost (on L2CAP the
+/// Android phone drops a damaged record and re-sends its calls' states afterwards, protocol §4). Ask again once the
+/// answer is more than 2 s old, at most every 2 s, for 30 s; any other state (connected, ended, answered elsewhere) ends
+/// it. Android's Telecom ignores an answer for a call that no longer rings, so a late duplicate changes nothing.
+public struct AnswerGuard: Sendable {
+    private var answeredAt: [String: Date] = [:]
+    public init() {}
+
+    public mutating func answered(_ cid: String, at: Date = Date()) { answeredAt[cid] = at }
+    public mutating func forget(_ cid: String) { answeredAt[cid] = nil }
+    public mutating func reset() { answeredAt.removeAll() }
+    public func contains(_ cid: String) -> Bool { answeredAt[cid] != nil }
+
+    /// Whether to send call.answer again, for a state of [cid] ([stillRinging]: ringing here, not elsewhere, not ended).
+    public mutating func shouldResend(cid: String, stillRinging: Bool, now: Date = Date()) -> Bool {
+        guard let t = answeredAt[cid] else { return false }
+        guard stillRinging else { answeredAt[cid] = nil; return false }
+        let age = now.timeIntervalSince(t)
+        if age > 30 { answeredAt[cid] = nil; return false }        // give up asking
+        if age > 2 { answeredAt[cid] = now; return true }
+        return false
+    }
+}

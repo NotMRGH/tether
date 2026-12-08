@@ -2,6 +2,102 @@
 
 ## Unreleased
 
+## 1.3.7 — 2026-12-07
+
+### NotMRGH fork
+
+- This release also includes the [upstream 1.3.6 changes](https://github.com/amirwmr/tether/releases/tag/v1.3.6), including SIM selection for texts and L2CAP reliability fixes during calls.
+- The Android phone controls use shared color resources for the keypad and contact icons.
+
+### Call audio
+
+- Android phone, Samsung phones with a Qualcomm chip (Galaxy A73, A52s and others): the default microphone setting
+  (Auto) now keeps the phone's own microphone out of bridged calls too. While your voice goes in through the in-call
+  music path (`telephony_tx`) it uses Android's microphone mute, which on these phones leaves your voice in the call; it
+  checks that during the first call and turns the mute off for good if your voice does not get through. Until now only
+  **Muted** did this, and Auto left the microphone on, so the far end heard the room around the phone (seen on a
+  Galaxy A73 with One UI 8).
+- Android phone, Samsung phones with a Qualcomm chip: the phone's own earpiece is now silent during a bridged call
+  (One UI 8 ignored the voice-call mute, so it only went down to its lowest call volume and could still be heard, #13).
+  Tether mutes the earpiece at the audio system's call output (`device_mute`), which leaves the far end's voice to the
+  iPhone and your voice to the far end untouched, and switches it back on when the call ends or the helper restarts.
+  Verified on a Galaxy A73 in a real call.
+- The audio helper no longer stops restoring the phone's own call audio at a call's end when the call's capture or
+  playback is already torn down (reading them threw; seen on a Xiaomi Mi 8): it crashed, or left the call's local
+  changes in place until it started again (#98, thanks @arefbhrn).
+- On a rooted Qualcomm phone without a vendor microphone key (Magisk, Shell allowed, and only after you tapped a root
+  action in Settings › Call audio fix (root), so Tether never asks for root by itself) the Android phone's own
+  microphones are kept out of bridged calls in the audio codec: the helper holds the codec's microphone inputs at
+  `ZERO` for the call, before the DSP mixes the iPhone's voice in, with the default setting and with **Muted**.
+  Android's mic mute silenced the iPhone's voice too on these phones, and the redirect mode broke the uplink on the
+  Mi 8; with the codec mute its far end hears only the iPhone. The iPhone and the Android client need no change (the
+  Android phone's microphone is the SIM phone's own).
+- On the same rooted Qualcomm phones the earpiece is switched off in the codec for bridged calls (its Rx input mux held
+  at `ZERO`) instead of only held at the lowest call volume; the far end's voice reaching the iPhone is captured before
+  the codec and is unchanged (verified on the Mi 8: the earpiece silent, the iPhone hears the far end) (#99, thanks @arefbhrn).
+
+## 1.3.6 — 2026-12-07
+
+### iPhone
+
+- Messages: swipe down over the conversations with two fingers to select several at once, as in Apple's Messages; a
+  tap still opens a conversation (#93). Tether Client already selects conversations with a long press and then taps.
+
+### Call audio
+
+- On phones whose call capture also records what Tether puts into the call (Galaxy A05s, Snapdragon 680), the client
+  heard its own voice coming back. The Android phone now notices when the far end's audio follows the client's voice
+  at a fixed delay and turns those moments down by 20 dB; the far end talking over it still comes through. Phones
+  without that echo are not changed. The call figures say when it happened (#76).
+- Qualcomm phones whose audio configuration wires no route into the call's uplink (no `afe-proxy-playback` path, and
+  in-call music not routed to Telephony Tx; seen on a Xiaomi Mi 8 with a custom Android 13) are recognised: Tether no
+  longer reports the iPhone's voice as going in via `telephony_tx` while it went nowhere. No injection is opened, the
+  link log and the self-test say why, the phone's own microphone stays on (you are heard through it), and the iPhone
+  and Tether Client stop sending their microphone over the link. Nothing changes on phones that have such a route, nor
+  on any Samsung (their audio system is Samsung's own; a Galaxy A05s without that path is heard through `telephony_tx`).
+  (#94, thanks @arefbhrn)
+- On such a phone (nothing reaches the call; never a Samsung) rooted with Magisk, the Android app's Settings › Call
+  audio fix (root) builds a module from the phone's own files that adds the missing `afe-proxy-playback` path through
+  the in-call music mixer (and the second SIM's in-call music where the phone lacks it, as a OnePlus Nord N100 did) and
+  installs it through Magisk (**Install fix**, then a restart), says when it is on, and removes it again
+  (**Remove fix**). It overlays two vendor audio files, each the phone's own with one change; nothing on the vendor
+  partition is written, and removing the module and restarting restores them. `su` is asked only once you tap a button
+  in the card; Magisk then asks you to allow root for Shell. With it the Mi 8 has two-way call audio. Other root tools
+  are not offered it (#96, thanks @arefbhrn).
+
+### SIM for texts
+
+- **SIM for texts** (Link › Messages on the iPhone and in Tether Client, with two SIMs): the SIM a *new* message
+  starts on. *Phone's default* (as before, and still the default) or one of the SIMs by name; a SIM no longer in the
+  Android phone falls back to the phone's default. It is also where a new message to a number you have no
+  conversation with starts (#97, thanks @ppouria).
+- **A reply goes out on the SIM the text came in on.** A conversation starts on the SIM its other side last wrote
+  to (a text from the other side moves it, also over a SIM you had chosen; your own texts do not), and still
+  remembers the SIM you pick with the SIM button. It wins over *SIM for texts*, which only decides where a
+  conversation has none. Conversations that existed before this version take it from their newest incoming text,
+  and a SIM you picked in one stays until the other side writes on another SIM.
+- Calls do not follow texts: with *SIM for calls* on *Phone's default* a call still takes the SIM you picked in the
+  conversation with that number, else the Android phone's default, as in 1.3.5.
+- A conversation that is open follows a text that arrives on the other SIM, and *New message* starts on the SIM of the
+  number's conversation once its number is typed (until the SIM button is used there). In Tether Client a new message
+  opens the number's conversation, which starts on its SIM in the same way.
+
+### Android phone
+
+- On L2CAP the Android phone drops a record that arrives twice, damaged or after a lost one, and keeps the session
+  (protocol §4), instead of ending it: a OnePlus Nord N100 (Android 11) received such records from an iPhone 17 about
+  11 times a minute during calls, and each ended the session and restarted the iPhone's call audio. The counter only
+  goes up and nothing unauthenticated is used; more than 30 bad records within 10 s still end the session, and the link
+  log says how many were dropped or lost. Because such a record may have held a hang-up or an answer, the phone then
+  sends the state of every live call to that client again (at once and 3 s later), and the iPhone and Tether Client
+  hang up or answer again for a call that still rings or stays up 2 s after they asked. The wire format is unchanged,
+  and older apps keep working. May also help #50 (`framing: zero-length record`). The iPhone and Tether Client still
+  receive strictly: no report shows such damage in what they receive, and iOS does not show where an L2CAP packet
+  starts (#95, thanks @arefbhrn).
+- `tools/dbg.sh l2cap off|on` turns the Android phone's L2CAP listener off (clients link over GATT) to compare the two;
+  it turns itself back on after 30 minutes. A stopped peripheral no longer offers the PSM of its closed channel (#95,
+  thanks @arefbhrn).
+
 ## 1.3.5 — 2026-12-06
 
 ### Fixes

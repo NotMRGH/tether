@@ -82,7 +82,8 @@ card in the Android app says which case you are in, and so does Link › Call au
    to 1.2.4, which uses neither there, and restart the phone once.
 4. You hear the other side on the Android phone too: Tether silences the phone's own earpiece during a bridged call
    with each vendor's controls: Samsung (tested), Qualcomm and MediaTek (from their audio sources, untested), the
-   voice-call volume on other phones (on Samsung phones with a Qualcomm chip both). The phone's own microphone is
+   voice-call volume on other phones; on Samsung phones with a Qualcomm chip since 1.3.7 the audio system's call-output
+   mute (`device_mute`, tested on a Galaxy A73) plus the lowest call volume. The phone's own microphone is
    taken out of the call automatically where the phone allows it safely (see the next section). The Link tab shows it
    under **Call audio › Android phone silent**.
 5. The Link log says what the phone did not deliver: `the downlink capture … reads only zeros` or `delivered nothing`
@@ -153,13 +154,37 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   instead; the `call audio path:` line then says `via telephony_tx (… not via intercept: this phone's audio
   configuration has no afe-proxy-playback path …)`. The self-test cannot see this case: put the Android phone in
   another room and check that the other side still hears you.
-- **The Android phone's microphone mute** (only with **Muted**). On several phones (MediaTek for certain, Qualcomm
+  Where the phone's audio policy does not route in-call music to the call either (seen on a Xiaomi Mi 8 with a custom
+  Android 13; never assumed on a Samsung), no route reaches the call: Tether opens none, the link log says
+  `inject NONE (this phone's audio configuration wires no route into the call's uplink …)`, the phone's own
+  microphone stays on so the other side still hears you through it, and the iPhone stops sending its microphone.
+  (The Mi 8's HAL plays every stream to Telephony Tx, an in-call music one included, as the missing
+  `afe-proxy-playback` path; its own log says `unable to find path 'afe-proxy-playback afe-proxy'`.) Only the phone's
+  configuration can change that. On such a phone rooted with Magisk, the Android app offers **Install fix** under
+  Settings › Call audio fix (root); it is not offered where a route works, nor on a Samsung, and `su` is first asked
+  when you tap it (allow root for Shell in Magisk's prompt: Tether's helper runs as Shell, so anything using the
+  phone's ADB can then act as root). It builds a module from the phone's own files and installs it: the AFE proxy
+  playback gets the missing `afe-proxy-playback` mixer path, with the controls of the phone's own
+  `incall_music_uplink`, and plays on the in-call music front end's PCM device (`audio_platform_info.xml`), so the
+  injected voice goes into the call as in-call music. Where the phone has in-call music for the first SIM only (as a
+  OnePlus Nord N100: on SIM 2 its log says `unable to find path 'incall_music_uplink2 afe-proxy'`), the module adds the
+  second SIM's path too. Restart the phone, call again and check the link log says `uplink injection open via
+  intercept` (verified on the Mi 8: the far end hears the iPhone). It overlays two vendor audio files, at your own
+  risk; nothing on the vendor partition is written, and **Remove fix** in the same place (or Magisk itself) and a
+  restart bring the originals back. Other root tools are not offered it.
+- **The Android phone's microphone mute** (with **Muted**, and since 1.3.7 with **Auto** on Samsung phones with a
+  Qualcomm chip). On several phones (MediaTek for certain, Qualcomm
   audio systems) muting the phone's microphone also mutes the injected voice. Where the phone maker has its own
   microphone switch Tether uses that; on Qualcomm phones without one (Xiaomi, Redmi, Poco, OnePlus, Samsung with a
   Qualcomm chip and others) Android's microphone mute is used only while your voice goes in through the in-call music
   route (`telephony_tx`): there the audio system mutes just the microphone. With the other routes it would silence
   your voice too, so the microphone stays on and the Android app says so under **Muted**. Tether checks during each
   call, turns the mute off when your voice does not get through and remembers it.
+  On such a Qualcomm phone rooted with Magisk (Shell allowed under Superuser) Tether instead switches the microphones
+  off in the audio chip itself: it holds the codec's microphone inputs (the mic source muxes of the phone's call mic
+  path, e.g. `DMIC MUX7`) at `ZERO` for the call, before the audio system mixes your voice in, and gives them back when
+  the call ends. It does so with the default setting and with **Muted**; the link log says `phone mic MUTED via the
+  codec's mic inputs (root)` (verified on a Xiaomi Mi 8: the far end heard the iPhone and nothing of the room).
 - **The iPhone app lost its CallKit registration** (before 1.2.5): calls dialed on the iPhone
   end at once and incoming calls ring but stay silent both ways until Tether is force-quit. iOS had restarted its
   call service under the running app. Versions from 1.2.5 on set CallKit up again by themselves (`CallKit: … provider
@@ -174,6 +199,17 @@ With **On** the Android phone's own microphone stays in the call: the other side
 phone in the room hears you too), the bag's noise, and their own voice from the iPhone's speaker. **Off during
 calls** avoids that where the phone allows it.
 
+### You hear your own voice on the iPhone or the client
+
+On some phones the call capture also records what Tether puts into the call (seen on a Galaxy A05s, Snapdragon 680,
+with `capture intercept` and injection via `telephony_tx`), so your voice comes straight back to you about a tenth of
+a second later, even with the Android phone's microphone muted and the phone far away. Since 1.3.6 the Android phone
+notices when what it captures follows your voice at a fixed delay and turns those moments down by 20 dB; the other
+side talking over it still comes through. The call figures (`Android phone call audio:` on the iPhone, `call audio:`
+in the Android phone's Link log) then end with `echo of the client's voice in the capture (delay … ms, … dB, r …): cut
+… s`. It needs a second or two of you talking to find the echo, so the first words of a call may still come back. If
+you still hear yourself, send both problem reports right after such a call.
+
 ### The other side hears an echo of itself
 
 The Android phone's own earpiece still plays the call and its microphone, still in the call, picks it up. Samsung
@@ -181,9 +217,15 @@ phones with a Qualcomm chip (Galaxy A73, A52s, One UI 8) ignore the voice-call m
 Samsung's call keys there (they once left the phone's calls silent until a restart, 1.2.4). Tether keeps the phone's
 call volume at its lowest step for the whole bridged call (the `call audio path:` line shows `voice-call volume 1 of
 1–8`; before 1.2.8 the voice-call mute these phones ignore also hid the volume from that hold, so the earpiece
-stayed at your own level). If the echo stays, choose **Muted** in the Android app (Settings › This phone's microphone in calls): with the
-in-call music route (`telephony_tx`, which these phones use) Android's microphone mute keeps your voice in the call,
-and Tether checks that during the call. Keeping the Android phone in a bag or face down also helps.
+stayed at your own level). Since 1.3.7 these phones' earpiece is silent during the call (the `call audio path:` line
+says `earpiece: Rx device mute on`) and the default setting mutes their microphone through Android (with the in-call
+music route, `telephony_tx`, which these phones use, that keeps your voice in the call, and Tether checks it during the
+call). With older versions choose **Muted** in the Android app (Settings › This phone's microphone in calls). On other
+Qualcomm phones rooted with Magisk (Shell allowed, after you tapped a root action under Settings › Call audio fix
+(root)) Tether switches the earpiece off in the audio chip: it holds the codec's earpiece input (the Rx mux of the
+phone's `handset` path, e.g. `RX INT0_1 MIX1 INP0`) at `ZERO` for the call; the call's audio reaching the iPhone is
+taken before it (the `call audio path:` line shows `codec earpiece=off`; verified on a Xiaomi Mi 8). Keeping the
+Android phone in a bag or face down also helps.
 
 What to do:
 

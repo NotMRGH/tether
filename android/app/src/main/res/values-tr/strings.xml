@@ -114,6 +114,8 @@
     <string name="mic_choice_open">Açık</string>
     <string name="mic_auto_note">Tether bu telefonun kendi mikrofonunu ve ahizesini aramanın dışına alır: bu telefon destekliyorsa Android\'in yönlendirilmiş ses moduyla, yoksa üreticinin kendi mikrofon anahtarıyla. Her iki yönün de çalıştığını denetler ve bu telefonun neye izin verdiğini hatırlar.</string>
     <string name="mic_auto_vendor">Android\'in yönlendirme modu bu telefonda çalışmıyor: Tether bunun yerine bu telefonun mikrofonunu üreticinin kendi anahtarıyla sessize alır; bu, sesinizi aramada tutar.</string>
+    <string name="mic_auto_android">Bu yongaya sahip Samsung telefonlarda Tether, sesiniz aramaya in-call music yolundan girerken bu telefonun mikrofonunu Android\'in kendi sessize alma özelliğiyle kapatır ve arama sırasında sesinizin hâlâ ulaştığını denetler (ulaşmazsa sessizi kapatır ve bunu hatırlar).</string>
+    <string name="mic_auto_codec">Android\'in yönlendirme modu bu telefonda çalışmıyor: Tether bunun yerine bu telefonun mikrofonlarını ses çipinde kapatır (root); sesiniz aramada kalır.</string>
     <string name="mic_auto_unavailable">Bu telefon buna izin vermiyor (veya Android 13 gerekiyor): mikrofonu aramalarda açık kalır, bu yüzden çantada veya cepte tutun. Yeniden denemek için bunu tekrar seçin.</string>
     <string name="mic_open_note">Bu telefonun mikrofonu aramada kalır: karşı taraf sesinizi iki kez ve bu telefonun çevresindeki sesleri duyabilir.</string>
     <string name="mic_now_off">Şimdi: aramanın dışında (%1$s)</string>
@@ -356,4 +358,21 @@
     <string name="ui_callfwd_switch">Samsung arama yönlendirme (son çare)</string>
     <string name="ui_callfwd_switch_sub">Varsayılan olarak kapalı. Köprülenen bir aramaya başka hiçbir yolun çalışmadığı Samsung telefonlar için: Tether arama boyunca Samsung\'un arama yönlendirme modunu açar ve ardından her zaman kapatır. Bu telefondaki aramaların sesi kaybolursa telefonu yeniden başlatın.</string>
     <string name="mic_callfwd_note">Bu telefonda Tether, Samsung\'un arama yönlendirme modunu kullanır: burada ne seçerseniz seçin, bu mod köprülenen bir aramada bu telefonun mikrofonunu ve kulaklığını her zaman aramadan çıkarır.</string>
+    <string name="fix_title">Arama sesi düzeltmesi (root)</string>
+    <string name="fix_available">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok: karşı taraf bunun yerine bu telefonun kendi mikrofonunu duyuyor. Tether bu yolu, bu telefonun kendi ses dosyalarından oluşturulan bir Magisk modülüyle ekleyebilir. Yeniden başlatma işlemi tamamlar; buradan veya Magisk\'ten kaldırabilirsiniz.</string>
+    <string name="fix_install">Düzeltmeyi yükle</string>
+    <string name="fix_confirm">Arama sesi modülü yüklensin mi? Magisk sizden Shell\'e root izni vermenizi ister: Tether\'in yardımcısı Shell olarak çalışır ve bu izin, bu telefonun ADB\'sini kullanan her şeyin root olarak çalışmasına olanak tanır. Modül, Magisk aracılığıyla bu telefonun iki ses yapılandırma dosyasının yerine, her birinde tek bir değişiklik olan kopyalarını koyar; vendor bölümüne hiçbir şey yazılmaz. Sorumluluk sizde: kaldırıp yeniden başlatmak orijinal dosyaları geri getirir.</string>
+    <string name="fix_installing">Yükleniyor…</string>
+    <string name="fix_pending">Yüklendi. Tamamlamak için telefonu yeniden başlatın.</string>
+    <string name="fix_reboot">Şimdi yeniden başlat</string>
+    <string name="fix_reboot_confirm">Telefon şimdi yeniden başlatılsın mı? Devam eden bir arama sona erer.</string>
+    <string name="fix_active">Açık: iPhone\'unuzun sesi, bu telefonun arama içi müzik yolu üzerinden aramaya gidiyor.</string>
+    <string name="fix_inactive">Yüklü ama etkin değil: %1$s</string>
+    <string name="fix_removing">Kaldırıldı: bu telefonun kendi ses dosyaları yeniden başlatmadan sonra geri gelir.</string>
+    <string name="fix_remove">Düzeltmeyi kaldır</string>
+    <string name="fix_remove_confirm">Arama sesi modülü kaldırılsın mı? Yeniden başlatmadan sonra karşı taraf iPhone\'unuz yerine yine bu telefonun kendi mikrofonunu duyar.</string>
+    <string name="fix_failed">Yüklenemedi: %1$s</string>
+    <string name="fix_not_for">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok ve ses dosyaları Tether\'in değiştirebileceği türden değil: %1$s</string>
+    <string name="fix_no_root">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok: karşı taraf bu telefonun kendi mikrofonunu duyuyor. Magisk ile root\'lanmışsa (Shell izinli) Tether bu yolu ekleyebilir.</string>
+    <string name="fix_no_magisk">Bu telefonun ses yapılandırmasında iPhone\'unuzun sesini aramaya götüren bir yol yok. Tether bunu yalnızca Magisk ile ekleyebilir.</string>
 </resources>

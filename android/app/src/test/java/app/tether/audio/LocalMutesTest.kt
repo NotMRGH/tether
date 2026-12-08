@@ -98,6 +98,23 @@ class LocalMutesTest {
         for (s in listOf(Silence.SAMSUNG_QUALCOMM, Silence.QUALCOMM, Silence.OTHER)) assertEquals("$s: no key used, open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(s, null))
     }
 
+    @Test fun samsungQualcommAutoMutesThroughAndroidWithInCallMusic() {
+        // A Galaxy A73 (SM7325, One UI 8) on 2026-12-07: Auto left its mic open (no Samsung key may be used there, #13),
+        // while Muted's check heard the iPhone with Android's mic mute on via telephony_tx. Auto now does the same, checked.
+        val first = LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, inject = "telephony_tx")
+        assertTrue(first.telecomMic); assertFalse("never Samsung's keys there", first.vendorMic); assertTrue("checked", first.check)
+        assertFalse("seen working: no more checks", LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.OK, inject = "telephony_tx").check)
+        assertEquals("silenced the uplink once: open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.BREAKS_UPLINK, inject = "telephony_tx"))
+        assertEquals("a blind uplink cannot watch Android's mute", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.UNVERIFIED, inject = "telephony_tx"))
+        assertEquals("the interception track is not in-call music", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, inject = "intercept"))
+        assertEquals("no injection: open", LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, injecting = false, inject = "telephony_tx"))
+        // Other Qualcomm phones keep it to the user's Muted (PR #18), and the vendors with keys are unchanged.
+        assertEquals(LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.QUALCOMM, null, inject = "telephony_tx"))
+        assertEquals(LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.OTHER, null, inject = "telephony_tx"))
+        val a54 = LocalMutes.autoPlan(Silence.SAMSUNG, null, inject = "telephony_tx")
+        assertTrue(a54.vendorMic); assertFalse(a54.telecomMic)
+    }
+
     @Test fun noInjectionLeavesTheMicOpen() {
         // Issue #34: a Galaxy A14 4G (Exynos 850) opens no inject method (no Telephony Tx device, no interception API).
         // Samsung's tx key muted its mic anyway, so the far end heard nothing at all instead of the phone's own mic.
@@ -134,5 +151,22 @@ class LocalMutesTest {
         assertEquals(Memory.OK, Memory.of("ok"))
         assertNull(Memory.of(null))
         assertNull(Memory.of("checking"))
+    }
+
+    @Test fun aRootedQualcommPhoneMutesItsMicsInTheCodec() {
+        // Xiaomi Mi 8: Android's mute silenced the iPhone too; the codec's mic muxes at ZERO kept it (CodecMic).
+        val q = Silence.QUALCOMM
+        assertFalse("without root nothing changes", LocalMutes.canMute(q, "intercept"))
+        assertTrue(LocalMutes.canMute(q, "intercept", codecMic = true))
+        val auto = LocalMutes.autoPlan(q, null, codecMic = true)
+        assertTrue("by default", auto.vendorMic); assertFalse("never Android's mute", auto.telecomMic); assertTrue("checked first", auto.check)
+        assertFalse(LocalMutes.autoPlan(q, Memory.OK, codecMic = true).check)
+        assertTrue("before the DSP: kept where the uplink cannot be checked", LocalMutes.autoPlan(q, Memory.UNVERIFIED, codecMic = true).vendorMic)
+        assertTrue(LocalMutes.keepWhenBlind(auto, q, codecMic = true))
+        assertEquals("silenced the uplink before", LocalMutes.Plan.NONE, LocalMutes.autoPlan(q, Memory.BREAKS_UPLINK, codecMic = true))
+        assertEquals("no injection: the phone's mic is all the call has", LocalMutes.Plan.NONE, LocalMutes.autoPlan(q, null, injecting = false, codecMic = true))
+        val manual = LocalMutes.manualPlan(q, null, "intercept", codecMic = true)
+        assertTrue(manual.vendorMic); assertFalse(manual.telecomMic)
+        assertEquals(LocalMutes.Plan.NONE, LocalMutes.autoPlan(q, null))
     }
 }

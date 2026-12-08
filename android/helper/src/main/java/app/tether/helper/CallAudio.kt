@@ -69,7 +69,7 @@ object CallAudio {
     const val MIN_SDK_AUDIO = 30
     const val FULL_SDK_AUDIO = 33
     val captureMethods: List<String> get() = captureMethodsFor(Build.VERSION.SDK_INT)
-    val injectMethods: List<String> get() = injectMethodsFor(Build.VERSION.SDK_INT) { interceptInjectDead }
+    val injectMethods: List<String> get() = injectMethodsFor(Build.VERSION.SDK_INT, unwired = { uplinkUnwired }) { interceptInjectDead }
 
     /** [captureMethods] on Android [sdk], best first. */
     fun captureMethodsFor(sdk: Int): List<String> = when {
@@ -78,10 +78,10 @@ object CallAudio {
         else -> emptyList()
     }
 
-    /** [injectMethods] on Android [sdk], best first; [interceptDead] is asked only on 13+. */
-    fun injectMethodsFor(sdk: Int, interceptDead: () -> Boolean): List<String> = when {
-        sdk >= FULL_SDK_AUDIO -> UplinkRoutes.injectOrder(listOf("intercept", "telephony_tx", "policy_mix"), interceptDead())
-        sdk >= MIN_SDK_AUDIO -> listOf("telephony_tx")
+    /** [injectMethods] on Android [sdk], best first; [interceptDead] is asked only on 13+, [unwired] on 11+. */
+    fun injectMethodsFor(sdk: Int, unwired: () -> Boolean = { false }, interceptDead: () -> Boolean): List<String> = when {
+        sdk >= FULL_SDK_AUDIO -> UplinkRoutes.injectOrder(listOf("intercept", "telephony_tx", "policy_mix"), interceptDead(), unwired())
+        sdk >= MIN_SDK_AUDIO -> if (unwired()) emptyList() else listOf("telephony_tx")
         else -> emptyList()
     }
 
@@ -93,8 +93,50 @@ object CallAudio {
         (silence == Silence.QUALCOMM || silence == Silence.SAMSUNG_QUALCOMM) && UplinkRoutes.afeProxyMissing(readMixerPaths())
     }
 
-    private fun readMixerPaths(): List<String> = listOf("/vendor/etc", "/vendor/etc/audio", "/odm/etc", "/odm/etc/audio")
-        .flatMap { d -> java.io.File(d).listFiles { f -> f.name.startsWith("mixer_paths") && f.name.endsWith(".xml") }?.toList().orEmpty() }
+    /**
+     * No inject method reaches the call on this phone: the interception API's route is not wired ([interceptInjectDead])
+     * and the audio policy does not route in-call music to Telephony Tx ([UplinkRoutes.incallMusicUnrouted]), so
+     * `telephony_tx` and `policy_mix` end on the same unwired AFE proxy. Read once from the vendor's configuration.
+     * Never on a Samsung ([UplinkRoutes.unwired]).
+     */
+    val uplinkUnwired: Boolean by lazy { UplinkRoutes.unwired(silence == Silence.QUALCOMM, interceptInjectDead) { readAudioPolicies() } }
+
+    private val audioConfigDirs = listOf("/vendor/etc", "/vendor/etc/audio", "/odm/etc", "/odm/etc/audio")
+
+    /**
+     * A capture's timestamp, false when there is none: also when the record is gone. At a call's end the call's
+     * capture may already be torn down under us, and getTimestamp then throws IllegalStateException ("Unable to retrieve
+     * AudioRecord pointer"): on a Xiaomi Mi 8 that killed the helper in its call-end snapshot, before it restored the
+     * phone's call audio (2026-12-05).
+     */
+    private fun stamped(rec: AudioRecord, ts: android.media.AudioTimestamp): Boolean =
+        orFalse { rec.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS }
+
+    /** [f], false when it throws (a released audio object). */
+    fun orFalse(f: () -> Boolean): Boolean = orElse(false, f)
+
+    /**
+     * [f], or [d] when the audio object is already released (IllegalStateException "Unable to retrieve AudioTrack
+     * pointer for getBufferSizeInFrames()": a Xiaomi Mi 8 at a call's end, 2026-12-05).
+     */
+    fun <T> orElse(d: T, f: () -> T): T = try { f() } catch (e: IllegalStateException) { d }
+
+    private fun readMixerPaths(): List<String> = readAudioConfig(audioConfigDirs) { it.startsWith("mixer_paths") }
+
+    /**
+     * Every audio policy configuration Android may load: besides [audioConfigDirs], the per-SKU folders
+     * (`/vendor/etc/audio/sku_<sku>`, searched first on many newer Qualcomm phones) and `/system/etc`. More files can only
+     * keep the inject methods ([UplinkRoutes.incallMusicUnrouted] is false as soon as one of them routes in-call music).
+     */
+    private fun readAudioPolicies(): List<String> {
+        val sku = listOf("/vendor/etc/audio", "/odm/etc/audio").flatMap { d ->
+            java.io.File(d).listFiles { f -> f.isDirectory && f.name.startsWith("sku_") }?.map { it.path }.orEmpty()
+        }
+        return readAudioConfig(audioConfigDirs + sku + "/system/etc") { it.contains("audio_policy_configuration") }
+    }
+
+    private fun readAudioConfig(dirs: List<String>, name: (String) -> Boolean): List<String> = dirs
+        .flatMap { d -> java.io.File(d).listFiles { f -> name(f.name) && f.name.endsWith(".xml") }?.toList().orEmpty() }
         .mapNotNull { f -> runCatching { f.readText() }.getOrNull() }
 
     private val am get() = ShellEnv.audioManager
@@ -157,11 +199,11 @@ object CallAudio {
             override fun read(buf: ShortArray) = rec.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING).also {
                 if (it > 0) { readFrames += it; if (agc != null) { agc.process(buf, it); CallFwdLevel.add(buf, it) } }
             }
-            override fun bufferFrames() = rec.bufferSizeInFrames
-            override fun capturedFrames(): Long = if (rec.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_MONOTONIC) != AudioRecord.SUCCESS) -1
+            override fun bufferFrames() = orElse(-1) { rec.bufferSizeInFrames }
+            override fun capturedFrames(): Long = if (!stamped(rec, ts)) -1
                 else ts.framePosition + (System.nanoTime() - ts.nanoTime) * rec.sampleRate / 1_000_000_000L
             override fun backlogFrames(): Int {
-                if (rec.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_MONOTONIC) != AudioRecord.SUCCESS) return -1
+                if (!stamped(rec, ts)) return -1
                 val now = System.nanoTime()
                 val captured = ts.framePosition + (now - ts.nanoTime) * rec.sampleRate / 1_000_000_000L
                 return (captured - readFrames).toInt()
@@ -336,8 +378,8 @@ object CallAudio {
             private val ts = android.media.AudioTimestamp()
             /** In the call-forwarding mode the timestamp runs slow (CallForward.trustsTimestamp): the play head counts there. */
             private val trustTs = CallForward.trustsTimestamp(method)
-            @Synchronized override fun playedFrames(): Long = if (!trustTs) track.playbackHeadPosition.toLong() and 0xffffffffL
-                else if (!track.getTimestamp(ts)) -1 else ts.framePosition + (System.nanoTime() - ts.nanoTime) * track.sampleRate / 1_000_000_000L
+            @Synchronized override fun playedFrames(): Long = if (!trustTs) orElse(-1L) { track.playbackHeadPosition.toLong() and 0xffffffffL }
+                else if (!orFalse { track.getTimestamp(ts) }) -1 else ts.framePosition + (System.nanoTime() - ts.nanoTime) * track.sampleRate / 1_000_000_000L
             @Volatile private var writes = 0
             @Volatile private var timed = false
             override fun pendingFrames(): Int {
@@ -350,10 +392,10 @@ object CallAudio {
                 }
             }
             override fun underruns(): Int = runCatching { track.underrunCount }.getOrDefault(-1)
-            override fun routedTo(): String = track.routedDevice?.let { "${it.type}:${it.productName}" } ?: "none"
-            override fun routedType(): Int = track.routedDevice?.type ?: -1
+            override fun routedTo(): String = orElse(null) { track.routedDevice }?.let { "${it.type}:${it.productName}" } ?: "none"
+            override fun routedType(): Int = orElse(null) { track.routedDevice }?.type ?: -1
             override fun halt() { runCatching { track.pause(); track.flush() } }
-            override fun bufferFrames() = track.bufferSizeInFrames
+            override fun bufferFrames() = orElse(-1) { track.bufferSizeInFrames }
             override fun latencyMs(): Int = try {
                 AudioTrack::class.java.getMethod("getLatency").invoke(track) as Int
             } catch (t: Throwable) { -1 }
@@ -500,6 +542,8 @@ object CallAudio {
             }
             res.put(r)
         }
+        // The tone test cannot tell here: VOICE_UPLINK reads the same unwired AFE proxy the injection plays to.
+        if (methods.isEmpty() && uplinkUnwired) res.put(JSONObject().put("name", "inject").put("ok", false).put("note", UplinkRoutes.UNWIRED_WHY))
         for (m in if (captures) captureMethods else emptyList()) {
             val r = JSONObject().put("name", "capture:$m")
             try {
@@ -620,7 +664,13 @@ object CallAudio {
      *   voice-call stream muted there (1.2.8): One UI 8 ignores that mute (the A73's earpiece kept playing at the
      *   user's level, issue #13), and a muted stream reads index 0, so the Android phone app's check that holds the call
      *   volume at its lowest step during a bridged call never saw the volume go back up when the call got its audio
-     *   mode. The earpiece is quieted by that volume hold alone; the microphone stays on unless the user chose Muted.
+     *   mode. Since 1.3.7 the earpiece is silenced with the Qualcomm HAL's own Rx device mute ([rxDeviceMute]:
+     *   `device_mute=true;direction=rx`, hardware/qcom/audio voice.c voice_set_device_mute, the "Voice Rx Device Mute"
+     *   control in the A73's mixer_paths.xml), which Samsung's HAL passes through: on a friend's Galaxy A73 (One UI 8,
+     *   2026-12-07) the earpiece went silent at once in a real bridged call and came back with `false`, while the
+     *   downlink capture kept the far end (2740 frames, nothing concealed) and the injected uplink was unchanged. It mutes
+     *   the Rx device after the voice stream, where the call capture taps it. The volume hold stays as a second layer;
+     *   the microphone is muted through Telecom (LocalMutes.autoTelecom).
      * - Qualcomm: the voice-call stream is NOT muted (issue #37): in a call Android's audio policy caps every other
      *   stream by the voice-call volume (AudioPolicyManager::computeVolume, "in-call: always cap volume by voice
      *   volume"), and a muted stream sets that volume to 0 on every device, Telephony Tx included, so each injection
@@ -645,6 +695,15 @@ object CallAudio {
     enum class Silence(val vendorMicKeys: Boolean, val voiceStream: Boolean, val blindSafe: Boolean, val telecomMuteKillsUplink: Boolean) {
         SAMSUNG(true, false, true, false), SAMSUNG_QUALCOMM(false, false, false, true), QUALCOMM(false, false, false, true),
         MEDIATEK(true, false, false, true), OTHER(false, false, false, false)
+    }
+
+    /** A rooted Qualcomm phone that switches its microphones off in the codec ([CodecMic]; decided at helper start). */
+    val codecMic: Boolean get() = CodecMic.ready
+
+    /** Decides [codecMic] (a few seconds at most: asks `su` once, only where the codec controls exist). */
+    fun probeCodecMic() {
+        CodecMic.probe(silence, mixerPaths = { readMixerPaths() })
+        ShellEnv.log("codec: mic ${if (CodecMic.ready) "ready" else "off"}, earpiece ${if (CodecMic.earpieceReady) "ready" else "off"} (${CodecMic.note})")
     }
 
     /** Overridable for tests on one phone (`TETHER_SILENCE=qualcomm|mediatek|other|samsung` in the helper's environment). */
@@ -713,11 +772,24 @@ object CallAudio {
                     if (!muted) VendorKeys.cleared()
                     Local("mediatek dl=$v ul=$m", true)
                 }
-                Silence.SAMSUNG_QUALCOMM, Silence.QUALCOMM, Silence.OTHER -> {
+                Silence.SAMSUNG_QUALCOMM -> {
+                    // Not Samsung's call keys (#13): the Qualcomm HAL's Rx device mute, and no stream mute (see Silence).
+                    if (streamMuted || am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) muteVoiceStream(false)
+                    localKeys(mode, muted, mic).forEach { am.setParameters(it) }
+                    Local(if (muted) "earpiece: Rx device mute on, call volume held at its lowest step" else "earpiece: Rx device mute off", true)
+                }
+                Silence.QUALCOMM, Silence.OTHER -> {
+                    if (!muted) CodecMic.release()   // the codec's mics and earpiece back with the call's end
                     // Never muted (see Silence: on Samsung One UI ignores it, elsewhere it silenced the injected voice
                     // too); undo a mute left by an older version or a crashed helper (nobody else mutes this stream).
                     if (streamMuted || am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) muteVoiceStream(false)
-                    Local(if (muted) "voice stream not muted: call volume held at its lowest step" else "voice stream restored", true)
+                    // A rooted Qualcomm phone: the earpiece off in the codec (CodecMic), the downlink still captured.
+                    val ear = muted && CodecMic.earpiece(true)
+                    Local(when {
+                        ear -> "codec earpiece=off mic=0 (root)"
+                        muted -> "voice stream not muted: call volume held at its lowest step"
+                        else -> "voice stream restored"
+                    }, true)
                 }
             }
         } catch (t: Throwable) {
@@ -739,7 +811,9 @@ object CallAudio {
     fun vendorMicMute(on: Boolean, errors: org.json.JSONArray): String? {
         val m = if (on) "1" else "0"
         return try {
-            val key = micKey(silence, on) ?: return null
+            val key = micKey(silence, on) ?: return if (codecMic) {
+                if (CodecMic.set(on)) "codec mic=$m" else { errors.put("codec mic mute did not start"); null }
+            } else null
             if (on) VendorKeys.written(true)
             am.setParameters(key)
             if (silence == Silence.MEDIATEK) "mediatek ul=$m" else "samsung tx=$m"
@@ -750,8 +824,8 @@ object CallAudio {
 
     /**
      * The vendor call keys [localCallAudio] writes for [silence], in order: the earpiece ([muted]) and the microphone
-     * ([mic], only with [muted]). None on Samsung's Qualcomm phones, Qualcomm and the others: see [Silence] (on a
-     * Galaxy A73 the Samsung keys left the voice PCM busy, issue #13).
+     * ([mic], only with [muted]). On Samsung's Qualcomm phones only the Qualcomm HAL's Rx device mute ([rxDeviceMute]),
+     * never Samsung's keys (on a Galaxy A73 they left the voice PCM busy, issue #13); none on Qualcomm and the others.
      */
     fun localKeys(silence: Silence, muted: Boolean, mic: Boolean): List<String> {
         val v = if (muted) "1" else "0"
@@ -759,9 +833,17 @@ object CallAudio {
         return when (silence) {
             Silence.SAMSUNG -> listOf("l_voice_rx_control_mode=$v", "l_voice_tx_control_mode=$m")
             Silence.MEDIATEK -> listOf("Set_SpeechCall_DL_Mute=$v", "Set_SpeechCall_UL_Mute=$m")
-            Silence.SAMSUNG_QUALCOMM, Silence.QUALCOMM, Silence.OTHER -> emptyList()
+            Silence.SAMSUNG_QUALCOMM -> listOf(rxDeviceMute(muted))
+            Silence.QUALCOMM, Silence.OTHER -> emptyList()
         }
     }
+
+    /**
+     * The Qualcomm audio HAL's mute of the call's Rx device (the earpiece) only: the voice stream, the call capture and
+     * the injected uplink are untouched. Used on Samsung's Qualcomm phones ([Silence]); writing it outside a call is
+     * harmless (the A73's HAL takes it and returns 0), so a starting helper always writes it back ([restoreLocalCallAudio]).
+     */
+    fun rxDeviceMute(on: Boolean): String = "device_mute=$on;direction=rx"
 
     /** The microphone key alone ([vendorMicMute]): only Samsung (Exynos) and MediaTek have one; null elsewhere. */
     fun micKey(silence: Silence, on: Boolean): String? {
@@ -877,11 +959,14 @@ object CallAudio {
     fun restoreLocalCallAudio() {
         // A call-forwarding mode left on (helper crash, restart) silences every later call on this phone.
         runCatching { callFwdOffLeftover() }
+        CodecMic.restore()
         if (VendorKeys.pending()) {
             runCatching { restoreKeys(silence).forEach { am.setParameters(it) } }
             VendorKeys.cleared()
         }
         runCatching { if (am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) { streamMuted = true; muteVoiceStream(false) } }
+        // A helper that died in a bridged call would leave the earpiece muted for the phone's own calls.
+        if (silence == Silence.SAMSUNG_QUALCOMM) runCatching { am.setParameters(rxDeviceMute(false)) }
     }
 
     /**

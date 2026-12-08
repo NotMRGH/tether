@@ -380,6 +380,17 @@
       ]
     },
     {
+      "id": "l2cap-damaged-records",
+      "area": "link",
+      "tests": [
+        {"file": "android/core/src/test/java/app/tether/core/LenientSessionTest.kt", "tests": ["LenientSessionTest"]},
+        {"file": "android/app/src/test/java/app/tether/link/LinkDamageTest.kt", "tests": ["LinkDamageTest"]},
+        {"file": "android/app/src/test/java/app/tether/hub/HubLinkDamageTest.kt", "tests": ["HubLinkDamageTest"]},
+        {"file": "ios/TetherCore/Tests/TetherCoreTests/CallGuardTests.swift", "tests": ["testAnAnswerIsSentAgainWhileTheCallStillRings"]},
+        {"file": "android/client/src/test/java/app/tether/client/CallTrackerTest.kt", "tests": ["anAnswerIsSentAgainWhileThePhoneStillReportsRinging"]}
+      ]
+    },
+    {
       "id": "extensions-registry",
       "area": "protocol",
       "tests": [
@@ -506,6 +517,18 @@
         {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testSimForCallsSetting"]},
         {"file": "android/client/src/test/java/app/tether/client/CallSimTest.kt", "tests": ["CallSimTest"]},
         {"file": "android/client/src/test/java/app/tether/client/screens/MainScreenTest.kt", "tests": ["simForCallsIsChosenAndAskEveryTimeAsksBeforeACall"]}
+      ]
+    },
+    {
+      "id": "sim-for-texts",
+      "area": "messages",
+      "tests": [
+        {"file": "ios/TetherTests/TextSimTests.swift", "tests": ["TextSimTests", "TextSimModelTests"]},
+        {"file": "ios/TetherUITests/LinkUITests.swift", "tests": ["testSimForTextsSetting"]},
+        {"file": "ios/TetherUITests/MessagesUITests.swift", "tests": ["testAConversationStartsOnTheSimTheLastTextCameIn", "testNewMessageStartsOnTheSimForTextsOrTheConversationsSim"]},
+        {"file": "android/client/src/test/java/app/tether/client/TextSimTest.kt", "tests": ["TextSimTest"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/MainScreenTest.kt", "tests": ["simForTextsIsChosenFromTheSims"]},
+        {"file": "android/client/src/test/java/app/tether/client/screens/ThreadScreenTest.kt", "tests": ["aTextOnTheOtherSimMovesTheSimButton"]}
       ]
     },
     {

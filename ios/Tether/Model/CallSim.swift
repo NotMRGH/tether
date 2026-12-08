@@ -75,11 +75,17 @@ extension AppModel {
     /// A call started where no SIM was chosen: Contacts, Favourites, Messages, tel: links, Shortcuts, Siri and the
     /// Phone app's Recents. `rememberedFor`: the number whose conversation SIM counts (nil for calls from outside).
     func call(_ number: String, rememberedFor address: String? = nil) {
-        let remembered = address.flatMap { data.threadSim[PhoneNumber.matchKey($0)] }
-        switch CallSim.decide(.saved, remembered: remembered, phoneDefault: status?.defaultSub, sims: sims.map(\.sub)) {
+        switch callSim(rememberedFor: address) {
         case .dial(let sub): dial(number, sub: sub)
         case .ask: Router.shared.simRequest = Router.DialRequest(number: number)
         }
+    }
+
+    /// What such a call does. The conversation's SIM here is only one picked with the SIM button there (threadSim):
+    /// the SIM a text came in on moves the conversation's texts (TextSim), never its calls.
+    func callSim(rememberedFor address: String?) -> CallSimDecision {
+        let remembered = address.flatMap { data.threadSim[PhoneNumber.matchKey($0)] }
+        return CallSim.decide(.saved, remembered: remembered, phoneDefault: status?.defaultSub, sims: sims.map(\.sub))
     }
 
     /// The SIM the Keypad starts on.

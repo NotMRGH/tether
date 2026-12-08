@@ -42,6 +42,14 @@ class CallAudioReportTest {
         assertEquals("an older helper says nothing", "", CallAudioReport.injectSummary(JSONObject()))
     }
 
+    @Test fun theCallFiguresSayWhenTheClientsOwnVoiceCameBack() {
+        // #76: the A05s's capture held the injected uplink; the helper cuts it and says so.
+        val found = JSONObject().put("echo", JSONObject().put("found", true).put("engaged", true).put("lagMs", 120).put("r", 0.93).put("levelDb", -3).put("cutMs", 8350))
+        assertEquals("; echo of the client's voice in the capture (delay 120 ms, -3 dB, r 0.93): cut 8.4 s", CallAudioReport.echoSummary(found))
+        assertEquals("no echo: nothing", "", CallAudioReport.echoSummary(JSONObject().put("echo", JSONObject().put("found", false))))
+        assertEquals("an older helper says nothing", "", CallAudioReport.echoSummary(JSONObject()))
+    }
+
     @Test fun thePathLineSaysWhyAndTheEarpieceVolume() {
         val info = JSONObject().put("capture", "intercept").put("inject", "telephony_tx").put("routed", "18:SM-A736B").put("routedToCall", true)
             .put("errors", JSONArray()).put("uplink", uplink("off", false)).put("earpiece", "voice stream muted")
@@ -58,6 +66,16 @@ class CallAudioReportTest {
         val line = CallAudioReport.pathLine(info, setting = false, memory = null)
         assertTrue(line, line.contains("uplink injection open via telephony_tx"))
         assertTrue(line, line.contains("no afe-proxy-playback path"))
+    }
+
+    @Test fun aPhoneWithNoRouteIntoTheCallSaysWhy() {
+        // Xiaomi Mi 8, custom Android 13: no inject method is tried, and the line says the configuration is why.
+        val info = JSONObject().put("capture", "intercept").put("inject", JSONObject.NULL).put("injectWhy", app.tether.helper.UplinkRoutes.UNWIRED_WHY)
+            .put("interceptInjectDead", true).put("uplinkUnwired", true).put("errors", JSONArray()).put("uplink", uplink("unverified", false))
+        val line = CallAudioReport.pathLine(info, setting = false, memory = null)
+        assertTrue(line, line.contains("uplink injection NOT open: the other side cannot hear the iPhone"))
+        assertTrue(line, line.contains("does not route in-call music (incall_music) to Telephony Tx"))
+        assertTrue(CallAudioReport.injectSummary(info).startsWith("; inject NONE (this phone's audio configuration wires no route"))
     }
 
     @Test fun aMuteSettingThePhoneCannotHonourIsSaid() {
@@ -137,5 +155,12 @@ class CallAudioReportTest {
         assertEquals("call audio: call_redirect reverted (breaks-downlink): x",
             CallAudioReport.micEvent(mic("reverted", "breaks-downlink", "x"), mic("reverted", note = "y")))
         assertNull("no redirect mode this call", CallAudioReport.micEvent(JSONObject().put("setting", "open").put("path", "open"), null))
+    }
+
+    @Test fun theCodecMuteIsNamed() {
+        val info = JSONObject().put("capture", "intercept").put("inject", "intercept").put("errors", JSONArray())
+            .put("uplink", uplink("checking", true).put("codecMicMute", true).put("codecMic", true))
+        val line = CallAudioReport.pathLine(info, setting = true, memory = null)
+        assertTrue(line, line.contains("phone mic MUTED via the codec's mic inputs (root), uplink check running"))
     }
 }

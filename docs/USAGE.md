@@ -60,13 +60,18 @@ there is no way to put Tether in the button list of the Contacts app or to make 
 
 - All conversations, with new texts arriving live. Long texts, emoji and right-to-left text are shown as in
   Messages; links, phone numbers and one-time codes are recognised (codes get a Copy button in the notification).
-- **Send** from either SIM (the conversation remembers the last one used). A text that could not be confirmed shows
+- **Send** from either SIM. With two SIMs a conversation starts on the SIM its other side last wrote to, so a reply goes
+  out on the SIM the text came in on; the SIM button picks another one, which the conversation remembers until the
+  other side writes on a different SIM. A new message starts on **Link › Messages › SIM for texts** (*Phone's default*
+  until you pick a SIM). Calls do not follow texts: **SIM for calls** keeps the SIM you picked in the conversation.
+  A text that could not be confirmed shows
   *Not Delivered* and is never sent twice by itself.
   For long texts split into several SMS parts, all parts must report success before the text is confirmed sent.
 - **Read state** is shared: reading on either phone marks the conversation read on both.
 - **Swipe** a conversation to delete, mute (no notifications) or block the sender; swiping it the other way marks it
   read. Deleting removes it from the Android phone too.
-- **Edit** (iPhone): *Select Messages* picks several conversations (or all) to mark them read or delete them;
+- **Edit** (iPhone): *Select Messages* picks several conversations (or all) to mark them read or delete them
+  (or swipe down over them with two fingers, as in Apple's Messages);
   *Read All* marks every conversation read (missed calls keep their badge); *Unread* shows only unread ones.
 - **Read All in one tap**: while texts are unread, the top of the Messages list shows how many with a **Read All**
   button (iPhone), and Tether Client shows a **Read all** icon beside the search field. Both ask first, then mark every

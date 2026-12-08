@@ -226,6 +226,34 @@ class PhoneMainScreenTest {
 
     // ------------------------------------------------------------------ Settings
 
+    @Test fun settingsOffersTheCallAudioFixOnlyWhereThePhoneNeedsIt() {
+        try {
+            app.hub.helper.module = org.json.JSONObject().put("state", "not-needed")
+            val none = PhoneFixture.open(SettingsActivity::class.java).get()
+            assertFalse(texts(none).toString(), has(none, s(R.string.fix_title)))
+
+            app.hub.helper.module = org.json.JSONObject().put("state", "available")
+            val set = PhoneFixture.open(SettingsActivity::class.java).get()
+            assertTrue(texts(set).toString(), has(set, s(R.string.fix_available)))
+            tap(set, s(R.string.fix_install))
+            val d = alert()!!
+            assertTrue(dialogTexts(d).toString(), dialogTexts(d).contains(s(R.string.fix_confirm)))
+            d.getButton(AlertDialog.BUTTON_NEGATIVE).performClick(); Screens.idle()
+
+            app.hub.helper.module = org.json.JSONObject().put("state", "pending")
+            val pending = PhoneFixture.open(SettingsActivity::class.java).get()
+            assertTrue(has(pending, s(R.string.fix_pending))); assertTrue(has(pending, s(R.string.fix_reboot))); assertTrue(has(pending, s(R.string.fix_remove)))
+            tap(pending, s(R.string.fix_reboot))
+            val r = alert()!!
+            assertTrue("a restart is confirmed first", dialogTexts(r).contains(s(R.string.fix_reboot_confirm)))
+            r.getButton(AlertDialog.BUTTON_NEGATIVE).performClick(); Screens.idle()
+
+            app.hub.helper.module = org.json.JSONObject().put("state", "active")
+            val on = PhoneFixture.open(SettingsActivity::class.java).get()
+            assertTrue(has(on, s(R.string.fix_active))); assertFalse(has(on, s(R.string.fix_install)))
+        } finally { app.hub.helper.module = null }
+    }
+
     @Test fun settingsHasMicCallScreenUpdatesAndLanguage() {
         val set = PhoneFixture.open(SettingsActivity::class.java).get()
         assertTrue(texts(set).toString(), has(set, s(R.string.ui_mic_out_choice)))

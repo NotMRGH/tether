@@ -344,4 +344,7 @@
     <string name="call_sim_ask">Her seferinde sor</string>
     <string name="sim_n_name">SIM %1$d · %2$s</string>
     <string name="call_sim_help">Kişiler, Mesajlar ve sohbetlerden yapılan aramalar bu SIM ile yapılır; Her seferinde sor seçiliyken başka bir uygulamadan gelen arama, her SIM için bir düğmesi olan tuş takımını açar. Son Aramalar, aramanın yapıldığı SIM ile geri arar. Telefonun varsayılanı: o numarayla olan sohbette seçilen SIM, yoksa Android telefonun aramalar için varsayılan SIM\'i.</string>
+    <!-- Link › Messages › SIM for texts (#97) -->
+    <string name="text_sim">Mesajlar için SIM</string>
+    <string name="text_sim_help">Yeni mesaj bu SIM ile başlar. Bir sohbet, karşı tarafın en son yazdığı SIM ile başlar; yani yanıt, mesajın geldiği SIM\'den ya da o sohbette sizin seçtiğiniz SIM\'den gider. Telefonun varsayılanı: Android telefonun mesajlar için varsayılan SIM\'i.</string>
 </resources>

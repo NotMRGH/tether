@@ -171,6 +171,33 @@ class CallTrackerTest {
         assertTrue(link.last(T.CALL_MUTE).b.getBoolean("on"))
     }
 
+    /** A call.answer lost on the link (protocol §4): the Android phone re-sends "ringing" and the answer goes again. */
+    @Test fun anAnswerIsSentAgainWhileThePhoneStillReportsRinging() {
+        h(call("a", "ringing"))
+        val l = t.localOf("a")!!
+        t.performAnswer(l)
+        fun answers() = link.sent.count { it.t == T.CALL_ANSWER }
+        clock += 500; h(call("a", "ringing"))
+        assertEquals("the answer is still on its way", 1, answers())
+        clock += 2_000; h(call("a", "ringing"))
+        assertEquals(2, answers())
+        clock += 500; h(call("a", "ringing"))
+        assertEquals("at most every 2 s", 2, answers())
+        h(call("a", "active"))
+        clock += 5_000; h(call("a", "active"))
+        assertEquals("connected: never again", 2, answers())
+    }
+
+    @Test fun noAnswerIsSentAgainAfterAHangUpOrForACallAnsweredElsewhere() {
+        h(call("a", "ringing"), call("b", "ringing"))
+        t.performAnswer(t.localOf("a")!!)
+        t.performEnd(t.localOf("a")!!)
+        t.performAnswer(t.localOf("b")!!)
+        clock += 3_000
+        h(call("a", "ringing"), call("b", "ringing", elsewhere = true))
+        assertEquals(2, link.sent.count { it.t == T.CALL_ANSWER })
+    }
+
     @Test fun callWaitingOrdersTheCurrentCallFirst() {
         h(call("a", "active"), call("b", "ringing"))
         assertEquals(listOf("a", "b"), t.calls.map { it.cid })

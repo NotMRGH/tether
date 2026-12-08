@@ -29,6 +29,22 @@ final class MessagesUITests: TetherUITestCase {
         wait(bubble(7), "the second conversation did not open")
     }
 
+    /// The SIM button starts on the SIM the other side last wrote to: thread 5's texts came in on SIM 2 ("Work"),
+    /// thread 1's on SIM 1 ("Personal").
+    func testAConversationStartsOnTheSimTheLastTextCameIn() {
+        launch()
+        openMessages()
+        tap(conversation(5))
+        wait(element("thread.composer"))
+        let work = element("sim.picker")
+        wait(work, "the SIM button is missing with two SIMs")
+        XCTAssertTrue(work.label.contains("Work"), "thread 5 did not start on the SIM its texts came in on: \(work.label)")
+        goBack()
+        tap(conversation(1))
+        wait(element("thread.composer"))
+        XCTAssertTrue(element("sim.picker").label.contains("Personal"), "thread 1: \(element("sim.picker").label)")
+    }
+
     func testSearchShowsHitsAndOpeningOneWorks() {
         launch()
         openMessages()
@@ -284,6 +300,22 @@ final class MessagesUITests: TetherUITestCase {
         XCTAssertFalse(app.navigationBars["New message"].buttons["Send"].isEnabled, "Send is on without a message")
         tap(app.navigationBars["New message"].buttons["Cancel"])
         waitGone(app.navigationBars["New message"], "Cancel did not close the sheet")
+    }
+
+    /// Link › SIM for texts: a new message to a number without a conversation starts on the setting's SIM (-textSim
+    /// sets it as the Link tab does); a number with one starts on that conversation's SIM (thread 5: SIM 2).
+    func testNewMessageStartsOnTheSimForTextsOrTheConversationsSim() {
+        launch(["-textSim", "2"])
+        openMessages()
+        tap(element("messages.compose"))
+        wait(app.navigationBars["New message"], "the compose sheet did not open")
+        wait(element("sim.picker"), "the SIM button is missing with two SIMs")
+        XCTAssertTrue(element("sim.picker").label.contains("Work"), "a new message ignored SIM for texts: \(element("sim.picker").label)")
+        let to = element("compose.to")
+        tap(to)
+        to.typeText("+15550101")   // Sara Ahmadi's conversation: its texts came in on SIM 1
+        wait(element("sim.picker"))
+        XCTAssertTrue(element("sim.picker").label.contains("Personal"), "the conversation's SIM did not win: \(element("sim.picker").label)")
     }
 
     func testComposeDisabledWhenNotLinked() {

@@ -22,6 +22,12 @@ interface ConnectionListener {
     fun onMessage(c: Connection, m: Message)
     fun onAudio(c: Connection, payload: ByteArray)
     fun onClosed(c: Connection)
+    /**
+     * A live session on a packet transport dropped a record or found records missing (protocol §4): a request from the
+     * client in it (call.answer, call.end…) may be lost. Called on the link's reader with the connection locked: only
+     * schedule work here.
+     */
+    fun onRecordsLost(c: Connection) {}
 }
 
 /** One link to the iPhone: handshake, then sealed records in both directions. */
@@ -129,14 +135,31 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
         }
     }
 
+    /** Damaged, duplicate and lost records of this session on a packet transport (protocol §4). */
+    private val damage = LinkDamage()
+
     @Synchronized private fun onBytes(b: ByteArray, n: Int) {
         if (state == State.CLOSED) return
         lastRx = SystemClock.elapsedRealtime()
         try {
+            val lenient = transport.packets && state == State.UP
+            if (lenient && damage.resyncing) {
+                // After a damaged record only a read that starts like one of this session's records is taken.
+                reader.clear()
+                if (n < LinkDamage.HEAD || !damage.plausible(b.copyOf(LinkDamage.HEAD), session!!.recvCounter)) {
+                    partialSince = 0L   // nothing is waiting any more: the stall check must not end the session for it
+                    damaged("no record start", log = false)
+                    return
+                }
+            }
             reader.append(b, 0, n)
             while (true) {
-                val r = reader.next() ?: break
-                handle(r)
+                if (lenient && state == State.UP) {
+                    val head = reader.peek(LinkDamage.HEAD)
+                    if (head != null && !damage.plausible(head, session!!.recvCounter)) { damaged("damaged header"); break }
+                }
+                val r = try { reader.next() } catch (e: FramingException) { if (!lenient) throw e; damaged("framing: ${e.message}"); null } ?: break
+                if (lenient && state == State.UP) { if (!openLenient(r)) break } else handle(r)
                 if (state == State.CLOSED) return
             }
             partialSince = if (reader.pendingBytes == 0) 0L else partialSince.takeIf { it != 0L } ?: lastRx
@@ -149,6 +172,45 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
         } catch (e: Exception) {
             Log.e(TAG, "link error", e)
             close("error: $e")
+        }
+    }
+
+    /** A record of an established session on a packet transport; false when the rest of this read is dropped. */
+    private fun openLenient(r: Record): Boolean = when (val o = session!!.openLenient(r)) {
+        is SecureSession.Opened.Ok -> {
+            damage.ok(o.skipped)
+            if (o.skipped > 0) listener.onRecordsLost(this)
+            // Rate-limited as the drops are: at ~11 a minute the link log (600 lines) would hold nothing else within the hour.
+            if (o.skipped > 0 && damage.logsLoss()) LinkLog.add("link ($name, ${transport.label}): ${o.skipped} record(s) " +
+                "never arrived, session kept (${damage.lost} this session)")
+            dispatch(o.channel, o.payload)
+            true
+        }
+        is SecureSession.Opened.Dropped -> {
+            val dup = o.why == "duplicate"
+            damaged(o.why, resync = !dup)
+            dup
+        }
+    }
+
+    /**
+     * Drops a record (or a read) that cannot be used ([LinkDamage]): with [resync] everything waiting goes too and later
+     * reads are skipped until one starts like a record. Too many within a short time end the session as before.
+     */
+    private fun damaged(why: String, resync: Boolean = true, log: Boolean = true) {
+        if (resync) reader.clear()
+        val kept = damage.drop(SystemClock.elapsedRealtime(), resync)
+        if (log && damage.logs()) LinkLog.add("link ($name, ${transport.label}): dropped a record ($why), session kept " +
+            "(${damage.dropped} dropped, ${damage.lost} never arrived this session)")
+        if (!kept) close("session: too many damaged records (${damage.dropped} dropped, last: $why)")
+        else listener.onRecordsLost(this)
+    }
+
+    private fun dispatch(ch: Int, payload: ByteArray) {
+        when (ch) {
+            Proto.CH_CONTROL -> listener.onMessage(this, Message.parse(payload))
+            Proto.CH_AUDIO -> listener.onAudio(this, payload)
+            else -> Log.w(TAG, "unknown channel $ch")
         }
     }
 
@@ -203,11 +265,7 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
                     return
                 }
                 val (ch, payload) = session!!.open(r)
-                when (ch) {
-                    Proto.CH_CONTROL -> listener.onMessage(this, Message.parse(payload))
-                    Proto.CH_AUDIO -> listener.onAudio(this, payload)
-                    else -> Log.w(TAG, "unknown channel $ch")
-                }
+                dispatch(ch, payload)
             }
             State.CLOSED -> Unit
         }
@@ -220,7 +278,8 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
             state = State.CLOSED
             Log.i(TAG, "link closed (${transport.label}): $reason")
             val lasted = if (upAt > 0) " after ${(SystemClock.elapsedRealtime() - upAt) / 1000} s" else ""
-            LinkLog.add("link down ($name, ${transport.label})$lasted: $reason")
+            val dmg = if (damage.dropped > 0 || damage.lost > 0) " (${damage.dropped} damaged records dropped, ${damage.lost} never arrived)" else ""
+            LinkLog.add("link down ($name, ${transport.label})$lasted: $reason$dmg")
             if (!wasUp) { transport.close(); return }
         }
         // We end it (not the iPhone, not a dead link): wake the iPhone app first. A suspended app is not woken for its

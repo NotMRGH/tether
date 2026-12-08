@@ -5,11 +5,15 @@ package app.tether.helper
  * of the iPhone while the downlink was fine).
  *
  * The earpiece is always silenced: that never touches the uplink. The phone's own microphone is muted automatically
- * ([autoPlan], the default setting when no redirect mode keeps the mic out, see [MicPath]) only with the vendor's own
- * microphone-source key, never with Android's mic mute: on several audio HALs that also silences the audio injected
+ * ([autoPlan], the default setting when no redirect mode keeps the mic out, see [MicPath]) with the vendor's own
+ * microphone-source key, and with Android's mic mute only on Samsung's Qualcomm phones while the voice goes in as
+ * in-call music ([autoTelecom]); otherwise never with Android's mic mute: on several audio HALs that also silences the audio injected
  * into the uplink (MediaTek for certain, Qualcomm whenever the injection is not their in-call music use case, and a
  * Galaxy Z Fold 6 with it and Samsung's tx key together, issue #2). With the user's "mute" setting ([manualPlan]) the
  * vendor key where there is one, else Android's mic mute.
+ *
+ * A rooted Qualcomm phone without a vendor key can switch the microphones off in its codec instead ([CodecMic], the
+ * `codecMic` parameters): that counts as the vendor's key here.
  *
  * Every mute is watched during the call ([UplinkCheck]) until a check on this phone model gave an answer: the mute is
  * undone when the iPhone's voice does not reach the call. Where the check cannot see the uplink at all (a blind
@@ -53,8 +57,8 @@ object LocalMutes {
      * Whether this phone has any mic mute that leaves the injected uplink alone: the vendor's key, or Android's mic mute
      * where the vendor's HAL does not mute the injected voice with it ([CallAudio.Silence.telecomMuteKillsUplink]).
      */
-    fun canMute(silence: CallAudio.Silence, inject: String? = null): Boolean =
-        silence.vendorMicKeys || !silence.telecomMuteKillsUplink || telecomKeepsInCallMusic(silence, inject)
+    fun canMute(silence: CallAudio.Silence, inject: String? = null, codecMic: Boolean = false): Boolean =
+        keys(silence, codecMic) || !silence.telecomMuteKillsUplink || telecomKeepsInCallMusic(silence, inject)
 
     /**
      * Qualcomm's HAL mutes only the microphone device (not the whole Tx stream) while the in-call music use case plays
@@ -75,35 +79,58 @@ object LocalMutes {
      * voice too (Qualcomm: its HAL mutes the whole Tx path, and VOICE_UPLINK may still show the voice, so a check
      * cannot be trusted): no mic mute at all then.
      */
-    fun plan(silence: CallAudio.Silence, micMute: Boolean, check: Boolean, inject: String? = null): Plan =
-        if (!micMute || !canMute(silence, inject)) Plan.NONE
-        else Plan(vendorMic = silence.vendorMicKeys, telecomMic = !silence.vendorMicKeys, check = check)
+    fun plan(silence: CallAudio.Silence, micMute: Boolean, check: Boolean, inject: String? = null, codecMic: Boolean = false): Plan =
+        if (!micMute || !canMute(silence, inject, codecMic)) Plan.NONE
+        else Plan(vendorMic = keys(silence, codecMic), telecomMic = !keys(silence, codecMic), check = check)
+
+    /**
+     * A mic mute at the source: the vendor's key, or the codec's microphone muxes ([CodecMic], [codecMic]: a rooted
+     * Qualcomm phone where they were found). The codec mute is before the DSP that mixes the injected voice in, so it is
+     * trusted like Samsung's tx key where the uplink cannot be checked.
+     */
+    private fun keys(silence: CallAudio.Silence, codecMic: Boolean) = silence.vendorMicKeys || codecMic
 
     /**
      * The automatic layer ([MicPath.Setting.AUTO] without a redirect mode): the vendor's microphone-source key, checked
-     * until this phone gave an answer; nothing where the vendor has no such key, where it silenced the uplink, or where
+     * until this phone gave an answer (on Samsung's Qualcomm phones, which have none, Android's mic mute with in-call
+     * music: [autoTelecom]); nothing where the vendor has no such key, where it silenced the uplink, or where
      * the uplink cannot be checked and the key is not known to keep the injected voice. Nothing either while no uplink
      * injection is open ([injecting] false): the client's voice cannot reach the call then, and a muted mic left the far
      * end hearing nothing at all (issue #34: a Galaxy A14 4G, Exynos 850, has no Telephony Tx device and no
      * interception API, and 1.2.6–1.3.0 muted its mic through Samsung's tx key anyway); the phone's own mic is all the
      * call has then.
      */
-    fun autoPlan(silence: CallAudio.Silence, memory: Memory?, injecting: Boolean = true): Plan = when {
-        !injecting -> Plan.NONE
-        !silence.vendorMicKeys || memory == Memory.BREAKS_UPLINK -> Plan.NONE
-        memory == Memory.UNVERIFIED && !silence.blindSafe -> Plan.NONE
-        else -> Plan(vendorMic = true, telecomMic = false, check = memory == null)
+    fun autoPlan(silence: CallAudio.Silence, memory: Memory?, injecting: Boolean = true, inject: String? = null, codecMic: Boolean = false): Plan = when {
+        !injecting || memory == Memory.BREAKS_UPLINK -> Plan.NONE
+        keys(silence, codecMic) ->
+            if (memory == Memory.UNVERIFIED && !silence.blindSafe && !codecMic) Plan.NONE
+            else Plan(vendorMic = true, telecomMic = false, check = memory == null)
+        autoTelecom(silence, inject) && memory != Memory.UNVERIFIED -> Plan(vendorMic = false, telecomMic = true, check = memory == null)
+        else -> Plan.NONE
     }
 
+    /**
+     * The automatic layer's mute on a Samsung phone with a Qualcomm chip, which has no microphone-source key Tether may
+     * touch (its keys left the A73's PCM device busy, issue #13): Android's mic mute while the iPhone's voice goes in as
+     * in-call music ([telecomKeepsInCallMusic]), checked during the call until it held once, undone and never tried again
+     * on this phone when the check hears the voice leave the uplink. On a friend's Galaxy A73 (2026-12-07, One UI 8,
+     * `telephony_tx`) the check heard the iPhone with the mute on in the first call, while Auto had left the phone's mic
+     * open: the far end heard the room. Other Qualcomm phones keep the choice to the user's **Muted** (PR #18: the mute
+     * silenced the voice where it went in another way, and no other model has shown the check on a real call yet).
+     */
+    fun autoTelecom(silence: CallAudio.Silence, inject: String?): Boolean =
+        silence == CallAudio.Silence.SAMSUNG_QUALCOMM && telecomKeepsInCallMusic(silence, inject)
+
     /** The user's "mute" setting: as [plan], checked until this phone gave an answer that holds for this mute. */
-    fun manualPlan(silence: CallAudio.Silence, memory: Memory?, inject: String? = null): Plan {
-        val p = plan(silence, memory != Memory.BREAKS_UPLINK, check = true, inject = inject)
+    fun manualPlan(silence: CallAudio.Silence, memory: Memory?, inject: String? = null, codecMic: Boolean = false): Plan {
+        val p = plan(silence, memory != Memory.BREAKS_UPLINK, check = true, inject = inject, codecMic = codecMic)
         if (!p.micMuted) return Plan.NONE
-        return p.copy(check = memory == null || (memory == Memory.UNVERIFIED && !keepWhenBlind(p, silence)))
+        return p.copy(check = memory == null || (memory == Memory.UNVERIFIED && !keepWhenBlind(p, silence, codecMic)))
     }
 
     /** After the check found VOICE_UPLINK blind (the mute already undone): put [p]'s mute back, trusting the vendor? */
-    fun keepWhenBlind(p: Plan, silence: CallAudio.Silence): Boolean = p.vendorMic && !p.telecomMic && silence.blindSafe
+    fun keepWhenBlind(p: Plan, silence: CallAudio.Silence, codecMic: Boolean = false): Boolean =
+        p.vendorMic && !p.telecomMic && (silence.blindSafe || codecMic)
 
     /** The plan after the uplink check found the mute silencing the iPhone's voice: no mic mute of any kind. */
     fun undone(p: Plan): Plan = p.copy(vendorMic = false, telecomMic = false)
