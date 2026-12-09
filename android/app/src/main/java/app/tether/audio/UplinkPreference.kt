@@ -42,9 +42,26 @@ internal class UplinkPreference(private val prefs: SharedPreferences) {
         prefs.edit().putString(RECOMMENDED, method.wire).apply()
     }
 
-    private companion object {
-        const val OVERRIDE = "inject_override"
+    /**
+     * A call in Automatic whose injection the helper switched away from a track that was stuck or taken too slowly
+     * (stats `injectSwitched` "old → new: why") to one that carried the iPhone's voice: the next calls start with that
+     * one, as after a self-test (#104: a Xiaomi took `intercept` at ~14.8 kHz, the far end heard nothing).
+     */
+    fun learnFromCall(stats: org.json.JSONObject) {
+        learned(selection, stats.optString("injectSwitched").ifEmpty { null }, stats.optString("inject").ifEmpty { null },
+            stats.optInt("uplinkSpeechFrames", -1))?.let { prefs.edit().putString(RECOMMENDED, it.wire).apply() }
+    }
+
+    companion object {
+        /** What [learnFromCall] remembers, or null: Automatic only, a switch to another method, the iPhone's voice heard. */
+        fun learned(selection: Method, switched: String?, inject: String?, uplinkSpeechFrames: Int): Method? {
+            if (selection != Method.AUTO || switched == null || uplinkSpeechFrames <= 0) return null
+            val to = Method.fromWire(inject)?.takeUnless { it == Method.AUTO } ?: return null
+            return to.takeUnless { switched.substringBefore(" →").trim() == inject }
+        }
+
+        private const val OVERRIDE = "inject_override"
         // Older versions stored both their self-test and ADB preference here.
-        const val RECOMMENDED = "inject"
+        private const val RECOMMENDED = "inject"
     }
 }

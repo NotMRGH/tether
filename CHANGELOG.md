@@ -12,6 +12,10 @@
   35 ms. A gap is now filled with the voice's own last pitch period, held 10 ms and faded out, and the audio that comes
   back is cross-faded in; it used to loop the last 10 ms, a 100 Hz buzz in every gap. Quiet audio trimmed or
   stretched to keep the delay steady is spliced without a click.
+- Android phone, Automatic uplink method: when the phone takes your voice's track clearly slower than real time (it is
+  then not going into the call), the helper switches to the next method during the call, and later calls start with
+  the one that carried your voice. A Xiaomi on Android 16 took `intercept` at about 14.8 kHz and the far end heard
+  nothing until `telephony_tx` was chosen by hand (#104).
 
 ## 1.3.7 — 2026-12-07
 

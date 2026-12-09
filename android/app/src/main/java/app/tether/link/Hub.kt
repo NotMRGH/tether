@@ -1140,6 +1140,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 LinkLog.add("call audio: $text")
                 if (!testLine) h?.let { CallAudioReport.silentIphone(it) }?.let { LinkLog.add(it) }
                 if (!testLine) h?.let { CallAudioReport.silentFarEnd(it, downFrames) }?.let { LinkLog.add(it) }
+                if (!testLine) h?.let { uplinkPreference.learnFromCall(it) }
                 if (c != null && c.isUp && c.transport.label != "memory")
                     c.sendUrgent(Message(T.AUDIO_STATS, JSONObject().put("summary", text).apply { h?.let { put("helper", it) } }))
             }, "audio-stats").apply { isDaemon = true }.start()
