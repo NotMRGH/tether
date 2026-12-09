@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.8 — 2026-12-09
+
 ### iPhone
 
 - Keypad: holding the delete key clears the whole number, as in Tether Client (#101).
