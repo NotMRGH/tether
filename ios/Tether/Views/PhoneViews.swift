@@ -197,7 +197,10 @@ struct KeypadView: View {
                 Button { if !number.isEmpty { number.removeLast() } } label: {
                     Image(systemName: "delete.left").font(.system(size: 24)).frame(width: 78, height: 78).accessibilityLabel(Text("Delete"))
                 }
+                // Held: clears the whole number, as in Tether Client and the Phone app (#101).
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in number = "" })
                 .accessibilityIdentifier("keypad.delete")
+                .accessibilityAction(named: Text("Clear")) { number = "" }
                 .opacity(number.isEmpty ? 0 : 1)
             }
             .environment(\.layoutDirection, .leftToRight)

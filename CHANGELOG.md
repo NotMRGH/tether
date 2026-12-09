@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### iPhone
+
+- Keypad: holding the delete key clears the whole number, as in Tether Client (#101).
+
 ### Call audio
 
 - iPhone and Android client: calls sound smoother and cleaner. The playout buffer now keeps its target queued when a
