@@ -29,6 +29,52 @@ class PlayoutTest {
         assertEquals("a short gap is not counted as an underrun", 0, b.underruns)
     }
 
+    /** TetherCore's testConcealmentRepeatsTheLastPitchPeriodAfterShortPulls. */
+    @Test fun concealmentRepeatsTheLastPitchPeriodAfterShortPulls() {
+        val b = PlayoutBuffer(16000)
+        val pcm = ShortArray(640) { i -> ((if (i % 2 == 0) 1 else -1) * (6000 + 70 * (i % 100))).toShort() }
+        push(b, pcm)
+        val played = ArrayList<Float>()
+        while (played.size + 37 <= 640) played += pull(b, 37).second.toList()
+        played += pull(b, 640 - played.size).second.toList()
+        assertEquals(640, played.size)
+        for (i in 0 until 640) assertEquals(pcm[i] / 32768f, played[i], 0f)
+        val (real, out) = pull(b, 480)
+        assertEquals(0, real)
+        for (i in 0 until 480) {
+            val g = if (i < 160) 1f else maxOf(0f, 1 - (i - 160) / 800f)
+            assertEquals("sample $i continues the waveform", played[540 + i % 100] * g, out[i], 1e-5f)
+        }
+    }
+
+    /** TetherCore's testAudioAfterAGapJoinsWithoutAJump. */
+    @Test fun audioAfterAGapJoinsWithoutAJump() {
+        val b = PlayoutBuffer(16000)
+        fun wave(k: Int) = ShortArray(320) { (9000 * sin((it + k * 320) * 2 * Math.PI / 100)).toInt().toShort() }
+        for (k in 0 until 3) push(b, wave(k))
+        var last = 0f
+        repeat(6) { last = pull(b, 160).second[159] }
+        val gap = pull(b, 160).second
+        assertTrue("the gap continues the wave", abs(gap[0] - last) < 0.05f)
+        for (k in 3 until 6) push(b, wave(k))
+        val (real, back) = pull(b, 160)
+        assertEquals(160, real)
+        assertTrue("and the audio joins it smoothly", abs(back[0] - gap[159]) < 0.05f)
+        for (i in 1 until 160) assertTrue("no click at $i", abs(back[i] - back[i - 1]) < 0.08f)
+    }
+
+    /** TetherCore's testAQuietFrameWrittenShortEndsAsTheFrameEnded. */
+    @Test fun aQuietFrameWrittenShortEndsAsTheFrameEnded() {
+        val b = PlayoutBuffer(16000)
+        fun hum(k: Int) = ShortArray(320) { (90 * sin((it + k * 320) * 2 * Math.PI / 160)).toInt().toShort() }
+        for (k in 0 until 12) push(b, hum(k))
+        assertTrue("the quiet frames were written short", b.trimmed > 0)
+        val queued = ArrayList<Float>()
+        while (b.buffered > 0) queued += pull(b, minOf(160, b.buffered)).second.toList()
+        assertEquals("the queue ends with the last frame's last sample", hum(11)[319] / 32768f, queued.last(), 1e-4f)
+        for (i in 1 until queued.size) assertTrue("no jump at $i", abs(queued[i] - queued[i - 1]) < 0.0005f)
+    }
+
     @Test fun longGapRebuffersDeeper() {
         val b = PlayoutBuffer(16000)
         push(b, tone(640)); pull(b, 640)
@@ -157,6 +203,18 @@ class PlayoutTraceTest {
             if (phase < hold) a - phase + hold else a
         }
 
+        /**
+         * The owner's link (2026-12-08 logs, Galaxy A54 + iPhone 17): the helper's capture hands frames over in pairs
+         * every 40 ms, the link delivers them at 15 ms events, a 50-90 ms hold-up every ~3 s and a 150 ms one every ~20 s.
+         */
+        fun a54Pairs() = DoubleArray(FRAMES) { k ->
+            val handed = (k / 2 * 2 + 1) * 20.0 + 1.5
+            val a = ceil(handed / 15) * 15
+            val cycle = 2900.0 + ((((a / 2900).toInt()) * 7) % 5) * 100.0; val phase = a % cycle
+            val hold = if ((a / cycle).toInt() % 7 == 6) 150.0 else 50 + ((((a / cycle).toInt()) * 13) % 41).toDouble()
+            if (phase < hold) a - phase + hold else a
+        }
+
         fun report(name: String, r: Result) = String.format(Locale.ROOT,
             "%s: concealed %.0f ms, underruns %d, mean delay %.1f ms, mean target %.1f ms", name, r.concealedMs, r.underruns, r.meanDelayMs, r.meanTargetMs)
     }
@@ -166,7 +224,7 @@ class PlayoutTraceTest {
             val r = run(tr)
             println("[trace] " + report(name, r))
             assertTrue(name, r.concealedMs < 300)
-            assertTrue(name, r.meanDelayMs < 75)
+            assertTrue(name, r.meanDelayMs < 92)   // 2026-12-09: the target counted before the frame (as TetherCore)
             assertTrue(name, r.underruns <= 1)
         }
     }
@@ -200,12 +258,21 @@ class PlayoutTraceTest {
     @Test fun smoothArrivalStaysShallow() {
         val r = run(ble15())
         assertEquals(0.0, r.concealedMs, 0.0)
-        assertTrue(r.meanDelayMs < 25)
+        assertTrue(r.meanDelayMs < 32)
     }
 
     @Test fun periodicHoldUpsAreAbsorbed() {
         assertTrue(run(ble15Holdups()).concealedMs < 100)
         assertTrue(run(ble30Gaps()).concealedMs < 400)
+    }
+
+    /** TetherCore's testTheOwnersLinkIsAbsorbed: 340 ms concealed / 77 ms delay before 2026-12-09, 225 / 93 after. */
+    @Test fun theOwnersLinkIsAbsorbed() {
+        val r = run(a54Pairs())
+        println("[trace] " + report("a54 pairs", r))
+        assertTrue(r.concealedMs < 260)
+        assertTrue(r.meanDelayMs < 100)
+        assertEquals(0, r.underruns)
     }
 
     @Test fun oneSpikeDoesNotKeepTheBufferDeep() {

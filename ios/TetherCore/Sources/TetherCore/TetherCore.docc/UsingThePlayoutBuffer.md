@@ -9,10 +9,12 @@ and the two phones' clocks run at slightly different rates. ``PlayoutBuffer`` si
 audio output:
 
 - It starts playing once it holds its target (40 ms at first) and adapts the target to the spread of frame
-  arrival times over the last ~10 s (30–120 ms).
-- A short shortfall is concealed (the last 10 ms faded out) instead of a hard gap; only ~100 ms without audio
-  counts as an underrun.
-- Clock drift is drained or filled in quiet frames only, so speech is never cut or stretched.
+  arrival times over the last ~10 s (30–120 ms). The target is what is queued when a frame arrives on time, so a
+  frame as late as that spread still finds audio queued.
+- A short shortfall is concealed instead of a hard gap: the last pitch period is repeated (held 10 ms, faded out
+  by 60 ms) and the audio that comes back is cross-faded in; only ~100 ms without audio counts as an underrun.
+- Clock drift is drained or filled in quiet frames only, so speech is never cut or stretched; each splice is
+  blended so it does not click.
 
 ### Pushing and pulling
 

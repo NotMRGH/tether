@@ -91,6 +91,31 @@ final class PlayoutTraceTests: XCTestCase {
         }
     }
 
+    /// The owner's link (2026-12-08 logs, Galaxy A54 + iPhone 17): the helper's capture hands frames over in pairs
+    /// every 40 ms ("from helper jitter" 16-18 ms), the link delivers them at 15 ms events, a 50-90 ms hold-up every
+    /// ~3 s and a 150 ms one every ~20 s (iPhone "worst gap" 90-375 ms per call, arrival jitter 13-20 ms).
+    static func a54Pairs() -> [Double] {
+        (0..<frames).map { k in
+            let handed = Double(k / 2 * 2 + 1) * 20 + 1.5              // both frames of a pair leave with the second
+            let a = ceil(handed / 15) * 15
+            let cycle = 2900.0 + Double((Int(a / 2900) * 7) % 5) * 100, phase = a.truncatingRemainder(dividingBy: cycle)
+            let hold = Int(a / cycle) % 7 == 6 ? 150 : 50 + Double((Int(a / cycle) * 13) % 41)
+            return phase < hold ? a - phase + hold : a
+        }
+    }
+
+    /// 2026-12-09: the target is what is queued when an on-time frame comes in. Before, it was the level just after
+    /// the frame went in (20 ms less), on the same trace: concealed 340 ms per minute (225 now), mean delay 77 ms (93).
+    /// What is left are the 150 ms hold-ups, beyond the 120 ms the buffer may hold (covering every frame of the window
+    /// instead of 99.8 % changes nothing here).
+    func testTheOwnersLinkIsAbsorbed() {
+        let r = Self.run(Self.a54Pairs())
+        print("[trace] " + Self.report("a54 pairs", r))
+        XCTAssertLessThan(r.concealedMs, 260)
+        XCTAssertLessThan(r.meanDelayMs, 100)
+        XCTAssertEqual(r.underruns, 0)
+    }
+
     /// Before (2026-11-23, the playout without a drift line or quiet-frame filling, same traces): measured 168 ms
     /// concealed / 50 ms mean delay; +2 % 130 ms / 106 ms (the spread grew with the drift and held the target at its
     /// maximum); -2 % 1190 ms concealed (the buffer ran dry every few seconds).
@@ -99,7 +124,9 @@ final class PlayoutTraceTests: XCTestCase {
             let r = Self.run(tr)
             print("[trace] " + Self.report(name, r))
             XCTAssertLessThan(r.concealedMs, 300, name)    // < 0.5 % of the minute
-            XCTAssertLessThan(r.meanDelayMs, 75, name)
+            // 2026-12-09, the target counted before the frame: measured 35 ms concealed / 56 ms (was 184 / 50), +2 %
+            // 122 / 88 (161 / 70), -2 % 173 / 66 (193 / 56).
+            XCTAssertLessThan(r.meanDelayMs, 92, name)
             XCTAssertLessThanOrEqual(r.underruns, 1, name)
         }
     }
@@ -136,11 +163,12 @@ final class PlayoutTraceTests: XCTestCase {
         }
     }
 
-    /// A clean link keeps the delay low; the statistics only raise it where arrival really spreads.
+    /// A clean link keeps the delay low; the statistics only raise it where arrival really spreads. (The minimum target,
+    /// 30 ms, is queued when a frame comes in: 28 ms on average since 2026-12-09, 14 ms before.)
     func testSmoothArrivalStaysShallow() {
         let r = Self.run(Self.ble15())
         XCTAssertEqual(r.concealedMs, 0)
-        XCTAssertLessThan(r.meanDelayMs, 25)
+        XCTAssertLessThan(r.meanDelayMs, 32)
     }
 
     /// Measured before the arrival statistics (2026-11-23, same traces): 325 ms and 1015 ms concealed per minute.

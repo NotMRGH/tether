@@ -55,7 +55,7 @@ class PlayoutReconnectTest {
         println("[trace] $wrongLine")
         assertTrue(wrong.driftPpm > 900_000)
         // What the Swift run prints.
-        assertEquals("reconnect at the announced 8 kHz: drift 1000151 ppm, drained 8590 ms (speech 1680), mean delay 466 ms", wrongLine)
+        assertEquals("reconnect at the announced 8 kHz: drift 1000151 ppm, drained 8550 ms (speech 1720), mean delay 479 ms", wrongLine)
 
         val rate = DownlinkRate.of(AudioFrame.PCMU, announced, frameBytes)
         assertEquals("a 320-byte µ-law frame of 20 ms carries 16 kHz", 16000, rate)
@@ -67,7 +67,7 @@ class PlayoutReconnectTest {
         assertTrue("nothing of the call is thrown away", right.drainedMs < 300)
         assertEquals(0.0, right.speechCutMs, 0.0)
         assertTrue("every frame is heard", right.playedMs > 434 * 20 * 0.95)
-        assertEquals("reconnect at the frames' 16 kHz: drift -0 ppm, drained 88 ms (speech 0), played 8592.5 ms, mean delay 51 ms", rightLine)
+        assertEquals("reconnect at the frames' 16 kHz: drift -0 ppm, drained 50 ms (speech 0), played 8630.0 ms, mean delay 64 ms", rightLine)
     }
 
     @Test fun gapOfSecondsRestartsTheArrivalStatistics() {
@@ -95,7 +95,7 @@ class PlayoutReconnectTest {
             assertTrue("$name: no drift from the gap", abs(r.driftPpm) < 3000)
             assertTrue("$name: the arrival spread after the gap is measured", r.floorMs >= 60)
             assertEquals(name, 0.0, r.speechCutMs, 0.0)
-            assertEquals("gap of 6.6 s ($name): floor 95 ms, drift -0 ppm, restarts 1, drained 85 ms", line)
+            assertEquals("gap of 6.6 s ($name): floor 95 ms, drift -0 ppm, restarts 1, drained 20 ms", line)
         }
     }
 
