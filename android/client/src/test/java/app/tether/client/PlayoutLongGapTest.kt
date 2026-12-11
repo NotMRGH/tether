@@ -145,7 +145,7 @@ class PlayoutLongGapTest {
         assertTrue("the delay a stall leaves is removed in the pauses within a few seconds", r.secondsAbove250 < 12)
         assertTrue(r.meanDelayMs < 110)
         // What the Swift run prints.
-        assertEquals("tethering+stalls: concealed 818 ms, underruns 4, drained 1588 ms (speech 0 ms), added 0 ms, delay mean 89 max 760 ms, 1.3 s above 250 ms", report("tethering+stalls", r))
+        assertEquals("tethering+stalls: concealed 603 ms, underruns 4, drained 1333 ms (speech 0 ms), added 0 ms, delay mean 101 max 760 ms, 1.3 s above 250 ms", report("tethering+stalls", r))
     }
 
     /** Without long stalls the frequent hold-ups alone: few concealments, nothing cut from speech. */
@@ -154,7 +154,7 @@ class PlayoutLongGapTest {
         println("[trace] " + report("tethering", r))
         assertEquals(0.0, r.speechCutMs, 0.0)
         assertEquals(0.0, r.secondsAbove250, 0.0)
-        assertEquals("tethering: concealed 528 ms, underruns 1, drained 318 ms (speech 0 ms), added 0 ms, delay mean 73 max 120 ms, 0.0 s above 250 ms", report("tethering", r))
+        assertEquals("tethering: concealed 262 ms, underruns 1, drained 32 ms (speech 0 ms), added 0 ms, delay mean 86 max 120 ms, 0.0 s above 250 ms", report("tethering", r))
     }
 
     /** A very long stall (10 s, seen once at a call's end): the backlog is bounded, the newest audio plays. */
@@ -162,7 +162,7 @@ class PlayoutLongGapTest {
         val r = run(tethering(3000, 5, stalls = listOf(20_000.0 to 10_000.0)), talk(3000, 5))
         println("[trace] " + report("10 s stall", r))
         assertTrue(r.maxDelayMs <= PlayoutBuffer.MAX_BACKLOG_SECONDS * 1000 + 25)
-        assertEquals("10 s stall: concealed 460 ms, underruns 2, drained 10060 ms (speech 4120 ms), added 0 ms, delay mean 67 max 790 ms, 0.5 s above 250 ms", report("10 s stall", r))
+        assertEquals("10 s stall: concealed 350 ms, underruns 2, drained 9930 ms (speech 4120 ms), added 0 ms, delay mean 77 max 790 ms, 0.5 s above 250 ms", report("10 s stall", r))
     }
 
     /** A stall's burst is no measure of the link's spread: the target is not held at its maximum after it. */

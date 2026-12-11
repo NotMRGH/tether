@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+## 1.3.8 — 2026-12-09
+
+### Android phone (fork)
+
+- Open the Phone tab’s overflow menu and choose **Delete entry** to clear the entire call history after confirmation.
+- Choose one or more contact sources in **Contacts → Display preferences**. Android sends the filtered list to linked
+  clients and updates existing call entries. Calls from numbers outside the selection display their numbers.
+
+### iPhone
+
+- Keypad: holding the delete key clears the whole number, as in Tether Client (#101).
+
+### Call audio
+
+- iPhone and Android client: calls sound smoother and cleaner. The playout buffer now keeps its target queued when a
+  frame arrives on time; it kept that much only just after a frame went in, 20 ms (a frame) less, so frames that came
+  as late as the link allows were filled in anyway. Calls played 20–30 ms under their own target and filled in
+  0.5–3.8 % of every call without losing a frame (the owner's calls, 2026-12-08). On a simulated link like that one,
+  the filled-in audio drops from 340 to 225 ms per minute for about 15 ms more delay; on the reference link from 184 to
+  35 ms. A gap is now filled with the voice's own last pitch period, held 10 ms and faded out, and the audio that comes
+  back is cross-faded in; it used to loop the last 10 ms, a 100 Hz buzz in every gap. Quiet audio trimmed or
+  stretched to keep the delay steady is spliced without a click.
+- Android phone, Automatic uplink method: when the phone takes your voice's track clearly slower than real time (it is
+  then not going into the call), the helper switches to the next method during the call, and later calls start with
+  the one that carried your voice. A Xiaomi on Android 16 took `intercept` at about 14.8 kHz and the far end heard
+  nothing until `telephony_tx` was chosen by hand (#104).
+
 ## 1.3.7 — 2026-12-07
 
 ### NotMRGH fork

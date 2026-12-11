@@ -766,12 +766,15 @@ object HelperMain {
                     val writes = stats.upWrites
                     val waiting = inj != null && (writes > lastWrites || up.size > 0)
                     lastWrites = writes
-                    // The track taken clearly slower than real time over 10 s of the active call (issue #14): said once.
+                    // The track taken clearly slower than real time over 10 s of the active call (issue #14): said once, and
+                    // the next inject method tried (#104: a Xiaomi took `intercept` at ~14.8 kHz and the far end heard
+                    // nothing, while `telephony_tx` carried the voice; the app then starts calls with the method that worked).
                     if (!slowSaid && !testLine && inj != null && CallForward.trustsTimestamp(inj.name) && activeForMs() >= 10_000) {
                         val hz = stats.injectClock.hz()
                         if (PathWatch.slowInject(hz, rate)) {
                             slowSaid = true
-                            val text = PathWatch.slowText(inj.name, inj.routedTo(), hz, rate)
+                            var text = PathWatch.slowText(inj.name, inj.routedTo(), hz, rate)
+                            if (switchInject(gen, "taken at about ${Math.round(hz)} Hz instead of $rate Hz")) text += "; trying the next inject method"
                             ShellEnv.log("path: $text"); autoDiag("up-slow")
                             info(JSONObject().put("path", JSONObject().put("event", "up-slow").put("note", text)))
                         } else if (hz > 0) slowSaid = true

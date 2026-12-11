@@ -41,12 +41,31 @@ public final class SampleRing: @unchecked Sendable {
         let k = min(n, count); r = (r + k) % cap; count -= k
     }
 
+    /// Bends the newest queued samples toward `src` (`n` samples; fewer when less is queued): the last of them becomes
+    /// `src`'s last, the first stays nearly as it was. The queue then ends as `src` ends, so audio that followed `src`
+    /// joins on without a jump (a splice without a click).
+    public func blendTail(_ src: UnsafePointer<Float>, _ n: Int) {
+        lock.lock(); defer { lock.unlock() }
+        let k = min(n, count)
+        guard k > 0 else { return }
+        for i in 0..<k {
+            let g = Float(i + 1) / Float(k)
+            let p = (w - k + i + cap) % cap
+            buf[p] = buf[p] * (1 - g) + src[n - k + i] * g
+        }
+    }
+
     public func clear() { lock.lock(); r = 0; w = 0; count = 0; lock.unlock() }
 }
 
 /// Playout buffer for decoded far-end audio.
-/// - A short shortfall is concealed (the last 10 ms faded out over ~60 ms) instead of dropping to silence and
-///   re-buffering; only ~100 ms without audio un-primes it.
+/// - A short shortfall is concealed instead of dropping to silence and re-buffering: the last pitch period of the voice
+///   is repeated, held 10 ms and then faded out by 60 ms, and the audio that comes back is cross-faded in (2026-12-09:
+///   the last 10 ms looped before, a 100 Hz buzz in every gap, heard as a noisy, choppy call on the owner's iPhone).
+///   Only ~100 ms without audio un-primes it.
+/// - `target` is what must be queued when a frame comes in on time, so a frame as late as the arrival spread still
+///   finds 10 ms queued. Until 2026-12-09 it was the level just after the frame went in, 20 ms (a frame) less: the
+///   owner's calls played 20-30 ms under their target and concealed 0.5-3.8 % of every call without losing a frame.
 /// - The level is steered in quiet frames (inaudible): above `target` a quiet frame is written short (clock drift,
 ///   bursts, the delay a gap left behind); below it, while the far clock runs measurably slow, a quiet frame is written
 ///   longer. Speech is never cut or stretched: after a stall (with Bluetooth tethering on, up to ~0.9 s, its frames then
@@ -82,10 +101,14 @@ public final class PlayoutBuffer: @unchecked Sendable {
     public private(set) var driftPpm = 0.0
     /// Mean square of the quietest recent frames: what "quiet" is measured against (audio queue).
     private var noiseFloor: Float = 1e-6
-    // Concealment state, render thread only.
-    private let last: UnsafeMutablePointer<Float>
-    private let lastLen: Int
+    // Concealment state, render thread only: the newest 40 ms played (`hist`), and the pitch period repeated in a gap.
+    private let hist: UnsafeMutablePointer<Float>
+    private let histLen: Int
+    private let loop: UnsafeMutablePointer<Float>
+    private var period = 0, phase = 0
     private var concealRun = 0
+    /// After an underrun the audio starts again from silence: faded in.
+    private var fadeIn = false
 
     /// Which late frames the buffer covers: this percentile of the arrival delays in the ~10 s window.
     public let hiPercentile: Double
@@ -101,11 +124,13 @@ public final class PlayoutBuffer: @unchecked Sendable {
         times = [Double](repeating: 0, count: 500)
         maxBacklog = Int(rate * Self.maxBacklogSeconds)
         ring = SampleRing(capacity: Int(rate * (Self.maxBacklogSeconds + 0.25)))   // the ceiling plus a frame never overwrites
-        lastLen = Int(rate * 0.01)     // 10 ms
-        last = .allocate(capacity: lastLen)
-        last.initialize(repeating: 0, count: lastLen)
+        histLen = Int(rate * 0.04)     // 40 ms: the longest pitch period searched (15 ms) plus a 10 ms window, and room
+        hist = .allocate(capacity: histLen)
+        hist.initialize(repeating: 0, count: histLen)
+        loop = .allocate(capacity: histLen)
+        loop.initialize(repeating: 0, count: histLen)
     }
-    deinit { last.deallocate() }
+    deinit { hist.deallocate(); loop.deallocate() }
 
     // Arrival statistics (audio queue only): each frame's delay against an ideal 20 ms clock, last ~10 s.
     private var delays: [Double]
@@ -152,17 +177,29 @@ public final class PlayoutBuffer: @unchecked Sendable {
         lock.lock()
         let tgt = target, isPrimed = primed
         lock.unlock()
-        // Steering in quiet frames only (never queued speech): above target + 10 ms the frame is written short. Below
-        // target - 10 ms, while the far clock runs measurably slow, it is written longer by repeating its start (else the
-        // buffer would run dry every few seconds; without drift a gap refills it by itself, and filling up to a target
-        // that one freak stall raised would only add delay).
+        // Steering in quiet frames only (never queued speech), against `target` queued before the frame plus the frame:
+        // above that + 10 ms the frame is written short. Below it - 10 ms, while the far clock runs measurably slow, it is
+        // written longer by repeating its end (else the buffer would run dry every few seconds; without drift a gap
+        // refills it by itself, and filling up to a target that one freak stall raised would only add delay). Each splice
+        // bends the queue's end toward what followed in the frame, so the next audio joins on without a click.
         var n = f.count
         let before = ring.available
         var add = 0
-        if quiet && before + n > tgt + minTarget / 3 { n -= min(before + n - tgt, n) }
-        else if quiet && isPrimed && driftPpm < -Self.slowClockPpm && before + n + minTarget / 3 < tgt { add = min(tgt - before - n, f.count) }
-        if n > 0 { f.withUnsafeBufferPointer { ring.write($0.baseAddress!, n) } }
-        if add > 0 { f.withUnsafeBufferPointer { ring.write($0.baseAddress!, add) } }
+        let want = tgt + f.count
+        let splice = min(f.count, rate / 500)   // 2 ms
+        if quiet && before + n > want + minTarget / 3 { n -= min(before + n - want, n) }
+        else if quiet && isPrimed && driftPpm < -Self.slowClockPpm && before + n + minTarget / 3 < want { add = max(0, min(want - before - n, f.count - splice)) }
+        f.withUnsafeBufferPointer { p in
+            let base = p.baseAddress!
+            if n > 0 { ring.write(base, n) }
+            // The frame's end left out (or all of it): the queue ends as the frame ended.
+            if n < f.count { ring.blendTail(base + f.count - splice, splice) }
+            if add > 0 {
+                // Its last `add` samples again: the queue's end first bent toward what came before them.
+                ring.blendTail(base + f.count - add - splice, splice)
+                ring.write(base + f.count - add, add)
+            }
+        }
         var live = before + n + add
         var skip = f.count - n
         // A backlog beyond the ceiling (a stall of most of a second, then its frames in one burst) loses its oldest
@@ -191,12 +228,19 @@ public final class PlayoutBuffer: @unchecked Sendable {
         // the buffer running on empty, and every small jitter spike would be another gap.
         let n = concealRun > 0 && ring.available < tgt / 2 ? 0 : ring.read(into: out, count)
         if n == count {
-            if concealRun > 0 && n > 0 {
-                // Fade back in over the first 2 ms after concealment (no click).
-                let ramp = min(n, rate / 500)
-                for i in 0..<ramp { out[i] *= Float(i) / Float(ramp) }
+            if concealRun > 0 {
+                // Back from concealment: cross-fade from the repeated period into the audio over 5 ms (no click, no dip).
+                let fade = min(n, rate / 200)
+                for i in 0..<fade {
+                    let g = Float(i + 1) / Float(fade + 1)
+                    out[i] = out[i] * g + nextConcealed() * (1 - g)
+                }
+            } else if fadeIn {
+                let fade = min(n, rate / 200)
+                for i in 0..<fade { out[i] *= Float(i + 1) / Float(fade + 1) }
             }
             concealRun = 0
+            fadeIn = false
             remember(out, count)
             lock.lock()
             levelSum += Double(level); levelPulls += 1
@@ -206,21 +250,18 @@ public final class PlayoutBuffer: @unchecked Sendable {
             lock.unlock()
             return n
         }
-        // Shortfall: continue the last 10 ms, fading out over ~60 ms, instead of a hard gap.
+        // Shortfall: repeat the voice's last pitch period (held 10 ms, faded out by 60 ms) instead of a hard gap.
         // A new gap also deepens the buffer a little: frames over Bluetooth arrive in bursts (gaps of 60-77 ms
         // against a 40 ms target were concealed every few seconds on a real iPhone, 2026-11-22), and only a full
         // 100 ms dropout used to grow the target. It shrinks again after ~3 s without a gap.
         if concealRun == 0 {
+            if n > 0 { remember(out, n) }
+            startConcealment()
             lock.lock()
             target = min(maxTarget, target + rate / 200)
             lock.unlock()
         }
-        let fadeLen = Float(rate) * 0.06
-        for i in n..<count {
-            let g = max(0, 1 - Float(concealRun) / fadeLen)
-            out[i] = last[(concealRun) % lastLen] * g
-            concealRun += 1
-        }
+        for i in n..<count { out[i] = nextConcealed() }
         lock.lock()
         levelSum += Double(level); levelPulls += 1
         concealedSamples += count - n
@@ -231,9 +272,43 @@ public final class PlayoutBuffer: @unchecked Sendable {
             underruns += 1
             target = min(maxTarget, target + minTarget / 3)
             concealRun = 0
+            fadeIn = true
         }
         lock.unlock()
         return n
+    }
+
+    /// The pitch period of the newest audio played (5-15 ms, the lag that best repeats its last 10 ms) and the loop
+    /// repeated in the gap: that period, its end cross-faded (a quarter period) into what came before its start, so each
+    /// repeat joins the next without a jump. Render thread; ~26 000 multiply-adds at 16 kHz, once per gap.
+    private func startConcealment() {
+        let minP = max(1, rate / 200), maxP = min(rate * 15 / 1000, histLen / 2)
+        let win = min(rate / 100, histLen - maxP)
+        var best = minP, bestScore = -Float.greatestFiniteMagnitude
+        for p in minP...maxP {
+            var xy: Float = 0, yy: Float = 0
+            for i in (histLen - win)..<histLen { let y = hist[i - p]; xy += hist[i] * y; yy += y * y }
+            let score = yy > 0 ? xy / yy.squareRoot() : 0
+            if score > bestScore { bestScore = score; best = p }
+        }
+        period = best
+        for i in 0..<period { loop[i] = hist[histLen - period + i] }
+        let q = period / 4
+        for i in 0..<q {
+            let g = Float(i + 1) / Float(q + 1)
+            loop[period - q + i] = hist[histLen - q + i] * (1 - g) + hist[histLen - period - q + i] * g
+        }
+        phase = 0
+    }
+
+    /// The next concealed sample: the loop, at full level for 10 ms, then fading to nothing by 60 ms.
+    private func nextConcealed() -> Float {
+        let hold = rate / 100, fade = rate / 20
+        let g: Float = concealRun < hold ? 1 : max(0, 1 - Float(concealRun - hold) / Float(fade))
+        let x = period > 0 ? loop[phase] * g : 0
+        if period > 0 { phase = (phase + 1) % period }
+        concealRun += 1
+        return x
     }
 
     /**
@@ -346,14 +421,14 @@ public final class PlayoutBuffer: @unchecked Sendable {
     static let marginMs = 10.0
 
     private func remember(_ out: UnsafeMutablePointer<Float>, _ count: Int) {
-        let k = min(count, lastLen)
-        // Keep the newest 10 ms, in order, so concealment continues the waveform. A pull shorter than 10 ms shifts the
+        let k = min(count, histLen)
+        // Keep the newest 40 ms, in order, so concealment continues the waveform. A pull shorter than that shifts the
         // kept samples down first: source and destination overlap there, so it is a memmove (an explicit one: the
         // copy direction matters and must not depend on how a pointer helper is implemented).
-        if k == lastLen { last.update(from: out + (count - k), count: k) }
+        if k == histLen { hist.update(from: out + (count - k), count: k) }
         else {
-            memmove(last, last + k, (lastLen - k) * MemoryLayout<Float>.stride)
-            (last + (lastLen - k)).update(from: out + (count - k), count: k)
+            memmove(hist, hist + k, (histLen - k) * MemoryLayout<Float>.stride)
+            (hist + (histLen - k)).update(from: out + (count - k), count: k)
         }
     }
 
@@ -361,5 +436,5 @@ public final class PlayoutBuffer: @unchecked Sendable {
     public var buffered: Int { ring.available }
 
     /// Drops the queued audio and starts the arrival statistics again (audio queue; e.g. after an interruption).
-    public func reset() { ring.clear(); lock.lock(); primed = false; concealRun = 0; lock.unlock(); restartArrivals() }
+    public func reset() { ring.clear(); lock.lock(); primed = false; concealRun = 0; fadeIn = true; lock.unlock(); restartArrivals() }
 }
