@@ -7,22 +7,70 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.CommonDataKinds.Photo
 import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.RawContacts
+import android.telephony.PhoneNumberUtils
+import android.telephony.TelephonyManager
 import android.util.Base64
-import android.util.Log
 import app.tether.core.Contact
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.util.Locale
+import org.json.JSONArray
 import app.tether.core.Phone as PhoneEntry
+
+/** A source in Android's contacts provider. The empty account identifies device-only contacts. */
+internal data class ContactAccount(val name: String?, val type: String?, val dataSet: String?) {
+    fun fields() = JSONArray(listOf(name, type, dataSet))
+
+    companion object {
+        val DEVICE = ContactAccount(null, null, null)
+
+        fun decode(fields: JSONArray): ContactAccount {
+            fun part(index: Int) = if (fields.isNull(index)) null else fields.getString(index)
+            return ContactAccount(part(0), part(1), part(2))
+        }
+    }
+}
+
+/** A nonempty account filter. A null selection represents all contacts. */
+internal data class ContactSelection(val accounts: Set<ContactAccount>) {
+    init { require(accounts.isNotEmpty()) }
+
+    fun encode() = JSONArray(accounts.map(ContactAccount::fields).sortedBy { it.toString() }).toString()
+
+    fun version(provider: String?): String {
+        // Keep the existing sync version for a saved single-account selection.
+        val identity = accounts.singleOrNull()?.fields()?.toString() ?: encode()
+        val hash = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray())
+        return hash.take(12).joinToString("") { "%02x".format(it) } + ":${provider ?: "unavailable"}"
+    }
+
+    companion object {
+        fun decode(value: String?) = value?.let {
+            val stored = JSONArray(it)
+            val accounts = if (stored.optJSONArray(0) == null) setOf(ContactAccount.decode(stored))
+                else (0 until stored.length()).mapTo(linkedSetOf()) { index -> ContactAccount.decode(stored.getJSONArray(index)) }
+            ContactSelection(accounts)
+        }
+    }
+}
+
+internal data class ContactSources(val total: Int, val accounts: Map<ContactAccount, Int>, val simSlots: Map<ContactAccount, Int>)
 
 class ContactsRepo(private val ctx: Context) {
     private val cr get() = ctx.contentResolver
+    private val localAccount by lazy {
+        if (Build.VERSION.SDK_INT >= 30) ContactAccount(RawContacts.getLocalAccountName(ctx), RawContacts.getLocalAccountType(ctx), null)
+        else ContactAccount.DEVICE
+    }
 
     /** Hash of every raw contact's (id, version), or null if the provider could not be read. */
     fun version(): String? {
@@ -54,13 +102,7 @@ class ContactsRepo(private val ctx: Context) {
                     val b = byId.getOrPut(id) {
                         Builder(id, c.getString(2) ?: "", c.getInt(6) != 0, c.getString(7))
                     }
-                    when (c.getString(1)) {
-                        Phone.CONTENT_ITEM_TYPE -> c.getString(3)?.let { n ->
-                            // One entry per number however it is written (update() matches numbers the same way).
-                            if (b.phones.none { it.n == n || numberKey(it.n).let { k -> k.isNotEmpty() && k == numberKey(n) } }) b.phones.add(PhoneEntry(n, phoneType(c.getInt(4)), c.getString(5)))
-                        }
-                        Email.CONTENT_ITEM_TYPE -> c.getString(3)?.let { if (it !in b.emails) b.emails.add(it) }
-                    }
+                    b.addDetail(c.getString(1), c.getString(3), c.getInt(4), c.getString(5))
                 }
             } ?: return null
         } catch (e: RuntimeException) {
@@ -72,7 +114,8 @@ class ContactsRepo(private val ctx: Context) {
     }
 
     /** The local address book includes contacts with only a name, which the link's phone/email query can omit. */
-    fun addressBook(): List<Contact> {
+    internal fun addressBook(selection: ContactSelection? = null): List<Contact> {
+        if (selection != null) return readScoped(selection).orEmpty()
         val details = all(withPhotos = false).associateBy { it.id }
         return cr.query(Contacts.CONTENT_URI, arrayOf(Contacts._ID, Contacts.DISPLAY_NAME_PRIMARY, Contacts.STARRED),
             null, null, null)?.use { c ->
@@ -88,28 +131,146 @@ class ContactsRepo(private val ctx: Context) {
         } ?: details.values.toList()
     }
 
+    internal fun displaySources(): ContactSources {
+        val memberships = linkedMapOf(ContactAccount.DEVICE to mutableSetOf<Long>())
+        val totalIds = HashSet<Long>()
+        fun canonical(account: ContactAccount) = if (account == localAccount) ContactAccount.DEVICE else account
+        // Some sync adapters register settings before the account has any contacts.
+        val settings = ContactsContract.Settings.CONTENT_URI
+        val accountColumns = arrayOf(RawContacts.ACCOUNT_NAME, RawContacts.ACCOUNT_TYPE, RawContacts.DATA_SET)
+        runCatching {
+            cr.query(settings, accountColumns, null, null, null)?.use { c ->
+                while (c.moveToNext()) memberships.getOrPut(canonical(ContactAccount(c.getString(0), c.getString(1), c.getString(2)))) { mutableSetOf() }
+            }
+        }
+        val simSlots = if (Build.VERSION.SDK_INT >= 31) runCatching {
+            ContactsContract.SimContacts.getSimAccounts(cr).associate {
+                ContactAccount(it.accountName, it.accountType, null) to it.simSlotIndex
+            }
+        }.getOrDefault(emptyMap()) else emptyMap()
+        for (sim in simSlots.keys) memberships.getOrPut(sim) { mutableSetOf() }
+        cr.query(RawContacts.CONTENT_URI, accountColumns + RawContacts.CONTACT_ID, ACTIVE_RAW, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val account = canonical(ContactAccount(c.getString(0), c.getString(1), c.getString(2)))
+                val id = c.getLong(3)
+                memberships.getOrPut(account) { mutableSetOf() }.add(id)
+                totalIds.add(id)
+            }
+        } ?: error("Contacts provider unavailable")
+        return ContactSources(totalIds.size, memberships.mapValues { it.value.size }, simSlots)
+    }
+
+    internal fun readScoped(selection: ContactSelection, withPhotos: Boolean = false): List<Contact>? =
+        runCatching { scopedAddressBook(selection, withPhotos) }.getOrNull()
+
+    private fun accountSelection(selection: ContactSelection, args: MutableList<String>): String {
+        val accounts = if (ContactAccount.DEVICE in selection.accounts) selection.accounts + localAccount else selection.accounts
+        return accounts.joinToString(" OR ", "(", ")") { account ->
+            listOf(RawContacts.ACCOUNT_NAME to account.name, RawContacts.ACCOUNT_TYPE to account.type,
+                RawContacts.DATA_SET to account.dataSet).joinToString(" AND ", "(", ")") { (column, value) ->
+                if (value == null) "$column IS NULL" else {
+                    args.add(value)
+                    "$column = ?"
+                }
+            }
+        }
+    }
+
+    private fun scopedAddressBook(selection: ContactSelection, withPhotos: Boolean): List<Contact>? {
+        val args = ArrayList<String>()
+        val accountFilter = accountSelection(selection, args)
+        val byContact = LinkedHashMap<Long, Builder>()
+        val byRaw = LinkedHashMap<Long, Builder>()
+        cr.query(RawContacts.CONTENT_URI, arrayOf(RawContacts._ID, RawContacts.CONTACT_ID, RawContacts.DISPLAY_NAME_PRIMARY, RawContacts.STARRED),
+            "$ACTIVE_RAW AND $accountFilter", args.toTypedArray(), RawContacts._ID)?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(1)
+                val name = c.getString(2).orEmpty()
+                val builder = byContact.getOrPut(id) { Builder(id, name, c.getInt(3) != 0, null) }
+                if (builder.name.isBlank()) builder.name = name
+                byRaw[c.getLong(0)] = builder
+            }
+        } ?: return null
+        // Aggregate contacts can contain numbers or names from several accounts. Use only the selected raw rows.
+        val photos = HashMap<Long, String>()
+        val kinds = if (withPhotos) arrayOf(Phone.CONTENT_ITEM_TYPE, Email.CONTENT_ITEM_TYPE, Photo.CONTENT_ITEM_TYPE)
+            else arrayOf(Phone.CONTENT_ITEM_TYPE, Email.CONTENT_ITEM_TYPE)
+        val detailColumns = arrayOf(Data.RAW_CONTACT_ID, Data.MIMETYPE, Data.DATA1, Data.DATA2, Data.DATA3)
+        val columns = if (withPhotos) detailColumns + Photo.PHOTO else detailColumns
+        for (ids in byRaw.keys.chunked(200)) {
+            val inScope = "${Data.RAW_CONTACT_ID} IN (${ids.joinToString(",")})"
+            cr.query(Data.CONTENT_URI, columns, "$inScope AND ${Data.MIMETYPE} IN (${kinds.joinToString(",") { "?" }})", kinds, Data._ID)?.use { c ->
+                while (c.moveToNext()) {
+                    val builder = byRaw[c.getLong(0)] ?: continue
+                    val kind = c.getString(1)
+                    if (kind == Photo.CONTENT_ITEM_TYPE && withPhotos) {
+                        if (builder.id !in photos && !c.isNull(5)) {
+                            val bytes = c.getBlob(5)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { photos[builder.id] = thumbnail(it) }
+                        }
+                    } else builder.addDetail(kind, c.getString(2), c.getInt(3), c.getString(4), matchEquivalentNumbers = false)
+                }
+            } ?: return null
+        }
+        return byContact.values.map { Contact(it.id, it.name, it.phones, it.emails, photos[it.id], it.starred) }
+    }
+
+    /** Resolve only the numbers in a scoped snapshot, with no suffix-only matches across accounts. */
+    internal fun scopedNames(contacts: List<Contact>): (String) -> String? {
+        val phone = ctx.getSystemService(TelephonyManager::class.java)
+        val region = runCatching { phone.networkCountryIso.ifBlank { phone.simCountryIso } }.getOrNull()
+            .orEmpty().ifBlank { Locale.getDefault().country }.uppercase(Locale.ROOT)
+        fun key(number: String): String? {
+            if ('@' in number) return number.trim()
+            val network = PhoneNumberUtils.extractNetworkPortion(PhoneNumberUtils.replaceUnicodeDigits(number))
+            if (network.isNullOrEmpty()) return null
+            if ('*' in network || '#' in network) return network
+            return PhoneNumberUtils.formatNumberToE164(network, region) ?: network
+        }
+        val names = HashMap<String, String>()
+        for (contact in contacts) {
+            if (contact.name.isBlank()) continue
+            for (entry in contact.phones) key(entry.n)?.let { names.putIfAbsent(it, contact.name) }
+        }
+        return { number -> key(number)?.let(names::get) }
+    }
+
     fun profileName(): String? = cr.query(ContactsContract.Profile.CONTENT_URI,
         arrayOf(Contacts.DISPLAY_NAME_PRIMARY), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
 
-    private class Builder(val id: Long, val name: String, val starred: Boolean, val photo: String?) {
+    private class Builder(val id: Long, var name: String, val starred: Boolean, val photo: String?) {
         val phones = ArrayList<PhoneEntry>()
         val emails = ArrayList<String>()
-    }
 
-    private fun phoneType(t: Int) = PhoneLabels.typeName(t)
+        fun addDetail(mime: String?, value: String?, type: Int, label: String?, matchEquivalentNumbers: Boolean = true) {
+            if (value == null) return
+            when (mime) {
+                Phone.CONTENT_ITEM_TYPE -> {
+                    // One entry per number however it is written (update() matches numbers the same way).
+                    val key = if (matchEquivalentNumbers) numberKey(value) else ""
+                    if (phones.none { it.n == value || key.isNotEmpty() && numberKey(it.n) == key }) {
+                        phones.add(PhoneEntry(value, PhoneLabels.typeName(type), label))
+                    }
+                }
+                Email.CONTENT_ITEM_TYPE -> if (value !in emails) emails.add(value)
+            }
+        }
+    }
 
     /** Down-scaled JPEG (≤ 96 px), base64. */
     private fun thumbnail(uri: String): String? = try {
-        cr.openInputStream(Uri.parse(uri))?.use { s ->
-            val bmp = BitmapFactory.decodeStream(s) ?: return null
-            val scale = 96f / maxOf(bmp.width, bmp.height)
-            val small = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
-            val out = ByteArrayOutputStream()
-            small.compress(Bitmap.CompressFormat.JPEG, 70, out)
-            Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-        }
+        cr.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it)?.let(::thumbnail) }
     } catch (t: Throwable) {
         null
+    }
+
+    private fun thumbnail(bmp: Bitmap): String {
+        val scale = 96f / maxOf(bmp.width, bmp.height)
+        val small = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1),
+            (bmp.height * scale).toInt().coerceAtLeast(1), true) else bmp
+        val out = ByteArrayOutputStream()
+        small.compress(Bitmap.CompressFormat.JPEG, 70, out)
+        return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 
     /** Star / unstar a contact (Favourites, as in the Phone app). Returns rows changed or -1. */
@@ -161,12 +322,15 @@ class ContactsRepo(private val ctx: Context) {
      * A contact can be made of several raw contacts (phone, Google, WhatsApp…). Only the writable ones are
      * touched; the new numbers go into the first of them. Returns null on success, otherwise the reason.
      */
-    fun update(contactId: Long, name: String, phones: List<PhoneEntry>, emails: List<String>, dryRun: Boolean = false): String? {
+    internal fun update(contactId: Long, name: String, phones: List<PhoneEntry>, emails: List<String>,
+                        dryRun: Boolean = false, selection: ContactSelection? = null): String? {
         if (contactId < 0 || name.isBlank()) return "missing contact or name"
+        val args = mutableListOf(contactId.toString())
+        val sourceFilter = selection?.let { " AND ${accountSelection(it, args)}" }.orEmpty()
         val raws = ArrayList<Long>()
         cr.query(RawContacts.CONTENT_URI, arrayOf(RawContacts._ID),
-            "${RawContacts.CONTACT_ID} = ? AND ${RawContacts.DELETED} = 0 AND ${RawContacts.RAW_CONTACT_IS_READ_ONLY} = 0",
-            arrayOf(contactId.toString()), RawContacts._ID)?.use { c -> while (c.moveToNext()) raws.add(c.getLong(0)) }
+            "${RawContacts.CONTACT_ID} = ? AND ${RawContacts.DELETED} = 0 AND ${RawContacts.RAW_CONTACT_IS_READ_ONLY} = 0$sourceFilter",
+            args.toTypedArray(), RawContacts._ID)?.use { c -> while (c.moveToNext()) raws.add(c.getLong(0)) }
         if (raws.isEmpty()) return "this contact cannot be edited (read-only account)"
         val primary = raws.first()
         val inRaws = "${Data.RAW_CONTACT_ID} IN (${raws.joinToString(",")})"
@@ -233,5 +397,8 @@ class ContactsRepo(private val ctx: Context) {
         null
     }
 
-    companion object { const val TAG = "Tether" }
+    companion object {
+        const val TAG = "Tether"
+        private const val ACTIVE_RAW = "${RawContacts.DELETED} = 0 AND ${RawContacts.CONTACT_ID} IS NOT NULL"
+    }
 }

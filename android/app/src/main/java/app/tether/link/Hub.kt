@@ -20,7 +20,9 @@ import app.tether.audio.PcmuCodec
 import app.tether.audio.UplinkPreference
 import app.tether.audio.VoiceCodec
 import app.tether.core.AudioFrame
+import app.tether.core.CallEntry
 import app.tether.core.CallInfo
+import app.tether.core.Contact
 import app.tether.core.Ext
 import app.tether.core.Message
 import app.tether.core.T
@@ -29,7 +31,6 @@ import app.tether.core.ext.ExtensionRegistry
 import app.tether.ext.phoneExtensions
 import app.tether.core.idRanges
 import app.tether.core.paginate
-import app.tether.data.ContactsRepo
 import app.tether.data.SmsParts
 import app.tether.data.Ussd
 import app.tether.data.UssdCode
@@ -54,6 +55,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     companion object {
         const val TAG = "Tether"
         const val PAGE_WEIGHT = 12_000
+        // Both linked apps retain up to 3,000 calls and replace existing entries by ID.
+        private const val CLIENT_RECENTS_LIMIT = 3000
         /** Before the phone-mic setting: "mute this phone's microphone during bridged calls" (true reads as "mute"). */
         const val PREF_MIC_MUTE = "phone_mic_mute"
         /** "This phone's microphone during bridged calls": MicPath.Setting auto (default) | mute | open (issue #2). */
@@ -521,28 +524,31 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     private fun sync(c: Connection, smsSince: Long, callsSince: Long, contactsVersion: String) {
         val t0 = SystemClock.elapsedRealtime()
         val sms = app.sms.since(smsSince)
-        // Small pages on GATT even before a call: once a record starts, audio must wait for it to finish.
-        val gatt = c.transport.label == "gatt"
-        val weight = if (gatt || audio.running) 1500 else PAGE_WEIGHT
+        val weight = syncPageWeight(c)
         val smsPages = paginate(sms, weight) { 120 + it.body.length * 3 }
         smsPages.forEachIndexed { i, p ->
             c.send(Message(T.SMS_BATCH, JSONObject().put("items", JSONArray(p.map { it.json() })).put("more", i < smsPages.size - 1)), bulk = true)
         }
-        val calls = app.callLog.since(callsSince)
-        val callPages = paginate(calls, weight) { 110 }
-        callPages.forEachIndexed { i, p ->
-            c.send(Message(T.CALLS_BATCH, JSONObject().put("items", JSONArray(p.map { it.json() })).put("more", i < callPages.size - 1)), bulk = true)
+        val selection = app.contactDisplaySelection
+        val providerVersion = app.contacts.version()
+        val expectedVersion = selection?.version(providerVersion) ?: providerVersion
+        val scoped = selection?.let { app.contacts.readScoped(it, withPhotos = expectedVersion != contactsVersion) }
+        val version = if (selection != null && scoped == null) selection.version(null) else expectedVersion
+        val contactsChanged = version != null && version != contactsVersion
+        val scopeChanged = version?.substringBefore(':', "") != contactsVersion.substringBefore(':', "")
+        val contacts = when {
+            !contactsChanged -> null
+            selection == null -> app.contacts.readAll()
+            scoped != null -> scoped
+            scopeChanged -> emptyList() // Clear the previous list when the new selection is temporarily unreadable.
+            else -> null
         }
-        val version = app.contacts.version()
-        // A full snapshot replaces the client's contacts, including any copies made in iPhone Contacts.
-        val contacts = if (version != null && version != contactsVersion) app.contacts.readAll() else null
-        if (contacts != null) {
-            val pages = paginate(contacts, weight) { it.weight() }
-            pages.forEachIndexed { i, p ->
-                c.send(Message(T.CONTACTS_BATCH, JSONObject().put("items", JSONArray(p.map { it.json() }))
-                    .put("more", i < pages.size - 1).put("version", version).put("full", true)), bulk = true)
-            }
-        }
+        // Update previously cached names before the contact version changes, so an interrupted sync retries them.
+        val refreshNames = contactsVersion.isEmpty() || contacts != null && (selection != null || scopeChanged)
+        val calls = if (refreshNames) app.callLog.since(0, CLIENT_RECENTS_LIMIT) else app.callLog.since(callsSince)
+        val names = if (selection != null) app.contacts.scopedNames(scoped.orEmpty()) else null
+        sendCallPages(c, calls, weight, names)
+        if (contacts != null && version != null) sendContactPages(c, contacts, weight, version)
         sendSyncIds(c)
         c.send(Message(T.LISTS, app.lists.json()), bulk = true)
         c.send(Message(T.SMS_SCHEDULED, app.scheduled.json()), bulk = true)
@@ -554,6 +560,47 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         }
         Log.i(TAG, "sync: ${sms.size} sms, ${calls.size} calls, contacts $contactsStatus " +
             "in ${SystemClock.elapsedRealtime() - t0} ms")
+    }
+
+    internal fun pushContactDisplay() = bg {
+        val clients = targets()
+        if (clients.isEmpty()) return@bg
+        val selection = app.contactDisplaySelection
+        val providerVersion = app.contacts.version()
+        val scoped = selection?.let { app.contacts.readScoped(it, withPhotos = true) }
+        val version = (if (selection != null) selection.version(providerVersion.takeIf { scoped != null }) else providerVersion) ?: return@bg
+        val contacts = if (selection != null) scoped.orEmpty() else app.contacts.readAll() ?: return@bg
+        if (selection != app.contactDisplaySelection) return@bg
+        val calls = app.callLog.since(0, CLIENT_RECENTS_LIMIT)
+        val names = if (selection != null) app.contacts.scopedNames(contacts) else null
+        for (c in clients) {
+            val weight = syncPageWeight(c)
+            sendCallPages(c, calls, weight, names)
+            sendContactPages(c, contacts, weight, version)
+        }
+    }
+
+    // Small pages on GATT even before a call: once a record starts, audio must wait for it to finish.
+    private fun syncPageWeight(c: Connection) = if (c.transport.label == "gatt" || audio.running) 1500 else PAGE_WEIGHT
+
+    private fun sendContactPages(c: Connection, contacts: List<Contact>, weight: Int, version: String) {
+        val pages = paginate(contacts, weight) { it.weight() }
+        pages.forEachIndexed { i, page ->
+            c.send(Message(T.CONTACTS_BATCH, JSONObject().put("items", JSONArray(page.map { it.json() }))
+                .put("more", i < pages.size - 1).put("version", version).put("full", true)), bulk = true)
+        }
+    }
+
+    private fun sendCallPages(c: Connection, calls: List<CallEntry>, weight: Int, names: ((String) -> String?)?) {
+        val items = calls.map { call ->
+            // An explicit number also replaces cached names and prevents fallback to the client's previous contacts.
+            call.copy(name = names?.let { it(call.num) ?: call.num.takeIf(String::isNotBlank) })
+        }
+        val pages = paginate(items, weight) { 110 + (it.name?.length ?: 0) * 3 }
+        pages.forEachIndexed { i, page ->
+            c.send(Message(T.CALLS_BATCH, JSONObject().put("items", JSONArray(page.map { it.json() }))
+                .put("more", i < pages.size - 1)), bulk = true)
+        }
     }
 
     private fun sendSyncIds(c: Connection) {
@@ -581,12 +628,15 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     private var lastCallId = -1L
 
     private fun pushRecentCalls() {
-        if (targets().isEmpty()) return
+        val clients = targets()
+        if (clients.isEmpty()) return
         if (lastCallId < 0) lastCallId = app.callLog.since(0, 1).lastOrNull()?.id ?: 0
         val news = app.callLog.since(lastCallId, 50)
         if (news.isEmpty()) return
         lastCallId = news.maxOf { it.id }
-        broadcast(Message(T.CALLS_BATCH, JSONObject().put("items", JSONArray(news.map { it.json() })).put("more", false)))
+        val selection = app.contactDisplaySelection
+        val names = selection?.let { app.contacts.scopedNames(app.contacts.readScoped(it).orEmpty()) }
+        for (c in clients) sendCallPages(c, news, PAGE_WEIGHT, names)
     }
 
     fun pollSms() = app.sms.poll { s -> if (forwardable(s)) broadcast(Message(T.SMS_NEW, JSONObject().put("item", s.json()))) }
@@ -766,6 +816,16 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         if (body.optBoolean("ok")) targets().filter { it !== c }.forEach { it.send(Message(T.CALLS_DELETED, body)) }
     }
 
+    internal fun clearCallHistory(onComplete: (Boolean) -> Unit) = bg {
+        val result = applyCallsDelete(ids = null, dry = false)
+        val ok = result.optBoolean("ok")
+        try {
+            if (ok) broadcast(Message(T.CALLS_DELETED, result))
+        } finally {
+            onComplete(ok)
+        }
+    }
+
     /** Deletes call-log rows (all when [ids] is null); returns the calls.deleted body. */
     fun applyCallsDelete(ids: List<Long>?, dry: Boolean = dryRun): JSONObject {
         val n = if (dry) (ids?.size ?: 0) else app.callLog.delete(ids)
@@ -808,7 +868,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         val phones = m.b.optJSONArray("phones")?.let { a -> (0 until a.length()).map { val p = a.getJSONObject(it); PhoneEntry(p.getString("n"), p.optString("type", "mobile"), if (p.has("label")) p.optString("label") else null) } } ?: emptyList()
         val emails = m.b.optJSONArray("emails")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
         val res = try {
-            val err = app.contacts.update(m.b.optLong("id", -1), m.b.optString("name"), phones, emails, dry(c))
+            // The client edits the filtered snapshot, which may omit other raw contacts on the same ID.
+            val err = app.contacts.update(m.b.optLong("id", -1), m.b.optString("name"), phones, emails, dry(c), app.contactDisplaySelection)
             JSONObject().put("ok", err == null).put("id", m.b.optLong("id", -1)).apply { err?.let { put("err", it) } }
         } catch (t: Throwable) {
             JSONObject().put("ok", false).put("err", t.message ?: t.javaClass.simpleName)

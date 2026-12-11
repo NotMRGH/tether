@@ -1,5 +1,6 @@
 package app.tether.screens
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -8,6 +9,9 @@ import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import android.widget.EditText
 import app.tether.R
+import app.tether.data.ContactAccount
+import app.tether.data.ContactSelection
+import app.tether.hub.Phone
 import app.tether.screens.PhoneFixture.ADA
 import app.tether.screens.PhoneFixture.BOB
 import app.tether.screens.PhoneFixture.LogRow
@@ -24,6 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowPopupMenu
 
 /** The phone's own dial pad and recent calls: typing, one Call button per SIM, carrier and secret codes, recents. */
 @RunWith(ScreenRunner::class)
@@ -154,6 +159,94 @@ class DialerScreenTest {
         val a = open { action = Intent.ACTION_MAIN }
         Screens.settle { has(a, s(R.string.dialer_recents_empty)) }
         assertTrue(texts(a).toString(), has(a, s(R.string.dialer_recents_empty)))
+    }
+
+    @Test fun displayPreferencesSelectTwoAccountsAndHideCachedNamesFromOtherAccounts() {
+        Phone.reset()
+        try {
+            val personal = ContactAccount("Personal", "com.google", null)
+            val work = ContactAccount("Work", "com.google", null)
+            val workNumber = "+10000000003"
+            val contact = Phone.contact("Hidden name", listOf(BOB to 2))
+            Phone.rawContact(contact, "Personal account name", listOf(ADA to 2), account = personal)
+            Phone.rawContact(Phone.contact("Local coworker"), "Work account name", listOf(workNumber to 2), account = work)
+            Phone.call(BOB, CallLog.Calls.MISSED_TYPE, name = "Hidden name")
+            Phone.call(ADA, CallLog.Calls.OUTGOING_TYPE, name = "Wrong cached name")
+            Phone.call(workNumber, CallLog.Calls.INCOMING_TYPE)
+            val a = open { action = Intent.ACTION_MAIN }
+            tap(Screens.byDesc(a, s(R.string.phone_contacts)))
+            selectOverflow(a, R.string.phone_display_preferences)
+            Screens.settle { Screens.alert()?.listView?.adapter?.count == 4 }
+            val picker = Screens.alert()!!
+            val choices = picker.listView
+            val apply = picker.getButton(AlertDialog.BUTTON_POSITIVE)
+            assertTrue(choices.isItemChecked(0))
+            val personalIndex = (0 until choices.adapter.count).single { choices.adapter.getItem(it).toString().contains("Personal") }
+            val workIndex = (0 until choices.adapter.count).single { choices.adapter.getItem(it).toString().contains("Work") }
+            Screens.tapRow(choices, 0)
+            assertFalse(apply.isEnabled)
+            Screens.tapRow(choices, personalIndex)
+            Screens.tapRow(choices, workIndex)
+            assertFalse(choices.isItemChecked(0))
+            assertTrue(choices.isItemChecked(personalIndex) && choices.isItemChecked(workIndex))
+            assertEquals(null, app.contactDisplaySelection)
+            tap(apply)
+            assertEquals(ContactSelection(setOf(personal, work)), app.contactDisplaySelection)
+            val visible = listOf("Personal account name", "Work account name")
+            Screens.settle { Screens.rowTexts(Screens.list(a)).flatten().containsAll(visible) }
+            val contacts = Screens.rowTexts(Screens.list(a)).flatten()
+            assertTrue(contacts.toString(), contacts.containsAll(visible))
+            assertFalse(contacts.any { it.contains("Hidden name") || it.contains(BOB) })
+
+            selectOverflow(a, R.string.phone_display_preferences)
+            Screens.settle { Screens.alert()?.let { it !== picker && it.isShowing } == true }
+            val reopened = Screens.alert()!!
+            assertTrue(reopened.listView.isItemChecked(personalIndex) && reopened.listView.isItemChecked(workIndex))
+            Screens.tapRow(reopened.listView, 0)
+            assertFalse(reopened.listView.isItemChecked(personalIndex) || reopened.listView.isItemChecked(workIndex))
+            tap(reopened.getButton(AlertDialog.BUTTON_NEGATIVE))
+
+            tap(Screens.byDesc(a, s(R.string.phone_tab)))
+            Screens.settle { Screens.rowTexts(Screens.list(a)).flatten().containsAll(visible) }
+            val titles = Screens.rowTexts(Screens.list(a)).flatten()
+            assertTrue(titles.toString(), titles.containsAll(visible + BOB))
+            assertFalse(titles.toString(), titles.any { it == "Wrong cached name" || it == "Hidden name" })
+        } finally {
+            Phone.tearDown()
+        }
+    }
+
+    @Test fun deleteEntryClearsAllCallsEvenFromTheMissedTabAfterConfirmation() {
+        Phone.reset()
+        try {
+            Phone.call(ADA, CallLog.Calls.MISSED_TYPE)
+            Phone.call(BOB, CallLog.Calls.OUTGOING_TYPE)
+            val a = open { action = Intent.ACTION_MAIN }
+            tap(a, s(R.string.call_type_missed))
+            selectOverflow(a, R.string.phone_delete_entry)
+            Screens.alert()!!.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+            assertEquals(2, Phone.callIds().size)
+
+            selectOverflow(a, R.string.phone_delete_entry)
+            Screens.alert()!!.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            Screens.settle { has(a, s(R.string.phone_missed_empty)) }
+            assertTrue(Phone.callIds().isEmpty())
+            tap(a, s(R.string.phone_all_calls))
+            Screens.settle { has(a, s(R.string.dialer_recents_empty)) }
+            assertTrue(has(a, s(R.string.dialer_recents_empty)))
+        } finally {
+            Phone.tearDown()
+        }
+    }
+
+    private fun selectOverflow(a: MainActivity, action: Int) {
+        tap(Screens.byDesc(a, s(R.string.phone_more_options)))
+        val popup = ShadowPopupMenu.getLatestPopupMenu()
+        val item = popup.menu.getItem(0)
+        assertEquals(s(action), item.title)
+        shadowOf(popup).onMenuItemClickListener.onMenuItemClick(item)
+        popup.dismiss()
+        Screens.idle()
     }
 
     @Test fun missedFilterCanFindACallBeyondTheUnfilteredLimit() {

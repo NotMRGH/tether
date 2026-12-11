@@ -24,6 +24,7 @@ import android.widget.Toast
 import app.tether.R
 import app.tether.TetherApp
 import app.tether.core.CallEntry
+import app.tether.data.ContactSelection
 import app.tether.data.Ussd
 import app.tether.data.UssdCode
 import app.tether.telecom.CallRegistry
@@ -57,6 +58,7 @@ internal class DialerPanel(
     }
 
     private val history = ui.column()
+    private val historyMenu = ui.overflow(R.string.phone_delete_entry, ::confirmClearHistory)
     private val historyState = FrameLayout(activity)
     private val recentRows = PhoneRows(::recentRow)
     private val list = ui.list().apply {
@@ -78,6 +80,8 @@ internal class DialerPanel(
     private var showMissed = false
     private var readRequest = 0
     private var loaded = false
+    private var loadedSelection: ContactSelection? = null
+    private var loadedWithContacts = false
     private var lines: List<Line>? = null
     private var dialerMessage: Int? = null
 
@@ -95,7 +99,7 @@ internal class DialerPanel(
     }
 
     init {
-        history.addView(ui.heading(R.string.phone_tab))
+        history.addView(ui.header(ui.heading(R.string.phone_tab), historyMenu))
         history.addView(ui.horizontal().apply {
             setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
             background = ui.shape(R.color.phone_panel, 16)
@@ -202,6 +206,14 @@ internal class DialerPanel(
             showHistoryAccess()
             return
         }
+        val selection = app.contactDisplaySelection
+        val canReadContacts = activity.hasPermission(Manifest.permission.READ_CONTACTS)
+        if (loadedSelection != selection || loadedWithContacts != canReadContacts) {
+            loaded = false
+            recentRows.items = emptyList()
+        }
+        loadedSelection = selection
+        loadedWithContacts = canReadContacts
         if (!loaded) showHistoryState(ProgressBar(activity).apply {
             contentDescription = activity.getString(R.string.phone_loading)
         }, size = ui.dp(32))
@@ -210,7 +222,7 @@ internal class DialerPanel(
             val calls = runCatching { app.callLog.recent(missedOnly) }.getOrDefault(emptyList())
             val zone = ZoneId.systemDefault()
             fun day(call: CallEntry) = Instant.ofEpochMilli(call.date).atZone(zone).toLocalDate()
-            val names = HashMap<String, String?>()
+            val findName = if (canReadContacts && calls.isNotEmpty()) historyNameLookup(selection) else { _: String -> null }
             val rows = ArrayList<Recent>()
             for (call in calls) {
                 val num = callable(call.num)
@@ -219,11 +231,7 @@ internal class DialerPanel(
                     previous.call.sub == call.sub && day(previous.call) == day(call)) {
                     previous.earlier.add(call)
                 } else {
-                    val name = call.name?.takeIf(String::isNotBlank) ?: num.takeIf(String::isNotEmpty)?.let {
-                        if (it !in names) names[it] = app.contacts.nameFor(it)
-                        names[it]
-                    }
-                    rows.add(Recent(call, name))
+                    rows.add(Recent(call, num.takeIf(String::isNotEmpty)?.let(findName)))
                 }
             }
             activity.runOnUiThread {
@@ -233,6 +241,50 @@ internal class DialerPanel(
                 if (rows.isEmpty()) showHistoryState(ui.emptyState(
                     if (showMissed) R.string.phone_missed_empty else R.string.dialer_recents_empty, R.drawable.ic_ui_call))
                 else showHistoryState(null)
+            }
+        }
+    }
+
+    private fun historyNameLookup(selection: ContactSelection?): (String) -> String? {
+        // Call-log cached names can refer to contacts outside the selected accounts or to deleted contacts.
+        if (selection == null) {
+            val resolved = HashMap<String, String?>()
+            return { number ->
+                if (number !in resolved) resolved[number] = app.contacts.nameFor(number)?.takeIf(String::isNotBlank)
+                resolved[number]
+            }
+        }
+        return app.contacts.scopedNames(app.contacts.readScoped(selection).orEmpty())
+    }
+
+    private fun confirmClearHistory() {
+        val permission = Manifest.permission.WRITE_CALL_LOG
+        if (!activity.hasPermission(permission) && !app.sims.isDialer()) {
+            AlertDialog.Builder(activity).setMessage(R.string.phone_delete_history_role)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.ui_set_default) { _, _ -> activity.requestDialerRole() }.show()
+            return
+        }
+        AlertDialog.Builder(activity).setTitle(R.string.phone_delete_entry)
+            .setMessage(R.string.phone_delete_history_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.dial_delete) { _, _ -> activity.withPermission(permission, ::clearHistory) }
+            .show()
+    }
+
+    private fun clearHistory() {
+        historyMenu.isEnabled = false
+        app.hub.clearCallHistory { deleted ->
+            activity.runOnUiThread {
+                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                historyMenu.isEnabled = true
+                if (deleted) {
+                    recentRows.items = emptyList()
+                    loaded = false
+                    loadHistory()
+                }
+                val message = if (deleted) R.string.phone_history_deleted else R.string.phone_delete_history_failed
+                Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
             }
         }
     }

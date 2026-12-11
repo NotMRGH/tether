@@ -2,6 +2,8 @@ package app.tether.hub
 
 import android.provider.ContactsContract.CommonDataKinds.Phone as P
 import app.tether.core.T
+import app.tether.data.ContactAccount
+import app.tether.data.ContactSelection
 import app.tether.link.Hub
 import org.json.JSONArray
 import org.json.JSONObject
@@ -73,6 +75,21 @@ class HubContactsTest {
         val r = c.ask(T.CONTACT_UPDATE, JSONObject().put("id", id).put("name", "Changed").put("phones", JSONArray()).put("emails", JSONArray()), T.CONTACT_RESULT)
         assertFalse(r.b.getBoolean("ok")); assertTrue(r.b.getString("err").contains("read-only"))
         assertEquals("Read Only", Phone.nameOf(id))
+    }
+
+    @Test fun editingAFilteredContactPreservesNumbersFromItsOtherAccounts() {
+        val account = ContactAccount("shown@example.com", "com.google", null)
+        val selected = ContactSelection(setOf(account))
+        val id = Phone.contact("Hidden name", listOf("+10000000002" to P.TYPE_WORK))
+        Phone.rawContact(id, "Visible name", listOf("+10000000001" to P.TYPE_MOBILE), account = account)
+        app.contactDisplaySelection = selected
+        val c = FakeClient(app).connect()
+        val result = c.ask(T.CONTACT_UPDATE, JSONObject().put("id", id).put("name", "Edited visible name")
+            .put("phones", JSONArray().put(phone("+10000000003"))), T.CONTACT_RESULT)
+        assertTrue(result.b.toString(), result.b.getBoolean("ok"))
+        assertEquals(setOf("+10000000002", "+10000000003"), Phone.phonesOf(id).map { it.value }.toSet())
+        assertEquals("Edited visible name", app.contacts.readScoped(selected)!!.single().name)
+        assertEquals("Hidden name", app.contacts.readScoped(ContactSelection(setOf(ContactAccount.DEVICE)))!!.single().name)
     }
 
     @Test fun contactStarSetsAndClearsTheFavourite() {

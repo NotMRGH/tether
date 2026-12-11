@@ -67,12 +67,19 @@ object Phone {
         contactsVersionFailure = null; contactsDataFailure = null
         db = SQLiteDatabase.create(null)
         db.execSQL("CREATE TABLE sms (_id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id INTEGER, address TEXT, body TEXT, date INTEGER, type INTEGER, read INTEGER DEFAULT 0, seen INTEGER DEFAULT 0, sub_id INTEGER)")
-        db.execSQL("CREATE TABLE calls (_id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, name TEXT, date INTEGER, duration INTEGER, type INTEGER, subscription_id TEXT, new INTEGER DEFAULT 1)")
+        db.execSQL("CREATE TABLE calls (_id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, name TEXT, date INTEGER, duration INTEGER, type INTEGER, subscription_id TEXT, presentation INTEGER DEFAULT 1, new INTEGER DEFAULT 1)")
         db.execSQL("CREATE TABLE contacts (_id INTEGER PRIMARY KEY AUTOINCREMENT, starred INTEGER DEFAULT 0)")
-        db.execSQL("CREATE TABLE raw_contacts (_id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER, version INTEGER DEFAULT 1, deleted INTEGER DEFAULT 0, raw_contact_is_read_only INTEGER DEFAULT 0, account_type TEXT, account_name TEXT)")
-        db.execSQL("CREATE TABLE data (_id INTEGER PRIMARY KEY AUTOINCREMENT, raw_contact_id INTEGER, mimetype TEXT, data1 TEXT, data2 TEXT, data3 TEXT)")
+        db.execSQL("CREATE TABLE raw_contacts (_id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER, version INTEGER DEFAULT 1, deleted INTEGER DEFAULT 0, raw_contact_is_read_only INTEGER DEFAULT 0, account_type TEXT, account_name TEXT, data_set TEXT)")
+        db.execSQL("CREATE TABLE data (_id INTEGER PRIMARY KEY AUTOINCREMENT, raw_contact_id INTEGER, mimetype TEXT, data1 TEXT, data2 TEXT, data3 TEXT, data15 BLOB)")
+        db.execSQL("""CREATE VIEW raw_contacts_view AS SELECT r.*, c.starred AS starred,
+            (SELECT n.data1 FROM data n WHERE n.raw_contact_id = r._id AND n.mimetype = 'vnd.android.cursor.item/name'
+                ORDER BY n._id LIMIT 1) AS display_name
+            FROM raw_contacts r JOIN contacts c ON c._id = r.contact_id""")
+        db.execSQL("""CREATE VIEW contacts_view AS SELECT c.*,
+            (SELECT r.display_name FROM raw_contacts_view r WHERE r.contact_id = c._id AND r.deleted = 0
+                ORDER BY r._id LIMIT 1) AS display_name FROM contacts c""")
         db.execSQL("""CREATE VIEW data_view AS SELECT d._id AS _id, d.raw_contact_id AS raw_contact_id, d.mimetype AS mimetype,
-            d.data1 AS data1, d.data2 AS data2, d.data3 AS data3, r.contact_id AS contact_id, c.starred AS starred,
+            d.data1 AS data1, d.data2 AS data2, d.data3 AS data3, d.data15 AS data15, r.contact_id AS contact_id, c.starred AS starred,
             (SELECT n.data1 FROM data n JOIN raw_contacts nr ON n.raw_contact_id = nr._id WHERE nr.contact_id = r.contact_id
                 AND n.mimetype = 'vnd.android.cursor.item/name' ORDER BY n._id LIMIT 1) AS display_name,
             NULL AS photo_thumb_uri
@@ -153,14 +160,26 @@ object Phone {
     fun contact(name: String, phones: List<Pair<String, Int>> = emptyList(), emails: List<String> = emptyList(), starred: Boolean = false,
                 readOnly: Boolean = false, labels: Map<String, String> = emptyMap()): Long {
         val cid = db.insert("contacts", null, ContentValues().apply { put("starred", if (starred) 1 else 0) })
-        val raw = db.insert("raw_contacts", null, ContentValues().apply { put("contact_id", cid); put("raw_contact_is_read_only", if (readOnly) 1 else 0) })
+        rawContact(cid, name, phones, emails, readOnly, labels)
+        return cid
+    }
+
+    internal fun rawContact(cid: Long, name: String, phones: List<Pair<String, Int>>, emails: List<String> = emptyList(),
+                            readOnly: Boolean = false, labels: Map<String, String> = emptyMap(),
+                            account: app.tether.data.ContactAccount? = null) {
+        val raw = db.insert("raw_contacts", null, ContentValues().apply {
+            put("contact_id", cid)
+            put("raw_contact_is_read_only", if (readOnly) 1 else 0)
+            put("account_name", account?.name)
+            put("account_type", account?.type)
+            put("data_set", account?.dataSet)
+        })
         fun data(mime: String, d1: String, d2: Any? = null, d3: String? = null) = db.insert("data", null, ContentValues().apply {
             put("raw_contact_id", raw); put("mimetype", mime); put("data1", d1); d2?.let { put("data2", it.toString()) }; d3?.let { put("data3", it) }
         })
         data(ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE, name)
         for ((n, t) in phones) data(ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE, n, t, labels[n])
         for (e in emails) data(ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE, e, ContactsContract.CommonDataKinds.Email.TYPE_HOME)
-        return cid
     }
 
     data class Row(val mime: String, val value: String, val type: Int, val label: String?)
@@ -225,11 +244,11 @@ object Phone {
         override fun onCreate() = true
         private fun table(uri: Uri) = uri.pathSegments.firstOrNull()
         override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? = when (table(uri)) {
-            "raw_contacts" -> read(contactsVersionFailure) { db.query("raw_contacts", p, where(s), a, null, null, o) }
+            "raw_contacts" -> read(contactsVersionFailure) { db.query("raw_contacts_view", p, where(s), a, null, null, o) }
             "data" -> read(contactsDataFailure) {
                 db.query("data_view", p, where(s), a, null, null, o?.replace("COLLATE LOCALIZED", "COLLATE NOCASE"))
             }
-            "contacts" -> db.query("contacts", p, where(s), a, null, null, o)
+            "contacts" -> db.query("contacts_view", p, where(s), a, null, null, o)
             "phone_lookup" -> {
                 val key = numberKey(Uri.decode(uri.lastPathSegment ?: ""))
                 val id = db.rawQuery("SELECT contact_id, data1 FROM data_view WHERE mimetype = ?", arrayOf(ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE))

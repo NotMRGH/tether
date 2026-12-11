@@ -17,6 +17,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.PopupMenu
 import android.widget.TextView
 import app.tether.R
 
@@ -53,6 +54,21 @@ internal class PhoneUi(private val context: Context) {
     fun heading(title: Int) = label(context.getString(title), 38f, medium = true).apply {
         setPaddingRelative(dp(20), dp(20), dp(20), dp(16))
         if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+    }
+
+    fun header(title: TextView, menu: ImageButton) = horizontal().apply {
+        addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(menu, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
+    }
+
+    fun overflow(action: Int, select: () -> Unit) = iconButton(R.drawable.ic_ui_more_vert, R.string.phone_more_options) {}.apply {
+        setOnClickListener { anchor ->
+            PopupMenu(context, anchor, Gravity.END).apply {
+                menu.add(action)
+                setOnMenuItemClickListener { select(); true }
+                show()
+            }
+        }
     }
 
     fun icon(resource: Int, color: Int) = ImageView(context).apply {

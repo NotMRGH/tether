@@ -1,6 +1,7 @@
 package app.tether.ui
 
 import android.Manifest
+import android.accounts.AccountManager
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
@@ -17,6 +18,8 @@ import android.widget.Toast
 import app.tether.R
 import app.tether.TetherApp
 import app.tether.core.Contact
+import app.tether.data.ContactAccount
+import app.tether.data.ContactSelection
 import java.text.Collator
 import java.util.concurrent.Executor
 
@@ -29,6 +32,7 @@ internal class PeoplePanel(
     private val app = activity.application as TetherApp
     private val locale get() = activity.resources.configuration.locales[0]
     private val title = ui.heading(R.string.phone_contacts)
+    private val menu = ui.overflow(R.string.phone_display_preferences, ::showDisplayPreferences)
     private val count = ui.label("", 14f, R.color.muted).apply {
         setPaddingRelative(ui.dp(20), 0, ui.dp(20), ui.dp(13))
     }
@@ -70,12 +74,13 @@ internal class PeoplePanel(
     }
 
     private var contacts: List<Contact>? = null
+    private var loadedSelection: ContactSelection? = null
     private var profileName: String? = null
     private var favorites = false
     private var request = 0
 
     val view = ui.column().apply {
-        addView(title)
+        addView(ui.header(title, menu))
         addView(count)
         addView(search, LinearLayout.LayoutParams(-1, -2).apply {
             marginStart = ui.dp(20)
@@ -115,6 +120,7 @@ internal class PeoplePanel(
         if (show == favorites) return
         favorites = show
         title.setText(if (show) R.string.phone_favorites else R.string.phone_contacts)
+        menu.visibility = if (show) View.GONE else View.VISIBLE
         render()
         list.setSelection(0)
     }
@@ -130,11 +136,14 @@ internal class PeoplePanel(
             render()
             return
         }
+        val selection = app.contactDisplaySelection
+        if (loadedSelection != selection) contacts = null
+        loadedSelection = selection
         if (contacts == null) render()
         val sortLocale = locale
         worker.execute {
             val collator = Collator.getInstance(sortLocale)
-            val people = runCatching { app.contacts.addressBook() }.getOrDefault(emptyList())
+            val people = runCatching { app.contacts.addressBook(selection) }.getOrDefault(emptyList())
                 .sortedWith(compareBy(collator, ::contactName))
             val ownName = runCatching { app.contacts.profileName() }.getOrNull()
             activity.runOnUiThread {
@@ -142,6 +151,73 @@ internal class PeoplePanel(
                 contacts = people
                 profileName = ownName
                 render()
+            }
+        }
+    }
+
+    private fun showDisplayPreferences(): Unit = activity.withPermission(Manifest.permission.READ_CONTACTS) {
+        activity.dismissKeyboard()
+        menu.isEnabled = false
+        worker.execute {
+            val sources = runCatching { app.contacts.displaySources() }.getOrNull()
+            val authenticators = runCatching { AccountManager.get(activity).authenticatorTypes.associateBy { it.type } }
+                .getOrDefault(emptyMap())
+            activity.runOnUiThread {
+                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                menu.isEnabled = true
+                if (!menu.isShown) return@runOnUiThread
+                if (sources == null) {
+                    Toast.makeText(activity, R.string.phone_contact_sources_failed, Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                val selected = app.contactDisplaySelection
+                val accounts = sources.accounts.toMutableMap()
+                selected?.accounts?.forEach { accounts.putIfAbsent(it, 0) }
+                val choices = listOf(null) + accounts.keys
+                val checked = BooleanArray(choices.size) { index ->
+                    val account = choices[index]
+                    if (account == null) selected == null else selected?.accounts?.contains(account) == true
+                }
+                val labels = choices.map { account ->
+                    val simSlot = sources.simSlots[account]
+                    val label = when {
+                        account == null -> activity.getString(R.string.phone_all_contacts)
+                        account == ContactAccount.DEVICE -> activity.getString(R.string.phone_device_contacts)
+                        simSlot != null -> activity.getString(R.string.phone_sim_contacts, simSlot + 1)
+                        else -> {
+                            val typeLabel = authenticators[account.type]?.let {
+                                activity.packageManager.getText(it.packageName, it.labelId, null)?.toString()
+                            } ?: if (account.type == "com.google") "Google" else account.type?.takeIf(String::isNotBlank)
+                            listOfNotNull(typeLabel, account.name, account.dataSet).distinct().joinToString("\n")
+                        }
+                    }
+                    val count = if (account == null) sources.total else accounts.getValue(account)
+                    "$label\n${activity.getString(R.string.phone_contact_source_total, count)}"
+                }.toTypedArray()
+                AlertDialog.Builder(activity).setTitle(R.string.phone_display_preferences)
+                    .setMultiChoiceItems(labels, checked) { dialog, index, isChecked ->
+                        val picker = dialog as AlertDialog
+                        checked[index] = isChecked
+                        if (isChecked && index == 0) {
+                            for (i in 1 until choices.size) {
+                                checked[i] = false
+                                picker.listView.setItemChecked(i, false)
+                            }
+                        } else if (isChecked) {
+                            checked[0] = false
+                            picker.listView.setItemChecked(0, false)
+                        }
+                        picker.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = checked.any { it }
+                    }
+                    .setPositiveButton(R.string.phone_apply_display) { _, _ ->
+                        val selection = if (checked[0]) null else ContactSelection(choices.filterIndexed { i, _ -> checked[i] }.filterNotNull().toSet())
+                        if (selection != selected) {
+                            app.contactDisplaySelection = selection
+                            refresh()
+                            list.setSelection(0)
+                        }
+                    }
+                    .setNegativeButton(android.R.string.cancel, null).show()
             }
         }
     }

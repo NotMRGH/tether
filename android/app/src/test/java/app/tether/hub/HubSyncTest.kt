@@ -2,6 +2,8 @@ package app.tether.hub
 
 import android.provider.CallLog
 import app.tether.core.T
+import app.tether.data.ContactAccount
+import app.tether.data.ContactSelection
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -101,6 +103,73 @@ class HubSyncTest {
         assertTrue("contacts unchanged: not sent again", c.all(T.CONTACTS_BATCH).isEmpty())
         // Every existing id is still listed, so the client keeps the old rows.
         assertEquals("[[$old,$newer]]", c.all(T.SYNC_IDS).single().b.getJSONArray("sms").toString())
+    }
+
+    @Test fun multipleAccountsReplaceLinkedContactsAndPreviouslySyncedCallNames() {
+        val first = ContactAccount("shown@example.com", "com.google", null)
+        val second = ContactAccount("work@example.com", "com.google", null)
+        val selected = ContactSelection(setOf(first, second))
+        val visible = "+442079460987"
+        val hidden = "+492079460987" // Same suffix, different international number.
+        val work = "+12125550123"
+        val merged = Phone.contact("Hidden account name", listOf(hidden to 2), emails = listOf("hidden@example.com"))
+        Phone.rawContact(merged, "Selected account name", listOf(visible to 2), account = first)
+        Phone.rawContact(merged, "Duplicate from work", listOf(visible to 2), account = second)
+        val coworker = Phone.contact("Coworker local name")
+        Phone.rawContact(coworker, "Work account name", listOf(work to 2), account = second)
+        val hiddenId = Phone.call(hidden, name = "Hidden account name")
+        val visibleId = Phone.call(visible, name = "Hidden account name")
+        val workId = Phone.call(work)
+        val cachedIds = listOf(hiddenId, visibleId, workId)
+        val c = FakeClient(app).connect()
+        val before = app.contacts.version()
+
+        app.contactDisplaySelection = selected
+        assertEquals(selected, app.contactDisplaySelection)
+        val calls = c.await(T.CALLS_BATCH).b.getJSONArray("items")
+        assertEquals(cachedIds, ids(calls))
+        assertEquals(hidden, calls.getJSONObject(0).getString("name"))
+        assertEquals("Selected account name", calls.getJSONObject(1).getString("name"))
+        assertEquals("Work account name", calls.getJSONObject(2).getString("name"))
+
+        val batch = c.await(T.CONTACTS_BATCH).b
+        assertTrue(batch.getBoolean("full"))
+        assertFalse(batch.getBoolean("more"))
+        val synced = batch.getJSONArray("items")
+        assertEquals(listOf(merged, coworker), ids(synced))
+        assertEquals("Work account name", synced.getJSONObject(1).getString("name"))
+        val item = synced.getJSONObject(0)
+        assertEquals(merged, item.getLong("id"))
+        assertEquals("Selected account name", item.getString("name"))
+        assertEquals(0, item.getJSONArray("emails").length())
+        val phones = item.getJSONArray("phones")
+        assertEquals(1, phones.length())
+        assertEquals(visible, phones.getJSONObject(0).getString("n"))
+        assertEquals(2, app.contacts.displaySources().accounts[second])
+        assertEquals(batch.getString("version"), ContactSelection(setOf(second, first)).version(before))
+
+        c.clear()
+        c.send(T.SYNC, JSONObject().put("calls", workId).put("contacts", before))
+        assertEquals(cachedIds, ids(c.await(T.CALLS_BATCH).b.getJSONArray("items")))
+        assertEquals(batch.getString("version"), c.await(T.CONTACTS_BATCH).b.getString("version"))
+        c.await(T.SMS_UNREAD)
+
+        c.clear()
+        Phone.contactsDataFailure = Phone.ReadFailure.entries.first()
+        c.send(T.SYNC, JSONObject().put("calls", workId).put("contacts", batch.getString("version")))
+        c.await(T.SMS_UNREAD)
+        assertTrue(c.all(T.CONTACTS_BATCH).isEmpty())
+        Phone.contactsDataFailure = null
+
+        c.clear()
+        app.contactDisplaySelection = ContactSelection(setOf(ContactAccount("empty@example.com", "com.google", null)))
+        assertEquals(0, c.await(T.CONTACTS_BATCH).b.getJSONArray("items").length())
+        assertEquals(visible, c.await(T.CALLS_BATCH).b.getJSONArray("items").getJSONObject(1).getString("name"))
+
+        c.clear()
+        app.contactDisplaySelection = null
+        assertEquals(before, c.await(T.CONTACTS_BATCH).b.getString("version"))
+        assertFalse(c.await(T.CALLS_BATCH).b.getJSONArray("items").getJSONObject(0).has("name"))
     }
 
     @Test fun bigSyncsArePagedUnderTheRecordLimit() {

@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import app.tether.data.CallLogRepo
+import app.tether.data.ContactSelection
 import app.tether.data.ContactsRepo
 import app.tether.data.SimRepo
 import app.tether.data.SmsRepo
@@ -23,6 +24,12 @@ class TetherApp : Application() {
     /** Texts a client scheduled, sent from here at their time (also without a client). */
     lateinit var scheduled: app.tether.data.ScheduledSms; private set
     val prefs by lazy { getSharedPreferences("app", Context.MODE_PRIVATE) }
+    internal var contactDisplaySelection: ContactSelection?
+        get() = ContactSelection.decode(prefs.getString("phone.contacts.source", null))
+        set(value) {
+            prefs.edit().putString("phone.contacts.source", value?.encode()).apply()
+            hub.pushContactDisplay()
+        }
 
     override fun onCreate() {
         super.onCreate()

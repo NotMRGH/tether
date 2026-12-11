@@ -23,6 +23,12 @@ class ContactsRepoTest {
         Phone.tearDown()
     }
 
+    @Test fun aSavedSingleAccountRemainsSelectedAfterEnablingMultipleAccounts() {
+        val account = ContactAccount("work@example.com", "com.google", null)
+        assertEquals(ContactSelection(setOf(account)), ContactSelection.decode("""["work@example.com","com.google",null]"""))
+        assertEquals(ContactSelection(setOf(ContactAccount.DEVICE)), ContactSelection.decode("[null,null,null]"))
+    }
+
     @Test fun allGroupsDuplicateNumbersByNumberKeyAndFormatsLabels() {
         Phone.contact(
             name = "Sara Test",
