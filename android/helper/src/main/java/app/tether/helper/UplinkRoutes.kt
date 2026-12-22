@@ -84,10 +84,12 @@ object UplinkRoutes {
         "this phone's own microphone (docs/TROUBLESHOOTING.md, \"A route into the call that the phone's audio configuration does not wire up\")"
 
     /**
-     * A fixed method from the app (the self-test's earlier choice) first, then the other [methods]: a choice that does
-     * not open in this call must never leave the call without any injection (issue #14). Ignored when it is not among
-     * [methods] (a route this phone does not wire).
+     * In Automatic, try the remembered method first, then the other [methods] (issue #14). A manual choice must
+     * never fall back to another method, even when the chosen route is unavailable on this phone.
      */
-    fun fixedOrAuto(fixed: String, methods: List<String>): List<String> =
-        if (fixed == "auto" || fixed !in methods) methods else listOf(fixed) + (methods - fixed)
+    fun fixedOrAuto(fixed: String, methods: List<String>, manual: Boolean = false): List<String> = when {
+        manual -> methods.filter { it == fixed }
+        fixed == "auto" || fixed !in methods -> methods
+        else -> listOf(fixed) + (methods - fixed)
+    }
 }

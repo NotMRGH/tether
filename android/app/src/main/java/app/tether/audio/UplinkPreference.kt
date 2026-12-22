@@ -3,8 +3,7 @@ package app.tether.audio
 import android.content.SharedPreferences
 
 /**
- * The first route to try when opening a call's uplink (Settings › Uplink method). The helper still tries the others
- * after it (`UplinkRoutes.fixedOrAuto`), so a manual choice that does not open never leaves a call without uplink.
+ * The route to use when opening a call's uplink (Settings › Uplink method). A manual choice uses only that route.
  * [Method.AUTO] is what every version before this setting did: the last self-test's choice first, else the helper's
  * own order.
  */
@@ -20,9 +19,17 @@ internal class UplinkPreference(private val prefs: SharedPreferences) {
     val selection: Method
         get() = Method.fromWire(prefs.getString(OVERRIDE, null)) ?: Method.AUTO
 
-    val preferred: Method
-        get() = selection.takeUnless { it == Method.AUTO }
-            ?: Method.fromWire(prefs.getString(RECOMMENDED, null)) ?: Method.AUTO
+    data class Choice(val preferred: Method, val manual: Boolean)
+
+    /** Keep the manual/automatic distinction even when Automatic has a remembered preferred route. */
+    val choice: Choice
+        get() {
+            val selected = selection
+            return if (selected == Method.AUTO) Choice(Method.fromWire(prefs.getString(RECOMMENDED, null)) ?: Method.AUTO, false)
+            else Choice(selected, true)
+        }
+
+    val preferred: Method get() = choice.preferred
 
     /** A manual choice, or back to Automatic (the self-test's remembered choice is kept: Automatic works as before). */
     fun select(method: Method) {

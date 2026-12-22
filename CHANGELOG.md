@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.3.9 - 2026-12-23
+
+### Android phone (fork)
+
+- Lock manually selected uplink methods to the chosen route for the entire call. Only Automatic tries other routes or switches routes during a call.
+- Keep Samsung call forwarding as an Automatic-only fallback, and update the uplink settings help and documentation accordingly.
+
 ## 1.3.8 — 2026-12-09
 
 ### Android phone (fork)

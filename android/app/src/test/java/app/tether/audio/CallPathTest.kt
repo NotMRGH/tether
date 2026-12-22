@@ -214,6 +214,16 @@ class CallPathTest {
         assertEquals("intercept", got?.method)
     }
 
+    @Test fun aManualTelephonyChoiceDoesNotFallBackEvenIfItFails() {
+        val inject = opener(Env(), OpenGate(), mapOf("telephony_tx" to "no telephony output device", "intercept" to 18, "policy_mix" to 18))
+        val order = UplinkRoutes.fixedOrAuto("telephony_tx", all, manual = true)
+        assertNull(inject.run(order, ArrayList()))
+        assertEquals(listOf("telephony_tx"), inject.tried)
+        val working = opener(Env(), OpenGate(), mapOf("telephony_tx" to 18, "intercept" to 18, "policy_mix" to 18))
+        assertEquals("telephony_tx", working.run(order, ArrayList())?.method)
+        assertTrue("no other route left for a mid-call switch", order.all { it in working.tried })
+    }
+
     @Test fun aTrackTakenSlowerThanRealTimeIsSaid() {
         // Poco X3 Pro (issue #14): telephony_tx at 14768 Hz, the far end heard nothing; working phones within 0.1 %.
         assertTrue(PathWatch.slowInject(14768.4, 16000))

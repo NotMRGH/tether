@@ -116,4 +116,11 @@ class UplinkRoutesTest {
         assertEquals(all, UplinkRoutes.fixedOrAuto("intercept", all))
         assertEquals(listOf("policy_mix", "intercept", "telephony_tx"), UplinkRoutes.fixedOrAuto("policy_mix", all))
     }
+
+    @Test fun manualChoiceNeverTriesAnotherRoute() {
+        for (method in all) assertEquals(listOf(method), UplinkRoutes.fixedOrAuto(method, all, manual = true))
+        val live = UplinkRoutes.injectOrder(all, interceptDead = true)
+        assertEquals(emptyList<String>(), UplinkRoutes.fixedOrAuto("intercept", live, manual = true))
+        assertEquals(emptyList<String>(), UplinkRoutes.fixedOrAuto("telephony_tx", emptyList(), manual = true))
+    }
 }

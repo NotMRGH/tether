@@ -113,11 +113,11 @@ iPhone. The iPhone's voice is injected into the call's uplink by the Android pho
   call. A `telephony_tx` track that Android first reports on another output gets up to 120 ms (within the same
   half-second wait) to move to the call; a track still elsewhere then is refused. The `call audio path:` line lists what was tried and why the one in use was kept; the iPhone's copy of the call figures
   ends with `inject <method> (…)` or `inject NONE (…)`. A track the phone stops taking during the call is replaced by
-  the next method (`injection switched during the call`). To try a specific route first, choose it under
-  **Settings › Uplink method** on the Android phone and make a new call; when it does not open or does not reach the
-  call, the other methods are still tried after it. **Automatic** (the default) uses the method the last
-  self-test chose first (shown as `Automatic (… first)`). A self-test does not change a manual choice. With
-  **Samsung call forwarding** on and remembered as working on this phone, that mode still goes first.
+  the next method (`injection switched during the call`) in Automatic only. To use a specific route exclusively, choose it under
+  **Settings › Uplink method** on the Android phone and make a new call; if it fails, no other method will be tried.
+  **Automatic** (the default) uses the method the last self-test chose first (shown as `Automatic (… first)`).
+  A self-test does not change a manual choice. In Automatic, with **Samsung call forwarding** on and remembered as
+  working on this phone, that mode still goes first.
 - **A Samsung phone without any of those ways in** (issue #34). Turn on **Settings › Samsung call forwarding (last
   resort)** on the Android phone (off by default, Samsung phones only). Then, when none of them opens, Tether
   switches on Samsung's own call-forwarding mode, where the phone answers for it: the phone's microphone and earpiece

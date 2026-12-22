@@ -1140,7 +1140,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         @Volatile var upEarly = 0; private set
         /** When this call's start INFO came (elapsed ms; 0: not yet), the method choice the start used, restarts so far. */
         @Volatile private var infoAt = 0L
-        private var startChoice = "auto"
+        private var startChoice = UplinkPreference.Choice(UplinkPreference.Method.AUTO, false)
         private var restarts = 0
         /** What the helper was last told: the bridged call is active (the uplink flows only then). */
         @Volatile private var sentActive = false
@@ -1483,23 +1483,24 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         /** The rate the helper was started with (the call's codec rate at its start). */
         @Volatile private var helperRate = 0
 
-        private fun startHelper(rate: Int, inject: String) {
+        private fun startHelper(rate: Int, choice: UplinkPreference.Choice) {
             helperRate = rate
             val mem = memory()
             telecomWanted = false
             lastUplinkSeen = null
             lastMicSeen = null
             infoAt = 0
-            startChoice = inject
+            startChoice = choice
             sentActive = CallRegistry.hasActiveCall()
             // The test line is VoIP with no far end: its results say nothing about real calls, so they are not remembered.
             val test = onlyTestLine()
             startedTest = test
-            helper.start(rate, "auto", inject, app.prefs.getInt("inject_ms", 40), test, mic = mic.wire,
+            helper.start(rate, "auto", choice.preferred.wire, app.prefs.getInt("inject_ms", 40), test, mic = mic.wire,
                 micMute = LocalMutes.wantMicMute(micSetting, mem), micCheck = LocalMutes.wantCheck(mem),
                 redirect = if (test) JSONObject() else MicPath.memoryJson(redirectMemory()),
                 muteMemory = if (test) null else mem?.wire, active = sentActive,
-                callFwd = if (test) null else CallForwardMemory.startField(callFwdAllowed, callFwdMemory()))
+                callFwd = if (test || choice.manual) null else CallForwardMemory.startField(callFwdAllowed, callFwdMemory()),
+                manualInject = choice.manual)
         }
 
         /** Tells the helper when the bridged call becomes active (dialing → connected, hold → unhold) or stops being so. */
@@ -1670,7 +1671,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 }
             }
             quietLocalEarpiece(true) // before the helper starts, so the saved level is the user's
-            startHelper(k.rate, uplinkPreference.preferred.wire)
+            startHelper(k.rate, uplinkPreference.choice)
             c.sendUrgent(startMessage(k))
             muteLocalMic(true)
             LinkService.running?.peripheral?.tune(c.transport.address, high = true)
@@ -1724,7 +1725,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             val info = helper.lastInfo ?: return
             val since = if (infoAt > 0) SystemClock.elapsedRealtime() - infoAt else 0
             val active = CallRegistry.hasActiveCall()
-            if (!AudioRestart.wanted(android.os.Build.VERSION.SDK_INT, info, startChoice, restarts, since, active)) {
+            if (!AudioRestart.wanted(android.os.Build.VERSION.SDK_INT, info, startChoice.preferred.wire, restarts, since, active)) {
                 // No capture at all and no restart coming: the client would hear nothing and the phone's earpiece is muted.
                 if (AudioRestart.captureNone(android.os.Build.VERSION.SDK_INT, info, onlyTestLine(), active, since, restartWanted = false))
                     giveBackToPhone("this phone does not let Tether capture the call's audio (every capture method failed: " +

@@ -368,7 +368,9 @@ object HelperMain {
             val errors = JSONArray()
             if (android.os.Build.VERSION.SDK_INT < CallAudio.MIN_SDK_AUDIO) errors.put("call audio is not available: it needs Android 11 or later")
             val capOrder = cfg.optString("capture", "auto").let { if (it == "auto") CallAudio.captureMethods else listOf(it) }
-            val injOrder = UplinkRoutes.fixedOrAuto(cfg.optString("inject", "auto"), CallAudio.injectMethods)
+            val injectChoice = cfg.optString("inject", "auto")
+            val manualInject = cfg.optBoolean("manualInject")
+            val injOrder = UplinkRoutes.fixedOrAuto(injectChoice, CallAudio.injectMethods, manual = manualInject)
             val injectMs = cfg.optInt("injectMs", 40)
             this.injectMs = injectMs
             injectTried.clear(); injectOrder = emptyList(); injectWhy = ""; injectSwitched = null; startErrors = JSONArray()
@@ -376,7 +378,7 @@ object HelperMain {
             lastStart = JSONObject(cfg.toString())
             callFwdFirst = cfg.optString("callFwd") == "first"
             callFwdAllowed = CallForward.allows(cfg.optString("callFwd"))
-            callFwdBlocked = cfg.optBoolean("noCallFwd")
+            callFwdBlocked = manualInject || cfg.optBoolean("noCallFwd")
             callActive = cfg.optBoolean("active", true)
             activeSinceMs = if (callActive) System.currentTimeMillis() else -1
             up = UplinkBuffer(frame = rate / 50, rate = rate)
@@ -445,6 +447,7 @@ object HelperMain {
                     capture = cap; inject = inj
                     injectTried.clear(); injectTried.addAll(injOpener.tried); injectOrder = injOrder
                     injectWhy = fwdWhy?.let { "call forwarding: $it" } ?: opened?.why ?: (if (injOrder.isEmpty() && CallAudio.uplinkUnwired) UplinkRoutes.UNWIRED_WHY
+                        else if (injOrder.isEmpty() && manualInject) "the selected uplink method $injectChoice is unavailable on this phone"
                         else if (injOrder.isEmpty()) "no inject method on this Android version" else "none opened: " + errs.filter { it.startsWith("inject:") }.joinToString("; "))
                     if (inj != null) ShellEnv.log("inject ${inj.name}: $injectWhy")
                     cap?.let { c -> halts.add { c.halt() } }
@@ -596,6 +599,7 @@ object HelperMain {
          * Runs on its own thread; the up thread follows [inject]. False when nothing else is left to try.
          */
         private fun switchInject(gen: Int, why: String): Boolean {
+            // A manual choice has no other methods in its order, so it can never be replaced mid-call.
             val rest = injectOrder.filter { it !in injectTried }
             if (rest.isEmpty()) return false
             Thread({

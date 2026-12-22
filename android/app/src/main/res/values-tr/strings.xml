@@ -298,7 +298,7 @@
     <string name="ui_uplink_method">Ses gönderme yöntemi</string>
     <string name="ui_uplink_auto">Otomatik</string>
     <string name="ui_uplink_auto_preferred">Otomatik (önce %1$s)</string>
-    <string name="ui_uplink_method_help">Tether, bağlı cihazın sesini bir sonraki aramaya gönderirken önce bu yolu dener. Bu yol çalışmazsa diğerlerini dener.</string>
+    <string name="ui_uplink_method_help">Tether, bağlı cihazın sesini bir sonraki aramaya gönderirken yalnızca seçilen yolu kullanır. Diğer yollar yalnızca Otomatik modda denenir.</string>
     <string name="ui_mic_out">Aramanın dışında</string>
     <string name="ui_mic_out_choice">Aramanın dışında (önerilen)</string>
     <string name="ui_mic_out_sub">Karşı taraf yalnızca iPhone\'u duyar.</string>

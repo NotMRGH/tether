@@ -24,6 +24,7 @@ class UplinkSettingsTest {
         val settings = PhoneFixture.open(SettingsActivity::class.java).get()
 
         assertEquals(Method.INTERCEPT, preference.preferred)
+        assertEquals(UplinkPreference.Choice(Method.INTERCEPT, false), preference.choice)
         assertTrue(Screens.has(settings, settings.getString(R.string.ui_uplink_auto_preferred, "intercept")))
         choose(settings, "telephony_tx")
         assertTrue(Screens.has(settings, "telephony_tx"))
@@ -32,6 +33,7 @@ class UplinkSettingsTest {
         val saved = UplinkPreference(app.prefs)
         assertEquals(Method.TELEPHONY_TX, saved.selection)
         assertEquals(Method.TELEPHONY_TX, saved.preferred)
+        assertEquals(UplinkPreference.Choice(Method.TELEPHONY_TX, true), saved.choice)
     }
 
     @Test fun choosingAutomaticRestoresTheDefaultOrder() {
@@ -42,6 +44,7 @@ class UplinkSettingsTest {
 
         assertEquals(Method.AUTO, preference.selection)
         assertEquals(Method.POLICY_MIX, preference.preferred)
+        assertEquals(UplinkPreference.Choice(Method.POLICY_MIX, false), preference.choice)
         assertTrue(Screens.has(settings, settings.getString(R.string.ui_uplink_auto_preferred, "policy_mix")))
         preference.rememberSelfTest("intercept")
         choose(settings, settings.getString(R.string.ui_uplink_auto))

@@ -74,7 +74,7 @@ other clients and tools on the same link.
   mute, keypad tones, speaker, call waiting, "move the call here" between devices. Call audio is bridged both ways
   (Opus, wideband) on Android phones that allow it, see [Compatibility](#compatibility). An **Audio** menu moves a
   call to a Bluetooth headset or the car and back.
-  On Android 13 and later, **Settings › Uplink method** lets you choose which method Tether tries first for your voice.
+  On Android 13 and later, **Settings › Uplink method** lets you choose a single route for your voice, or leave it on Automatic to try other routes if one fails.
   **Link › Test your first call** on either client guides you through checking locked-screen ringing and audio both ways.
 - **Numbers from other apps**: a "Call with" action for Shortcuts and Siri (also finds a number in shared text),
   `tether://dial` links, call-backs from the Phone app's Recents, and on iOS 18.2+ with a paid developer account,
